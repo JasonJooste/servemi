@@ -688,9 +688,9 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** for the documents: (a) a requirements and design pair per feature branch; (b) one pair per phase branch, with feature branches implementation only; (c) keep (a) and add only the checks. For adherence: review only; LLM checks in git hooks.
 - **Outcome:** (b), with the LLM checks. CONTRIBUTING.md holds the template's standard workflow unchanged, and ServeMI's own rules go in its last section. Phases get `docs/branches/<phase>_requirements.md` and `<phase>_design.md`; feature branches have no documents, but what they settle goes into their phase's documents in the same branch. The template's git hooks (`scripts/git-hooks/`, turned on by `make hooks`) have an LLM check each document the first time it is committed finished, and each merge into a phase branch or `main` against the vision and that phase's documents. Claude Code is denied `--no-verify` and changes to `core.hooksPath`.
 - **Revisit:** whenever the template's workflow changes; copy it again rather than diverging.
+  - **Revised in the MVP phase (MVP-D-024):** the requirements and design documents' examples are illustrative, so the doc snippets that must run in CI (R-MAINT-003) are those of the user documentation. Options weighed: running every snippet under `docs/`; excluding the planning documents; separate user docs in `docs/guide/`.
 
 ### Versioning
-  - **Revised in the MVP phase (MVP-D-024):** the requirements and design documents' examples are illustrative, so the doc snippets that must run in CI (R-MAINT-003) are those of the user documentation. Options weighed: running every snippet under `docs/`; excluding the planning documents; separate user docs in `docs/guide/`.
 
 #### D-059 The spec version is "0" while ServeMI is 0.x
 - **Context:** The spec version equals ServeMI's major version (R-FUNC-SPEC-003), and the first releases are 0.x while the spec schema still moves (D-021). Added in the MVP phase (MVP-D-026).

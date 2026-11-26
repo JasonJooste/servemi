@@ -279,7 +279,7 @@ integrity:
 deb:
   release: noble                        # MVP: only noble (default)
   arch: amd64                           # MVP: only amd64 (default)
-  install_root: /opt/knn-model          # default: /opt/<package.name>
+  install_root: /opt/knn-model          # default: /opt/<package.name>; the model deb's only (the REST deb uses /opt/<rest>/)
   maintainer: Ada Example <ada@example.org>   # required: Debian's Maintainer field
   package_source:                       # required, exactly one key
     index: https://example.org/simple/  # a PEP 503 index (file:// allowed)
@@ -345,7 +345,8 @@ class Codec(Protocol):                               # servemi_codecs; the JSON 
 4 levels     field defaults · user defaults · extracted · env · --config files · flags   (MVP-V-006)
 5 merge      merge_levels → data + origin per leaf; no spec name → exit 2, write nothing
 6 workspace  specs/<spec name>/<UTC timestamp>/ ; specs/.gitignore
-7 validate   Spec.model_validate(data); errors → suggested config with empty gaps, sidecar, exit 2
+7 validate   Spec.model_validate(data) without `integrity` (written in 9); errors → suggested config with
+             empty gaps, sidecar, latest → this run, prune, exit 2
 8 canonicalise (success only) importer.canonicalise → code/; copy bundled/ and examples/
 9 integrity  integrity.spec and integrity.code (MVP-D-006); write spec.yaml
 10 finish    sidecar, suggested config, latest → this run, prune failed runs, report
