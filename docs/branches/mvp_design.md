@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 and 2, `mvp-poc` and `mvp-spec`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 3, `mvp-poc`, `mvp-spec` and `mvp-config`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -110,7 +110,7 @@ servemi/
 ├── pyproject.toml                    # uv workspace root; dev tools (pytest, ruff==<pinned>, sybil, mkdocs)
 ├── distributions/
 │   ├── servemi-spec/                 # servemi_spec: models, validation, YAML/JSON, integrity, JSON Schema export
-│   │   └── src/servemi_spec/_runtime/yamlconf.py        # MIT-0 runtime file: strict YAML + merge rule
+│   │   └── src/servemi_spec/_runtime/yamlconf.py, scopes.py   # MIT-0 runtime files: strict YAML + merge rule; the scope table
 │   ├── servemi-codecs/               # servemi_codecs/_runtime/codec_json.py (MIT-0)
 │   ├── servemi/                      # servemi: CLI, import machinery, pure-Python importer (griffe) and its steps-module templates/, package machinery
 │   ├── servemi-import-mlflow/        # servemi_import_mlflow, with its steps-module templates/ (MIT-0)
@@ -293,7 +293,7 @@ rest:
   env_prefix: KNN_MODEL_REST            # default: <package.env_prefix>_REST; the REST server's <REST_PREFIX>
 ```
 
-`target.python` is a `servemi_spec.Choice` field: its validator receives the spec and rejects a version outside the spec's `environment.python`, naming the range. The section is called `target`, not `environment`, so that no package-config path equals a spec path. No package-config path equals a spec path, apart from the top-level `integrity` block each document has for itself (tested over the three models). Host and port of the REST server are runtime settings of the REST package, not package config (CON-9 test: two deployments of one package differ).
+The three classes are `servemi.package_config.PythonConfig`, `DebConfig` and `RestConfig` (MVP-D-029). `target.python` is a `servemi_spec.Choice` field: its validator receives the spec and rejects a version outside the spec's `environment.python`, naming the range. The section is called `target`, not `environment`, so that no package-config path equals a spec path. No package-config path equals a spec path, apart from the top-level `integrity` block each document has for itself (tested over the three models). Host and port of the REST server are runtime settings of the REST package, not package config (CON-9 test: two deployments of one package differ).
 
 ### MVP-V-004 Internal interfaces
 - **Viewpoint:** Logical
@@ -942,6 +942,18 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Context:** Vision D-030 builds documents and settings with pydantic-settings, keeping ServeMI's own YAML source only for `!replace` and duplicate keys. Its rules also need list indexes in env vars and flags, errors for overlapping paths within one level, and the origin of every value for the suggested config, which pydantic-settings' own env and CLI sources don't provide.
 - **Options:** (a) pydantic-settings' sources, with ServeMI's YAML source beside them, and the missing rules dropped or approximated; (b) pydantic-settings' sources, post-processed to recover indexes and origins; (c) ServeMI's level loader (`yamlconf.py`) reads every level (files, env, field-path flags) and merges them, and is the only source that `settings_customise_sources` returns.
 - **Outcome:** (c). ServeMI's settings, the REST server's settings, the spec and package-config builders, and the builder behind each package's `from_env` are pydantic-settings `BaseSettings` classes (`<Wrapper>Config` itself stays a plain pydantic model, vision D-048), with command options through `CliApp`, so validation, defaults and the `from_env` code path are pydantic-settings' own. The loader implements `deep_update`'s semantics plus `!replace`, indexes, overlap errors and origins in one place. Vision D-030 records the revision.
+
+#### MVP-D-029 Configuration details settled while building the level loader
+- **Implements:** R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010, R-FUNC-IMP-011, R-INT-005
+- **Context:** MVP-V-006 and MVP-D-025 fix the levels and the merge rule. Building them left open where the package-config schemas live, what a `--config` file may hold, which command checks which environment variables, and a few corners of the merge.
+- **Options:** for the **package-config schemas**: (a) each packager distribution defines its own; (b) all three in `servemi`, with each packager naming its class as `config_model`. For **`--config` files**: (i) they hold the spec (and `importer:`) only, and ServeMI's settings come from `config.yaml`, the environment and flags; (ii) each top-level key goes to the document that has it: spec fields and `importer:` to the spec, ServeMI's settings to the settings. For **unknown variables**: check every `SERVEMI__…` name at every start-up; check the spec's and package config's there, and an importer's when it runs.
+- **Outcome:** (b), (ii), and the split check. In detail:
+  - **Schemas.** `servemi.package_config` holds `PythonConfig`, `DebConfig(PythonConfig)` and `RestConfig(DebConfig)`, so ServeMI can check any package-config path (a flag, a variable, a file) without the packager installed. (a) would make `SERVEMI__PACKAGE__DEB__RELEASE` unknown whenever `servemi-package-deb` isn't installed.
+  - **`--config` files.** R-FUNC-CFG-002 lists `--config` among the settings' levels, so (ii): a key that no document of the command has fails, naming the scope it belongs to.
+  - **Unknown variables.** Every command checks `SERVEMI__<SETTING>`, `SERVEMI__SPEC__…` and `SERVEMI__PACKAGE__…` (against the three package configs at once) at start-up. `SERVEMI__IMPORTER__…` is checked by the importer that runs, which alone knows its settings (MVP-D-012). `env.reject_unknown` is resolved from the levels first, so a file may set it, and applies to variables only: an unknown key in a file or an unknown flag always fails.
+  - **Scopes.** The table of scopes, their top-level keys and the leaf names that can only belong to one scope (`device`, `install_root`…) is the MIT-0 runtime file `scopes.py`, shared with the generated packages, which have to give the same explanation. A field flag of a scope the command doesn't build is refused with that explanation, not passed on as an unknown option.
+  - **Merge corners.** An empty mapping in a level only makes sure the mapping exists (so `artifacts: {}` survives the merge); a higher level may set a scalar over a lower level's mapping, but not a key below a lower level's scalar; the text of a variable or flag is taken as it is for a string field, and for an optional string field `null` is null. Field flags and variables are checked before any work, naming the flag or variable.
+- **Revisit:** at the P3 CLI review (vision D-030).
 
 ### Versioning
 

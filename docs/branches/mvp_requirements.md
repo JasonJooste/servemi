@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`) and 2 (`mvp-spec`). Remaining: features 3–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`) and 3 (`mvp-config`). Remaining: features 4–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -140,7 +140,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 |---|---------|-----------|--------------|--------|
 | 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | done |
 | 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | done |
-| 3 | `mvp-config` | 2 | R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | not started |
+| 3 | `mvp-config` | 2 | R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | done |
 | 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | not started |
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-002, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-INT-026, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-001–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001–003, R-ML-001 | not started |
@@ -343,7 +343,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 |---------|-----------|--------|
 | 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | passing |
 | 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | passing |
-| 3 `mvp-config` | `distributions/servemi/tests/config/` (precedence, merge rule, env, flags, errors) | planned |
+| 3 `mvp-config` | `distributions/servemi/tests/config/`, `distributions/servemi/tests/test_cli.py`, `distributions/servemi-spec/tests/test_levels.py` (precedence, merge rule, env, flags, errors) | passing |
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | planned |
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, determinism) | planned |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/`, `tests/e2e/test_python.py` (CLI, API, sessions, fetch, offline, exit codes, docstrings, performance) | planned |
@@ -374,6 +374,22 @@ Each feature adds the per-requirement rows to the table below as its tests land:
 | R-FUNC-SPEC-018 | `test_spec_invalid.py` (`example-bytes-*`); `--input-file` is in feature 6 | passing (part) |
 | R-FUNC-SPEC-019 | `test_integrity.py` (comments and indentation pass; a changed value, an added, removed or edited code file fails naming it) | passing |
 | R-REUSE-001 | `test_reuse.py` (no other ServeMI module imported, no other ServeMI distribution required, end-to-end use of the public API) | passing |
+
+The tests of feature 3 are in `distributions/servemi/tests/` and, for the level loader, `distributions/servemi-spec/tests/test_levels.py`.
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-CFG-001 | `config/test_settings.py` (the reference, `python -m servemi.settings`, lists every setting); the docs page that uses it is built in feature 12 | passing (part) |
+| R-FUNC-CFG-002 | `config/test_settings.py` (each level over the one below, XDG variables, nested names), `config/test_package_config.py` (prefix derivation, bad prefixes); the generated package's side is in feature 6 | passing (part) |
+| R-FUNC-CFG-003 | `config/test_documents.py` (a field of each other scope in the spec, the package config and ServeMI's settings, each naming the right scope), `test_cli.py` (a flag of another scope) | passing |
+| R-FUNC-CFG-005 | `config/test_package_config.py` (`target.python` inside the spec's range, no package-config path is a spec path over the three configs) | passing |
+| R-FUNC-CFG-008 | `config/test_settings.py`, `test_cli.py` (unknown `SERVEMI__X`, `SERVEMI__SPEC__X`, `SERVEMI__PACKAGE__X`; `env.reject_unknown: false` from the environment or a file); generated packages are in feature 6 | passing (part) |
+| R-FUNC-IMP-010 | `test_levels.py` (leaf merge, lists whole, `!replace`, indexes, overlaps within a level), `config/test_documents.py` (the six import levels in order) | passing |
+| R-FUNC-IMP-011 | `config/test_documents.py` (two incomplete files merge into a valid spec; every error at once) | passing |
+| R-FUNC-IMP-012 | `config/test_documents.py`, `test_levels.py` (`SERVEMI__SPEC__METADATA__VERSION=1.10` is the string `"1.10"`); the `env:` line import prints is in feature 4 | passing (part) |
+| R-INT-002 | `test_cli.py` (`-i` without and with a terminal writes nothing and exits 2; stdin closed) | passing |
+| R-INT-004 | `test_partial_and_errors.py` (a spec), `config/test_package_config.py` (a package config), `config/test_settings.py` (a ServeMI setting): a wrong type, a missing field, an unknown field, an out-of-range value | passing |
+| R-INT-005 | `test_cli.py` (field flags work and are absent from `--help`, kebab-case to snake_case, snake_case refused naming the kebab form); the page is `docs/guide/reference/flags.md` | passing |
 
 ## 5. Appendixes
 

@@ -907,9 +907,71 @@ __all__ = [
     "TableField",
     "TensorField",
     "Tolerance",
+    "Choice",
     "check_dependency",
+    "check_target_python",
+    "default_target_python",
+    "python_versions_admitted",
     "check_python_specifier",
     "classify_source",
     "is_development_source",
     "is_file_ref",
 ]
+
+
+# --- choices from the spec ---------------------------------------------------------------------
+
+
+class Choice:
+    """A package-config field type whose value is picked from what the spec declares (R-FUNC-CFG-005).
+
+    ``Annotated[str, Choice(check)]``: ``check(spec, value)`` returns the value or raises
+    ``ValueError`` naming the spec's range. The spec comes in the validation context:
+    ``Model.model_validate(data, context={"spec": spec})``.
+    """
+
+    def __init__(self, check: Any) -> None:
+        self.check = check
+
+    def __get_pydantic_core_schema__(self, source: Any, handler: Any) -> Any:
+        from pydantic_core import core_schema
+
+        def validate(value: Any, info: Any) -> Any:
+            spec = (info.context or {}).get("spec")
+            if spec is None:
+                raise ValueError(
+                    "can only be checked against its spec (validate with context={'spec': spec})"
+                )
+            return self.check(spec, value)
+
+        return core_schema.with_info_after_validator_function(validate, handler(source))
+
+
+def python_versions_admitted(spec: Spec) -> list[str]:
+    """The supported CPython minor versions the spec's ``environment.python`` admits, oldest first."""
+    specifier = SpecifierSet(spec.environment.python)
+    return [
+        version
+        for version in SUPPORTED_PYTHONS
+        if specifier.contains(f"{version}.0", prereleases=True)
+        or specifier.contains(f"{version}.999", prereleases=True)
+    ]
+
+
+def check_target_python(spec: Spec, value: str) -> str:
+    """``target.python``: a supported CPython minor version (``"3.12"``) inside the spec's range."""
+    if value not in SUPPORTED_PYTHONS:
+        raise ValueError(
+            f"{value!r} is not a supported Python (expected one of {', '.join(SUPPORTED_PYTHONS)})"
+        )
+    if value not in python_versions_admitted(spec):
+        raise ValueError(
+            f"Python {value} is outside the spec's environment.python '{spec.environment.python}' "
+            f"(expected one of {', '.join(python_versions_admitted(spec))})"
+        )
+    return value
+
+
+def default_target_python(spec: Spec) -> str:
+    """The newest supported CPython the spec's range admits."""
+    return python_versions_admitted(spec)[-1]
