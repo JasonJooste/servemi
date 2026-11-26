@@ -4,7 +4,7 @@
 Version 0.3  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-26
+2026-11-27
 
 > **Status:** Vision baseline. This document is deliberately light: it fixes the general structure, the design principles and the decisions behind them. Field names, file layouts, module names and messages shown here are illustrative; each phase's design document fixes them ([CONTRIBUTING.md](../CONTRIBUTING.md#phase-documents)). Open questions are in the [SRS appendix](vision_requirements.md#appendix-a-open-questions).
 
@@ -31,7 +31,7 @@ Personal open-source project
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | Baseline. | 0.1 |
 | Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
-| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key below a lower level's scalar fails; a mapping on a variable or flag means its leaves). | 0.3 |
+| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself). | 0.3 |
 
 ## 1. Introduction
 
@@ -545,7 +545,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
   - **Env vars** are `<PREFIX>__<SETTING>`, nested with `__`: `SERVEMI__<KEY>`, `SERVEMI__SPEC__<PATH>`, `SERVEMI__PACKAGE__<PATH>`, and per package `<PREFIX>__…`. A package prefix comes from `metadata.name` with runs of non-alphanumerics collapsed to one `_`, so it never contains `__` and packages whose names prefix each other can't collide.
   - **Flags** for spec and package-config fields are hidden from `--help` (a docs page, linked from P3), and kebab-case, including field paths (`--inference-args.batch-size`); YAML and env keep snake_case.
   - **Provenance:** pydantic-settings doesn't record which source set a field, so ServeMI tracks each value's origin itself, enough for the suggested config's origin markers in the MVP; the per-level record in the sidecar and level names in errors are P3, and `meta` is in the MVP.
-  - **Revised in the MVP phase (MVP-D-025, MVP-D-029):** ServeMI's level loader reads every level and is the one source of every settings class. The merge follows `deep_update` but for one case: setting a key below a lower level's scalar fails instead of replacing the scalar, so a mistyped path can't silently wipe a lower level's value. A mapping given on a variable or a flag means its leaf assignments, as in a file.
+  - **Revised in the MVP phase (MVP-D-025, MVP-D-029):** ServeMI's level loader reads every level and is the one source of every settings class. The merge follows `deep_update` but for one case: setting a key below a lower level's value that isn't a mapping (a scalar or a list), or an empty mapping over one, fails instead of replacing it, so a mistyped path can't silently wipe a lower level's value. A mapping given on a variable or a flag means its leaf assignments, as in a file. ServeMI's settings flags are field flags parsed by ServeMI's own parser like the documents', and listed in `--help` by ServeMI's own help text rather than by `CliApp` (MVP-D-029).
 - **P3 CLI review:** the whole CLI of ServeMI and of generated packages, including a flag/env spelling for `!replace` (e.g. Hydra-style `:=`) and entry removal.
 
 #### D-031 Config file locations

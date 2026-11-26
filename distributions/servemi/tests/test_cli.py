@@ -36,8 +36,10 @@ def test_a_command_help_shows_its_options_and_the_settings_but_no_document_field
         "--import.keep-failed-workspaces INTEGER",
     ):
         assert shown in out
-    for hidden in ("--metadata", "--io.", "--importer.", "--env.reject-unknown"):
+    for hidden in ("--metadata", "--io.", "--env.reject-unknown"):
         assert hidden not in out
+    # the importers' settings are listed for discovery (vision R-FUNC-IMP-001, MVP-D-029)
+    assert "--importer.entry STRING" in out and "--importer.output-form {dataframe," in out
 
 
 def test_an_unknown_command_fails_with_usage(capsys):
@@ -65,6 +67,17 @@ def test_interactive_with_a_terminal_arrives_in_p3(tmp_path):
     assert result.returncode == 2
     assert result.stderr.strip() == "servemi import: interactive import arrives in P3"
     assert list(tmp_path.iterdir()) == []
+
+
+def test_interactive_fails_before_anything_else_is_read(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("a: [1\n")
+    result = run(
+        ["import", "python", ".", "-i", "--config", str(bad)],
+        stdin=subprocess.DEVNULL,
+        env={"SERVEMI__NOPE": "1"},
+    )
+    assert result.returncode == 2 and "needs a terminal" in result.stderr and "bad.yaml" not in result.stderr
 
 
 def test_commands_run_with_stdin_closed(tmp_path):

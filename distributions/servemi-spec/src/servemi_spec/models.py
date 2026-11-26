@@ -966,7 +966,8 @@ def check_target_python(spec: Spec, value: str) -> str:
     """``target.python``: a supported CPython minor version (``"3.12"``) inside the spec's range."""
     if value not in SUPPORTED_PYTHONS:
         raise ValueError(
-            f"{value!r} is not a supported Python (expected one of {', '.join(SUPPORTED_PYTHONS)})"
+            f"{value!r} is not a supported Python minor version; the spec's environment.python "
+            f"'{spec.environment.python}' admits {', '.join(python_versions_admitted(spec))}"
         )
     if value not in python_versions_admitted(spec):
         raise ValueError(

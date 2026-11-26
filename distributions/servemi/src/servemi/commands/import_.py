@@ -48,6 +48,22 @@ def check_interactive(options: ImportOptions) -> None:
         raise ServemiError(ARRIVES_IN_P3 if stdin_is_terminal() else NEEDS_TERMINAL, exit_code=EXIT_INVALID)
 
 
+def importer_help() -> str:
+    """The importers' settings, as flags, for ``servemi import --help``."""
+    from servemi.importer_settings import IMPORTER_SETTINGS
+    from servemi.settings import setting_rows
+
+    lines = [
+        "",
+        "Importer settings (also an `importer:` section and SERVEMI__IMPORTER__<SETTING> variables):",
+    ]
+    for name, model in IMPORTER_SETTINGS.items():
+        for path, kind, default, _, description in setting_rows(model):
+            value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
+            lines.append(f"  --importer.{path.replace('_', '-')} {value}")
+            lines.append(f"      {name}: {description} (default: {default})")
+    return "\n".join(lines) + "\n"
+
+
 def run(options: ImportOptions, levels: Any) -> int:
-    check_interactive(options)
     raise ServemiError("the import pipeline is not built yet (feature 4)", exit_code=EXIT_INTERNAL)

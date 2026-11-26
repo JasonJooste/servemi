@@ -8,8 +8,9 @@ $ servemi import python ./knn --metadata.version 1.2.0 --io.parameters.top-k.def
 $ servemi import python ./knn --metadata.version=1.2.0
 ```
 
-The flags of the spec, the package config and the importers' settings are not in `--help`; ServeMI's
-own settings are listed at the end of every command's `--help`. Field flags are the highest
+The flags of the spec and the package config are not in `--help`; ServeMI's own settings are listed
+at the end of every command's `--help`, and the importers' settings at the end of
+`servemi import --help`. Field flags are the highest
 precedence level: they override `--config` files, environment variables, values extracted from the
 model and every default.
 

@@ -39,6 +39,8 @@ class Command:
     options: type[BaseModel]
     run: Callable[[Any, CommandLevels], int]
     documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's settings
+    precheck: Callable[[Any], None] | None = None  # runs first, before any level is read
+    help_extra: Callable[[], str] | None = None  # appended to the command's --help
 
 
 def _commands() -> dict[str, Command]:
@@ -51,6 +53,8 @@ def _commands() -> dict[str, Command]:
             import_.ImportOptions,
             import_.run,
             ("spec", "importer"),
+            precheck=import_.check_interactive,
+            help_extra=import_.importer_help,
         ),
     ]
     return {command.name: command for command in found}
@@ -138,6 +142,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         options = _parse(command, remaining)
         if options is None:
             return 0
+        if command.precheck is not None:
+            command.precheck(options)
         _foreign(command, flags.pop("foreign"))
         levels = _document_flag_levels(command, flags)
         files = _config_file_levels(command, options)
@@ -181,5 +187,7 @@ def _parse(command: Command, args: list[str]) -> BaseModel | None:
         except SystemExit:
             pass
         sys.stdout.write(help_text())
+        if command.help_extra is not None:
+            sys.stdout.write(command.help_extra())
         return None
     return CliApp.run(command.options, cli_args=args)

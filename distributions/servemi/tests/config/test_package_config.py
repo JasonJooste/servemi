@@ -55,8 +55,12 @@ def test_target_python_is_chosen_from_the_spec_range(spec):
     assert errors(PythonConfig, data, spec) == [
         "target.python: Python 3.14 is outside the spec's environment.python '>=3.11,<3.14' (expected one of 3.11, 3.12, 3.13)"
     ]
-    data["target"]["python"] = "3.10"
-    assert "not a supported Python" in errors(PythonConfig, data, spec)[0]
+    for value in ("3.10", "3.16", "3.12.4"):
+        data["target"]["python"] = value
+        assert errors(PythonConfig, data, spec) == [
+            f"target.python: '{value}' is not a supported Python minor version; "
+            "the spec's environment.python '>=3.11,<3.14' admits 3.11, 3.12, 3.13"
+        ]
 
 
 def test_target_python_needs_the_spec():
