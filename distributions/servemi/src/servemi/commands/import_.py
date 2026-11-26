@@ -48,16 +48,23 @@ def check_interactive(options: ImportOptions) -> None:
         raise ServemiError(ARRIVES_IN_P3 if stdin_is_terminal() else NEEDS_TERMINAL, exit_code=EXIT_INVALID)
 
 
-def importer_help() -> str:
-    """The importers' settings, as flags, for ``servemi import --help``."""
+def check_interactive_args(args: list[str]) -> None:
+    """``-i`` fails before anything else is read (R-INT-002): checked on the raw arguments."""
+    flags = [arg for arg in args if arg in ("-i", "--interactive", "--no-interactive")]
+    if flags and flags[-1] != "--no-interactive":
+        raise ServemiError(ARRIVES_IN_P3 if stdin_is_terminal() else NEEDS_TERMINAL, exit_code=EXIT_INVALID)
+
+
+def importer_help(source: str | None) -> str:
+    """The importer's settings, as flags, for ``servemi import <source> --help`` (every importer's,
+    each labelled, when no known source is named)."""
     from servemi.importer_settings import IMPORTER_SETTINGS
     from servemi.settings import setting_rows
 
-    lines = [
-        "",
-        "Importer settings (also an `importer:` section and SERVEMI__IMPORTER__<SETTING> variables):",
-    ]
-    for name, model in IMPORTER_SETTINGS.items():
+    chosen = {source: IMPORTER_SETTINGS[source]} if source in IMPORTER_SETTINGS else IMPORTER_SETTINGS
+    what = f"the {source} importer" if source in IMPORTER_SETTINGS else "each importer"
+    lines = ["", f"Settings of {what} (also an `importer:` section, SERVEMI__IMPORTER__<SETTING>):"]
+    for name, model in chosen.items():
         for path, kind, default, _, description in setting_rows(model):
             value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
             lines.append(f"  --importer.{path.replace('_', '-')} {value}")

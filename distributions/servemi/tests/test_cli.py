@@ -38,8 +38,36 @@ def test_a_command_help_shows_its_options_and_the_settings_but_no_document_field
         assert shown in out
     for hidden in ("--metadata", "--io.", "--env.reject-unknown"):
         assert hidden not in out
-    # the importers' settings are listed for discovery (vision R-FUNC-IMP-001, MVP-D-029)
+    # with no source named, every importer's settings, each labelled (MVP-D-029)
     assert "--importer.entry STRING" in out and "--importer.output-form {dataframe," in out
+
+
+def test_an_importers_help_lists_only_its_settings(capsys):
+    """Per-importer flags live on `servemi import <source>` (vision R-FUNC-IMP-001)."""
+    assert main(["import", "python", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert "Settings of the python importer" in out and "--importer.entry STRING" in out
+    assert "--importer.output-form" not in out
+    assert main(["import", "mlflow", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert "--importer.output-form" in out and "--importer.entry" not in out
+
+
+def test_another_importers_setting_fails(tmp_path, capsys):
+    assert main(["import", "python", ".", "--importer.output-form", "list"]) == 2
+    assert (
+        "importer.output_form is a setting of the mlflow importer, not of python" in capsys.readouterr().err
+    )
+    config = tmp_path / "c.yaml"
+    config.write_text("importer: {entry: 'a:B'}\n")
+    assert main(["import", "mlflow", "runs:/x/model", "--config", str(config)]) == 2
+    assert "importer.entry is a setting of the python importer, not of mlflow" in capsys.readouterr().err
+    result = run(["import", "python", "."], env={"SERVEMI__IMPORTER__OUTPUT_FORM": "list"})
+    assert result.returncode == 2
+    assert (
+        "SERVEMI__IMPORTER__OUTPUT_FORM: importer.output_form is a setting of the mlflow importer"
+        in result.stderr
+    )
 
 
 def test_an_unknown_command_fails_with_usage(capsys):

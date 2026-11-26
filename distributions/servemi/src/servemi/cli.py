@@ -3,11 +3,13 @@
 Every command runs with only flags and files and never prompts. Field-path flags
 (``--metadata.version 1.2.0``) are taken out of the arguments first, by ServeMI's own parser
 (MVP-D-013); the rest are the command's options, a pydantic model parsed by pydantic-settings'
-``CliApp``. Field flags never appear in ``--help``.
+``CliApp``. The spec's and the package config's field flags never appear in ``--help``; ServeMI's
+settings and the running importer's settings are listed after the options (MVP-D-029).
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -18,7 +20,9 @@ from pydantic_settings import CliApp
 
 from servemi import __version__
 from servemi.config.documents import (
+    Document,
     check_assignments,
+    env_level,
     flag_level,
     importer_document,
     load_config_files,
@@ -28,8 +32,9 @@ from servemi.config.documents import (
 from servemi.config.flags import split_field_flags
 from servemi.config.startup import configure_logging, load_settings, log
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
+from servemi.importer_settings import importer_of
 from servemi.settings import help_text
-from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, parse_path
+from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, format_path, parse_path
 
 
 @dataclass(frozen=True)
@@ -39,8 +44,8 @@ class Command:
     options: type[BaseModel]
     run: Callable[[Any, CommandLevels], int]
     documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's settings
-    precheck: Callable[[Any], None] | None = None  # runs first, before any level is read
-    help_extra: Callable[[], str] | None = None  # appended to the command's --help
+    precheck: Callable[[list[str]], None] | None = None  # on the raw arguments, before anything is read
+    help_extra: Callable[[str | None], str] | None = None  # appended to --help; gets the first positional
 
 
 def _commands() -> dict[str, Command]:
@@ -53,7 +58,7 @@ def _commands() -> dict[str, Command]:
             import_.ImportOptions,
             import_.run,
             ("spec", "importer"),
-            precheck=import_.check_interactive,
+            precheck=import_.check_interactive_args,
             help_extra=import_.importer_help,
         ),
     ]
@@ -68,7 +73,11 @@ def _help(commands: dict[str, Command]) -> str:
     return "\n".join(lines) + "\n"
 
 
-_DOCUMENTS = {"spec": spec_document, "importer": importer_document}
+def _document(scope: str, options: BaseModel | None = None) -> Document:
+    """The command's document for ``scope``; the importer's follows the command's ``source``."""
+    if scope == "importer":
+        return importer_document(getattr(options, "source", None))
+    return {"spec": spec_document}[scope]()
 
 
 @dataclass
@@ -83,7 +92,7 @@ class CommandLevels:
 def _scopes(command: Command) -> dict[str, frozenset[str]]:
     scopes = {"servemi": settings_document().first_segments()}
     for scope in command.documents:
-        scopes[scope] = _DOCUMENTS[scope]().first_segments()
+        scopes[scope] = _document(scope).first_segments()
     # Fields of the scopes this command doesn't build: refused, saying where they belong (R-FUNC-CFG-003).
     taken = frozenset().union(*scopes.values())
     others = frozenset().union(*SCOPE_TOP_LEVEL.values()) - taken - {"packager", "integrity"}
@@ -104,18 +113,20 @@ def _foreign(command: Command, flags: list[tuple[str, str]]) -> None:
         raise ServemiError(errors)
 
 
-def _document_flag_levels(command: Command, flags: dict[str, list[tuple[str, str]]]) -> dict[str, Level]:
+def _document_flag_levels(
+    command: Command, flags: dict[str, list[tuple[str, str]]], options: BaseModel
+) -> dict[str, Level]:
     """Each document's field flags as a level, checked now: a typo fails before any work."""
     levels: dict[str, Level] = {}
     errors: list[str] = []
     for scope in command.documents:
-        document = _DOCUMENTS[scope]()
+        document = _document(scope, options)
         try:
             level = flag_level(document, flags.get(scope, []))
         except ServemiError as error:
             errors.extend(error.messages)
             continue
-        errors.extend(message for _, message in check_assignments(document, level.assignments))
+        errors.extend(_checked(document, level.assignments, options))
         levels[scope] = level
     if errors:
         raise ServemiError(errors)
@@ -138,15 +149,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_INVALID
     rest = args[len(name.split()) :]
     try:
+        if command.precheck is not None:
+            command.precheck(rest)
         flags, remaining = split_field_flags(rest, _scopes(command))
         options = _parse(command, remaining)
         if options is None:
             return 0
-        if command.precheck is not None:
-            command.precheck(options)
         _foreign(command, flags.pop("foreign"))
-        levels = _document_flag_levels(command, flags)
+        levels = _document_flag_levels(command, flags, options)
         files = _config_file_levels(command, options)
+        _check_importer_env(command, options)
         startup = load_settings(extra_levels=files.pop("servemi", []), flags=flags.pop("servemi"))
         configure_logging(startup.settings)
         for warning in startup.warnings:
@@ -166,18 +178,51 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[Level]]:
     """The command's ``--config`` files, split between its documents and ServeMI's settings."""
     paths = getattr(options, "config", None) or []
-    documents = {scope: _DOCUMENTS[scope]() for scope in command.documents}
+    documents = {scope: _document(scope, options) for scope in command.documents}
     documents["servemi"] = settings_document()
     levels = load_config_files(paths, documents)
     errors = [
         message
         for scope, scope_levels in levels.items()
         for level in scope_levels
-        for _, message in check_assignments(documents[scope], level.assignments)
+        for message in _checked(documents[scope], level.assignments, options)
     ]
     if errors:
         raise ServemiError(errors)
     return levels
+
+
+def _checked(document: Document, assignments: Sequence[Any], options: BaseModel) -> list[str]:
+    """``check_assignments``, saying so when a setting is another importer's (MVP-D-029)."""
+    messages = []
+    for item, message in check_assignments(document, assignments):
+        others = importer_of(item.path) if document.scope == "importer" else []
+        if others:
+            source = getattr(options, "source", None)
+            message = (
+                message.split(" (no field")[0] if message.startswith("unknown ") else message.split(":")[0]
+            )
+            owner = ", ".join(others)
+            message = (
+                f"{message}: {format_path(item.path)} is a setting of the {owner} importer, not of {source}"
+            )
+        messages.append(message)
+    return messages
+
+
+def _check_importer_env(command: Command, options: BaseModel) -> None:
+    """``SERVEMI__IMPORTER__…`` must be settings of the importer that runs (the start-up check has
+    already made sure each is some importer's)."""
+    if "importer" not in command.documents:
+        return
+    document = _document("importer", options)
+    errors = [
+        message
+        for message in _checked(document, env_level(document, os.environ).assignments, options)
+        if " is a setting of the " in message
+    ]
+    if errors:
+        raise ServemiError(errors)
 
 
 def _parse(command: Command, args: list[str]) -> BaseModel | None:
@@ -188,6 +233,7 @@ def _parse(command: Command, args: list[str]) -> BaseModel | None:
             pass
         sys.stdout.write(help_text())
         if command.help_extra is not None:
-            sys.stdout.write(command.help_extra())
+            positional = next((arg for arg in args if not arg.startswith("-")), None)
+            sys.stdout.write(command.help_extra(positional))
         return None
     return CliApp.run(command.options, cli_args=args)

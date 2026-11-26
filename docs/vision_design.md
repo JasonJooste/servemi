@@ -31,7 +31,7 @@ Personal open-source project
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | Baseline. | 0.1 |
 | Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
-| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself). | 0.3 |
+| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself); V-002 (the runtime file also holds the level loader and the scope table). | 0.3 |
 
 ## 1. Introduction
 
@@ -146,7 +146,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 
 | Distribution | Holds |
 |--------------|-------|
-| `servemi-spec` | The spec schema (pydantic models), validation, YAML and JSON (de)serialisation, the integrity check. Library only, apart from the strict YAML loader and merge rule, which are also copied into packages as a runtime file (MIT-0, MVP-D-002). |
+| `servemi-spec` | The spec schema (pydantic models), validation, YAML and JSON (de)serialisation, the integrity check. Library only, apart from the strict YAML loader, the merge rule and level loader, and the table of configuration scopes, which are also copied into packages as one runtime file (MIT-0, MVP-D-002, MVP-D-029). |
 | `servemi` | The CLI; import (download, canonicalise, extract, merge, workspaces, suggested config); the pure-Python importer; `servemi package` and the package-config machinery; config migration (P6). |
 | `servemi-import-<src>` | One per other importer (mlflow, timm, onnx, cog, hf), with the steps-module templates it writes. |
 | `servemi-package-<packager>` | One per packager (python, deb, rest, ros, conda, onnx), each with its templates and the runtime files only its own packages need (e.g. the REST server's serve-session client). `servemi-package-python` carries the runtime files every Python package needs (MIT-0, D-008). |

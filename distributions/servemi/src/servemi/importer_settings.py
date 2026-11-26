@@ -2,17 +2,24 @@
 ``SERVEMI__IMPORTER__<SETTING>`` or ``--importer.<setting>``.
 
 They live here, not in the importers, so that every command can check ``SERVEMI__IMPORTER__…``
-variables (R-FUNC-CFG-008) whichever importers are installed; the importer that runs then rejects
-a setting it doesn't have (MVP-D-029).
+variables (R-FUNC-CFG-008) whichever importers are installed. ``servemi import <source>`` takes
+only that importer's settings, from every level, and rejects another importer's (MVP-D-029).
 """
 
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
-__all__ = ["IMPORTER_SETTINGS", "ImporterDocument", "MlflowImporterSettings", "PythonImporterSettings"]
+__all__ = [
+    "IMPORTER_SETTINGS",
+    "ImporterDocument",
+    "MlflowImporterSettings",
+    "PythonImporterSettings",
+    "importer_document_model",
+    "importer_of",
+]
 
 
 class _Settings(BaseModel):
@@ -41,6 +48,29 @@ IMPORTER_SETTINGS: dict[str, type[_Settings]] = {
     "python": PythonImporterSettings,
     "mlflow": MlflowImporterSettings,
 }
+
+
+def importer_document_model(source: str | None) -> type[BaseModel] | None:
+    """The ``importer:`` section of one importer, or None when ``source`` isn't one."""
+    settings = IMPORTER_SETTINGS.get(source or "")
+    if settings is None:
+        return None
+    return _DOCUMENTS.setdefault(
+        source or "",
+        create_model(  # type: ignore[call-overload]
+            f"{settings.__name__}Document", __config__=ConfigDict(extra="forbid"), importer=(settings, ...)
+        ),
+    )
+
+
+def importer_of(path: tuple[str | int, ...]) -> list[str]:
+    """The importers that have the setting at ``path`` (``("importer", "output_form")``)."""
+    if len(path) < 2 or path[0] != "importer":
+        return []
+    return [name for name, model in IMPORTER_SETTINGS.items() if path[1] in model.model_fields]
+
+
+_DOCUMENTS: dict[str, type[BaseModel]] = {}
 
 
 class ImporterDocument(BaseModel):

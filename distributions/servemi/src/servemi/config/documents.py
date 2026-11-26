@@ -91,10 +91,13 @@ def package_document() -> Document:
     )
 
 
-def importer_document() -> Document:
-    from servemi.importer_settings import ImporterDocument
+def importer_document(source: str | None = None) -> Document:
+    """The ``importer:`` section: the named importer's settings, or any importer's when ``source``
+    is None or not an importer (that is reported by the import itself)."""
+    from servemi.importer_settings import ImporterDocument, importer_document_model
 
-    return Document("importer", (ImporterDocument,))
+    model = importer_document_model(source)
+    return Document("importer", (model if model is not None else ImporterDocument,))
 
 
 def settings_document() -> Document:
