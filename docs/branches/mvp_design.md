@@ -1,0 +1,931 @@
+# Software Design Description
+## For ServeMI — MVP phase
+
+Version 0.1  
+Prepared by Jason Jooste  
+Personal open-source project  
+2026-11-26
+
+> **Status:** draft, not started. Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+
+## Table of Contents
+<!-- TOC -->
+* [1. Introduction](#1-introduction)
+  * [1.1 Document Purpose](#11-document-purpose)
+  * [1.2 Subject Scope](#12-subject-scope)
+  * [1.3 Definitions, Acronyms, and Abbreviations](#13-definitions-acronyms-and-abbreviations)
+  * [1.4 References](#14-references)
+  * [1.5 Document Overview](#15-document-overview)
+* [2. Design Overview](#2-design-overview)
+  * [2.1 Stakeholder Concerns](#21-stakeholder-concerns)
+  * [2.2 Selected Viewpoints](#22-selected-viewpoints)
+* [3. Design Views](#3-design-views)
+* [4. Decisions](#4-decisions)
+* [5. Appendixes](#5-appendixes)
+<!-- TOC -->
+
+## Revision History
+
+| Name | Date | Reason For Changes | Version |
+|------|------|--------------------|---------|
+| Jason Jooste | 2026-11-26 | First draft. | 0.1 |
+
+## 1. Introduction
+
+### 1.1 Document Purpose
+
+This document fixes **how** the MVP of ServeMI is built: the exact field names, file layouts, module names, protocols and messages that the [vision SDD](../vision_design.md) leaves illustrative, and the decisions taken to fix them. It is written for whoever implements an MVP feature branch. It follows the vision's design principles (vision SDD §2.3) and decisions (D-nnn) without repeating them, and implements the [MVP SRS](mvp_requirements.md). What a feature branch settles while building goes back into this document in the same branch ([CONTRIBUTING.md](../../CONTRIBUTING.md#feature-branches)).
+
+### 1.2 Subject Scope
+
+The MVP as scoped in [MVP SRS §1.2](mvp_requirements.md#12-product-scope): the `servemi-spec` library, the `servemi` CLI with the pure-Python importer, the MLflow importer, the Python, Debian and REST packagers, the JSON codec, `servemi-archive`, and the runtime of the generated packages. Excluded: everything the vision tags P2 or later.
+
+### 1.3 Definitions, Acronyms, and Abbreviations
+
+This document uses the [vision SRS glossary](../vision_requirements.md#13-definitions-acronyms-and-abbreviations), the vision SDD's terms (runtime files, template) and the [MVP SRS terms](mvp_requirements.md#13-definitions-acronyms-and-abbreviations), plus:
+
+| Term | Definition |
+|------|------------|
+| `<pkg>` | A generated package's distribution name, `package.name` in its package config (by default the spec name). |
+| `<mod>` | Its Python import name: `<pkg>` with `-` replaced by `_`. |
+| `<rest>` | A REST package's name, `rest.name` (by default `<pkg>-rest`): its deb, install root `/opt/<rest>/`, config `/etc/<rest>/` and service `<rest>.service`. |
+| `<Wrapper>` | The package wrapper's class name, from `metadata.name` (`knn-model` → `KnnModel`). |
+| `<PREFIX>` | The package's env prefix, `package.env_prefix` (by default from `metadata.name`, `KNN_MODEL`). |
+| Field path | A dotted path into a document, with list indexes: `io.inputs.image.shape[1].max`. |
+| JCS | The JSON Canonicalization Scheme, RFC 8785. |
+| Level | A precedence level (vision D-030). |
+
+### 1.4 References
+
+| Reference | Type | Location |
+|-----------|------|----------|
+| Vision SDD | Normative | [`../vision_design.md`](../vision_design.md) |
+| MVP SRS | Normative | [`mvp_requirements.md`](mvp_requirements.md) |
+| RFC 8785 (JCS) | Normative (MVP-D-006) | <https://www.rfc-editor.org/rfc/rfc8785> |
+| PEP 751 (`pylock.toml`), PEP 503, PEP 668, PEP 639 | Normative | <https://peps.python.org/> |
+| YAML 1.2.2 | Normative (MVP-D-003) | <https://yaml.org/spec/1.2.2/> |
+| Debian Policy (maintainer scripts, binary package layout) | Informative | <https://www.debian.org/doc/debian-policy/> |
+
+### 1.5 Document Overview
+
+Section 2 lists the concerns and viewpoints. Section 3 holds the design views (`MVP-V-nnn`), each citing the vision views and requirement IDs it details. Section 4 holds the decisions (`MVP-D-nnn`): context, the options considered, the outcome and when to revisit it. Every ID this document defines starts with `MVP-`, so it can never clash with a vision ID (MVP-D-001). Names, paths and messages in this document are binding for the MVP. Where an example shows a value, the value is illustrative but its form is not.
+
+## 2. Design Overview
+
+### 2.1 Stakeholder Concerns
+
+| Stakeholder | Concerns | Addressed by |
+|-------------|----------|--------------|
+| ServeMI developer (feature branches) | Knowing exactly what to build and where; testable units | MVP-V-001, MVP-V-004, MVP-V-017 |
+| Model porter | Exact spec and config fields; clear import failures | MVP-V-002, MVP-V-005, MVP-V-006 |
+| Model consumer | A predictable generated CLI, API, wire format and REST server | MVP-V-008, MVP-V-010, MVP-V-012, MVP-V-015 |
+| Repository maintainer | Reproducible package runs; nothing published untested | MVP-V-007, MVP-V-011, MVP-V-016 |
+| Reader of generated code | Plain, short generated files | MVP-V-008, MVP-V-009 |
+
+### 2.2 Selected Viewpoints
+
+| Viewpoint | Used? | Views |
+|-----------|-------|-------|
+| Composition | ✅ | MVP-V-001 (repository), MVP-V-008 (generated package), MVP-V-015 (REST package) |
+| Logical | ✅ | MVP-V-004 (internal interfaces) |
+| Information | ✅ | MVP-V-002 (spec), MVP-V-003 (package config), MVP-V-005 (workspace files), MVP-V-011, MVP-V-013, MVP-V-016 |
+| Interaction | ✅ | MVP-V-005 (import), MVP-V-007 (packaging), MVP-V-011 (package test), MVP-V-013 (fetch) |
+| Interface | ✅ | MVP-V-006 (settings, flags, env), MVP-V-008 (generated API and CLI), MVP-V-010 (serve session), MVP-V-012 (wire format), MVP-V-015 (REST), MVP-V-016 (archive commands) |
+| Patterns | ✅ | MVP-V-009 (code generation) |
+| Deployment | ✅ | MVP-V-014 (Debian package), MVP-V-017 (CI and release) |
+| State dynamics, Concurrency | ✅ | MVP-V-010 (as vision V-007, with the frame format) |
+| Algorithm | ✅ | Inside MVP-V-005 (annotation mapping), MVP-V-006 (merge), MVP-V-007 (lock reuse) |
+| Physical, Resources | ❌ N/A | No owned infrastructure; no resource budgets beyond R-PERF-001. |
+
+## 3. Design Views
+
+### MVP-V-001 Repository layout and test suites
+- **Viewpoint:** Composition
+- **Details:** vision V-002
+- **Implements:** R-INST-001, R-REUSE-001, R-MAINT-001, R-POC-001, R-POC-002, R-COMP-001
+- **Representation:** one uv workspace (MVP-D-002).
+
+```
+servemi/
+├── pyproject.toml                    # uv workspace root; dev tools (pytest, ruff==<pinned>, sybil, mkdocs)
+├── distributions/
+│   ├── servemi-spec/                 # servemi_spec: models, validation, YAML/JSON, integrity, JSON Schema export
+│   │   └── src/servemi_spec/_runtime/yamlconf.py        # MIT-0 runtime file: strict YAML + merge rule
+│   ├── servemi-codecs/               # servemi_codecs/_runtime/codec_json.py (MIT-0)
+│   ├── servemi/                      # servemi: CLI, import machinery, pure-Python importer (griffe) and its steps-module templates/, package machinery
+│   ├── servemi-import-mlflow/        # servemi_import_mlflow, with its steps-module templates/ (MIT-0)
+│   ├── servemi-package-python/       # servemi_package_python: templates/, _runtime/ (MIT-0)
+│   ├── servemi-package-deb/          # servemi_package_deb: templates/ (maintainer scripts)
+│   ├── servemi-package-rest/         # servemi_package_rest: templates/, _runtime/session.py
+│   └── servemi-archive/              # servemi_archive: layout, publish, serve
+│   (each: pyproject.toml, src/<module>/, tests/)
+├── tests/
+│   ├── reference/                    # reference models (MVP-D-023) and their configs
+│   └── e2e/                          # end-to-end suites (SRS §4)
+├── poc/serve-session/, poc/codegen/  # R-POC-001, R-POC-002, each with run.sh
+├── docs/guide/                       # user documentation, MkDocs + Sybil (MVP-D-024)
+├── scripts/check_spdx.py             # R-COMP-001 check over every _runtime/ and templates/ file
+└── .github/workflows/                # MVP-V-017
+```
+
+Dependencies between distributions are exact pins of the shared version (`servemi-spec==0.1.0`): `servemi` → `servemi-spec`; `servemi-import-mlflow` → `servemi`; `servemi-package-python` → `servemi`, `servemi-codecs`; `servemi-package-deb` → `servemi-package-python`; `servemi-package-rest` → `servemi-package-deb`; `servemi-archive` → `servemi-spec`. `servemi` finds importers and packagers in a fixed table of names → `(distribution, module)` and, when one isn't installed, fails with "no packager 'deb' installed; install servemi-package-deb (`uv tool install servemi --with servemi-package-deb`, or `pip install servemi-package-deb`)" (vision D-006), and likewise for importers.
+
+- **More information:** test suites per feature are in SRS §4. Unit tests live beside each distribution; `tests/e2e/` needs Docker (deb, REST) and is marked `e2e`.
+
+### MVP-V-002 Spec schema
+- **Viewpoint:** Information
+- **Details:** vision V-003, D-011, D-012, D-015, D-016, D-017, D-024
+- **Implements:** R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–016, R-FUNC-SPEC-019, R-FUNC-SPEC-020, R-INT-010, R-INT-011
+- **Representation:** a complete MVP spec, as `servemi import` writes it. Every field shown is the full set. Import always writes every field, optional ones included (as `null` or empty), so a complete spec has no implicit defaults; Keys that apply only to some variants (`path` on bundled artifacts, `minimum`/`maximum`/`enum` on some column types, `name`/`min`/`max` on resizable dimensions) are absent elsewhere. `Spec` requires every other key except the field descriptions of R-FUNC-SPEC-020 (on inputs, outputs, parameters, inference args, record fields and columns), which are simply absent when there are none; `metadata.description` is required.
+
+```yaml
+# generated by servemi import; edit the suggested config instead
+servemi_spec: "0"                       # ServeMI's major version: 0 during 0.x
+metadata:
+  name: knn-model                       # ^[a-z][a-z0-9]*(-[a-z0-9]+)*$, ≤ 64
+  version: 1.0.0                        # PEP 440
+  description: k-nearest-neighbour classifier for 4-feature vectors.
+  authors:                              # ≥ 1
+    - name: Ada Example
+      email: ada@example.org            # optional
+  license: MIT                          # SPDX expression
+  source: https://github.com/example/knn
+  citation: null                        # optional, plain text (e.g. BibTeX)
+  tags: []                              # optional
+environment:
+  name: null                            # optional; ^[a-z][a-z0-9]*(-[a-z0-9]+)*$, ≤ 16
+  python: ">=3.11"                      # PEP 440 specifier; may admit nothing below 3.11 (MVP-D-007)
+  dependencies:                         # PEP 508; no URLs, no local versions, no markers
+    - numpy>=1.26,<3
+  index: null                           # optional https:// URL of an accelerator index
+  devices: [cpu]                        # MVP: exactly [cpu]
+  system:
+    apt: []                             # must be empty in the MVP (P3)
+    conda: []                           # must be empty in the MVP (P5)
+artifacts:                              # name → file | group; names as MVP-D-005
+  weights:
+    source: https://example.org/knn/v1/weights.npy
+    sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    size: 6400
+  labels:
+    source: bundled
+    path: labels.json                   # relative to the workspace's bundled/
+    sha256: …
+    size: 210
+  # a group (MLflow): {files: {<relative path>: {source, sha256, size}}}
+model:
+  code:
+    dir: code
+    entry: knn.model:KnnModel           # pure Python only; null for other sources
+    steps: _servemi_steps               # always (MVP-D-009)
+  inference_args:                       # name → python-kind schema (MVP-D-004)
+    device:
+      type: string                      # reserved: filled from runtime config
+    leaf_size:
+      type: integer
+      minimum: 1
+      default: 30
+      description: Leaf size of the search tree.
+$defs:                                  # named record types (MVP-D-004)
+  Neighbour:
+    type: object
+    properties:
+      label:
+        type: string
+      distance:
+        type: number
+        minimum: 0
+    required: [label, distance]
+    additionalProperties: false
+io:
+  batched: false
+  inputs:                               # name → field; names as MVP-D-005
+    features:
+      kind: tensor
+      dtype: float32
+      shape: [4]                        # after the batch dimension; int or {name, min, max}
+      description: Feature vector.
+  parameters:                           # name → python-kind schema
+    top_k:
+      type: integer
+      minimum: 1
+      default: 3
+  outputs:
+    neighbours:
+      kind: python
+      schema:
+        type: array
+        items:
+          $ref: "#/$defs/Neighbour"
+examples:                               # ≥ 1, single items only
+  - name: first                         # ^[a-z0-9][a-z0-9_-]*$, unique
+    request:
+      inputs:
+        features:
+          file: examples/first-features.npy
+          sha256: …
+      parameters:
+        top_k: 1
+    response:                           # optional
+      outputs:
+        neighbours:
+          - label: setosa
+            distance: 0.0
+    tolerance:
+      atol: 0.0
+      rtol: 0.0
+integrity:
+  spec: 5e8f…                           # MVP-D-006
+  code:
+    _servemi_steps.py: …
+    knn/__init__.py: …
+    knn/model.py: …
+```
+
+Field kinds, in full:
+
+| Kind | Keys | Notes |
+|------|------|-------|
+| `tensor` | `kind`, `dtype`, `shape`, `description` | `dtype` ∈ `bool uint8 int8 int16 int32 int64 float16 float32 float64`. `shape` lists the dimensions after the batch dimension: an integer ≥ 1, or `{name, min, max}` with `1 ≤ min ≤ max`; dimension names are unique within the field. A scalar tensor has `shape: []`. |
+| `table` | `kind`, `columns`, `description` | `columns`: name → `{type, nullable, minimum, maximum, enum, description}`. `type` ∈ `bool int float str datetime date`; `nullable` defaults to `false` (written explicitly); `minimum`/`maximum` only for `int` and `float`; `enum` only for `str`. Column names are any non-empty string (MVP-D-005). |
+| `python` | `kind`, `schema`, `description` | `schema` is a python-kind schema (MVP-D-004). |
+
+Validation rules beyond the table: an input and a parameter may share a name, but two inputs or two outputs may not; `artifact_paths` names (MVP-V-005) equal the artifact names; a bundled artifact or example file is at most 10 MiB and all bundled files together at most 50 MiB; `environment.index` is required to be `null` unless a dependency is in the index table (MVP-V-005); sources are `https://` URLs, `bundled`, or development sources (a local path, `file://`, or `http://` to a loopback host, MVP-D-008). Inline example values use the JSON wire form of their kind (MVP-V-012).
+
+- **More information:** `servemi_spec.Spec` is the pydantic model of this document, with `extra="forbid"` everywhere; `servemi_spec.PartialSpec` mirrors it with every field optional; it is used only to check, per level, that every path exists (unknown paths fail naming the file or variable). Values are validated once, on the merged data (R-FUNC-IMP-011). The spec name is `<metadata.name>-<environment.name>`, or `<metadata.name>` alone. Spec files are UTF-8, written by `servemi_spec.dump_yaml` in the field order above, block style, with lists of scalars in flow style on one line.
+
+### MVP-V-003 Package config schemas
+- **Viewpoint:** Information
+- **Details:** vision V-003, D-002, D-033, D-034, D-035, D-049
+- **Implements:** R-FUNC-CFG-003–006, R-FUNC-PKG-004, R-FUNC-PKG-007, R-FUNC-PKG-009
+- **Representation:** the three MVP package configs. Each one extends the one above it (`RestConfig(DebConfig(PythonConfig))`); `# default` marks the values the config stage fills in when nothing sets them.
+
+```yaml
+# python
+packager: python
+package:
+  name: knn-model                       # default: the spec name
+  version: 1.0.0                        # default: metadata.version
+  env_prefix: KNN_MODEL                 # default: from metadata.name; ^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$
+target:                                 # the target environment (vision D-035)
+  python: "3.12"                        # Choice from the spec's environment.python; default: the newest supported CPython it admits
+archive: file:///home/ada/.local/share/servemi/archive/   # default: the local archive (R-FUNC-CFG-002)
+integrity:
+  package_config: …                     # MVP-D-006
+```
+
+```yaml
+# deb: adds
+deb:
+  release: noble                        # MVP: only noble (default)
+  arch: amd64                           # MVP: only amd64 (default)
+  install_root: /opt/knn-model          # default: /opt/<package.name>
+  maintainer: Ada Example <ada@example.org>   # required: Debian's Maintainer field
+  package_source:                       # required, exactly one key
+    index: https://example.org/simple/  # a PEP 503 index (file:// allowed)
+    # wheels: file:///srv/wheels/       # or a directory of wheels
+```
+
+```yaml
+# rest: adds
+rest:
+  name: knn-model-rest                  # default: <package.name>-rest (the REST deb's name)
+  env_prefix: KNN_MODEL_REST            # default: <package.env_prefix>_REST; the REST server's <REST_PREFIX>
+```
+
+`target.python` is a `servemi_spec.Choice` field: its validator receives the spec and rejects a version outside the spec's `environment.python`, naming the range. The section is called `target`, not `environment`, so that no package-config path equals a spec path. No package-config path equals a spec path, apart from the top-level `integrity` block each document has for itself (tested over the three models). Host and port of the REST server are runtime settings of the REST package, not package config (CON-9 test: two deployments of one package differ).
+
+### MVP-V-004 Internal interfaces
+- **Viewpoint:** Logical
+- **Details:** vision V-004, D-006, D-028, D-045, D-047
+- **Implements:** R-FUNC-IMP-001, R-FUNC-IMP-003, R-FUNC-PKG-001, R-FUNC-PKG-004, R-FUNC-PKG-016, R-FUNC-INF-006
+- **Representation:** the protocols in `servemi.interfaces` and `servemi_codecs`. Internal, no stability promise.
+
+```python
+class Importer(Protocol):
+    name: ClassVar[str]                              # "python", "mlflow"
+    settings_model: ClassVar[type[BaseModel]]         # importer settings (MVP-D-012)
+    def download(self, ref: str, settings: BaseModel, cache: ArtifactCache) -> Source: ...
+        # resolve ref and revision; download remote files into the cache; never runs model code
+    def extract(self, source: Source, settings: BaseModel) -> Extraction: ...
+        # Extraction(extracted, defaults, suggestions: dict[FieldPath, Value],
+        #            notes: dict[FieldPath, str], meta: dict, license_evidence: LicenseEvidence | None)
+    def canonicalise(self, source: Source, settings: BaseModel, spec: Spec, code: Path) -> None: ...
+        # after a successful merge: copy user code into code/ and write code/_servemi_steps.py
+
+class Packager(Protocol):
+    name: ClassVar[str]                              # "python", "deb", "rest"
+    config_model: ClassVar[type[PackageConfig]]
+    def config_defaults(self, spec: Spec) -> dict[FieldPath, Value]: ...
+    def lock_requests(self, spec: Spec, config: PackageConfig) -> list[LockRequest]: ...
+        # python, deb: the model's environment; rest adds the REST environment
+    def generate(self, spec: Spec, workspace: Path, config: PackageConfig,
+                 locks: dict[str, Path], sidecars: Sidecars, out: Path) -> None: ...
+    def assemble(self, src: Path, dist: Path) -> list[Path]: ...
+    def test(self, distributable: Path, run: Path) -> TestOutcome: ...   # MVP-V-011
+
+class Codec(Protocol):                               # servemi_codecs; the JSON codec is the only one
+    media_type: ClassVar[str]                        # "application/json"
+    def decode(self, data: bytes, model: type[BaseModel]) -> BaseModel: ...
+    def encode(self, value: BaseModel) -> bytes: ...
+```
+
+`Spec` and `PartialSpec` are separate types, so `generate` can't receive an incomplete spec. The JSON codec is `model.model_validate_json` and `value.model_dump_json(by_alias=True)`, because the generated models carry the wire form themselves (MVP-D-015).
+
+### MVP-V-005 Import run
+- **Viewpoint:** Interaction + Information + Algorithm
+- **Details:** vision V-005, D-020, D-022–D-029
+- **Implements:** R-INT-001, R-INT-002, R-FUNC-IMP-001–007, R-FUNC-IMP-009–014, R-FUNC-IMP-019, R-FUNC-IMP-020, R-SEC-002
+- **Representation:** the stages of `servemi import <source> <ref>`, in order.
+
+```
+1 settings   ServeMI settings and importer settings (MVP-D-012); reject unknown SERVEMI__ vars
+2 download   importer.download → Source (files in ~/.cache/servemi/artifacts/sha256/<hash>, MVP-D-014)
+3 extract    importer.extract → extracted level, defaults, suggestions, meta
+4 levels     field defaults · user defaults · extracted · env · --config files · flags   (MVP-V-006)
+5 merge      merge_levels → data + origin per leaf; no spec name → exit 2, write nothing
+6 workspace  specs/<spec name>/<UTC timestamp>/ ; specs/.gitignore
+7 validate   Spec.model_validate(data); errors → suggested config with empty gaps, sidecar, exit 2
+8 canonicalise (success only) importer.canonicalise → code/; copy bundled/ and examples/
+9 integrity  integrity.spec and integrity.code (MVP-D-006); write spec.yaml
+10 finish    sidecar, suggested config, latest → this run, prune failed runs, report
+```
+
+**Defaults** (R-FUNC-IMP-005). Each is logged as `default: <path> = <value> (<reason>)`:
+
+| Field path | Default | Applies to |
+|------------|---------|-----------|
+| `metadata.tags` | `[]` | all |
+| `metadata.citation` | `null` | all |
+| `environment.name` | `null` | all |
+| `environment.devices` | `[cpu]` | all (the only MVP value) |
+| `environment.system` | `{apt: [], conda: []}` | all |
+| `environment.index` | from the index table: `https://download.pytorch.org/whl/cpu` if a dependency is `torch`, `torchvision` or `torchaudio`; otherwise `null` | all |
+| `io.batched` | `false` | pure Python (for MLflow it is extracted: pyfunc always takes batches) |
+| `io.outputs.predictions` | the name of a bare output | pure Python single annotated value; MLflow bare output |
+| `io.inputs.data` | the name of an unnamed MLflow input (TensorSpec or ColSpec) | MLflow |
+| `examples[i].name` | `example-<i+1>` | all |
+| `examples[i].tolerance` | `{atol: 0.0, rtol: 0.0}` | all |
+| table `nullable` | `false` | all |
+
+Fields with **no default** (gaps until a level sets them): `metadata.name`, `version`, `description`, `authors`, `license` (unless extracted, vision D-051), `source`; `environment.python`; `environment.dependencies` for pure Python; tensor bounds of resizable dimensions; a real example. Suggestions written for them: `environment.python: ">=3.11"`, or the MLflow model's `python_env.yaml` version's minor upwards, floored at 3.11; tensor bounds `{min: <example size>, max: <example size>}`; python-kind types read from example values.
+
+**Pure-Python extraction** reads the user code directory statically, with griffe and ServeMI's annotation whitelist (MVP-D-010), never importing it. It finds the class named by `--entry module:Class` (an importer setting; if the directory has exactly one class with a `predict` method, that class is the default), its `__init__(self, artifact_paths: A, inference_args: I)` and `predict`, and maps them per R-FUNC-IMP-019: named arguments or one `inputs: <pydantic class>`; an optional `parameters: <pydantic class>`; a return of a pydantic class, one annotated value, or `dict` (names, kinds, tensor dtypes and ranks are facts read from the first example with a response; python-kind value types are suggestions, vision D-020). Unreadable annotations are gaps and unrepresentable ones fail; `extract_io: false` skips annotations entirely and `return_form` then gives the return shape (MVP-D-010). The importer's settings are `entry`, `extract_io` and `return_form`.
+
+**MLflow extraction** reads `MLmodel`, `requirements.txt` and `python_env.yaml` (YAML and text, never `import mlflow` on the model), per R-FUNC-IMP-020 and MVP-D-011. Dependencies are `requirements.txt` with local versions stripped; a `+cpu` suffix also sets the CPU index default, and a `+cu…` suffix is stripped like any local version (the MVP is `cpu` only, so the index table decides). `metadata.version` is extracted from a `models:/<name>/<version>` reference, and `io.batched: true` always (pyfunc takes batches).
+
+**The provenance sidecar** `spec-provenance.yaml`:
+
+```yaml
+meta:
+  servemi_version: 0.1.0
+  importer: {name: mlflow, distribution: servemi-import-mlflow, version: 0.1.0}
+  importer_settings: {output_form: unknown}
+  model_ref: runs:/4f1c…/model
+  resolved_revision: mlflow-run:4f1c…        # git:<sha>[-dirty] for a pure-Python dir in git; else null
+  python: 3.12.7
+  platform: linux-x86_64
+  libraries: {mlflow: 2.20.3, pyyaml: 6.0.2}  # versions extraction read
+  license_evidence: null                      # or {source, file, revision, text, license_files: [...]}
+  spec_hash: 5e8f…                            # integrity.spec; null for a failed run
+  generated_at: 2026-11-26T10:02:11Z          # kept from the previous run when spec_hash is unchanged
+```
+
+**The suggested config** `suggested-config.yaml`, plain block YAML, every leaf on one line (lists in flow style), so that every value is uncommented one line at a time:
+
+```yaml
+# Suggested config written by `servemi import python` at 2026-11-26T10:02:11Z.
+# Pass it back with --config to re-import, or copy it out as your own file.
+# Commented lines are values from other levels, with their origin; uncomment one to pin it.
+# 1 suggestion: lines marked "# suggested".
+# config: ../shared/knn.yaml
+importer:
+  entry: knn.model:KnnModel
+metadata:
+  name: knn-model
+  # version: 1.0.0                     # env
+  # description: k-nearest-…           # user default
+  license:                             # missing
+environment:
+  python:                              # missing
+  # python: ">=3.11"                   # suggested
+  # devices: [cpu]                     # default
+# io:
+#   inputs:
+#     features:
+#       dtype: float32                 # extracted
+```
+
+A referenced `--config` file is only named by its `# config:` line; its values aren't repeated. Live values are flags and the live values of a suggested config passed back in. Missing fields are live keys with an empty value; a suggestion for one sits beside it as a `# suggested` line, so using it means replacing the empty line, and leaving both is a duplicate-key error, which is loud. A mapping whose leaves are all commented is commented too.
+
+**Commands** (R-INT-001): `servemi import <source> <ref>`, `servemi spec validate <spec.yaml>` (exit 0 valid, 2 invalid) and `servemi import-and-package <source> <ref> --packager <p>` (MVP-V-007 has `servemi package`, MVP-V-011 `servemi package test`). Every command runs with stdin closed and never prompts; `-i` fails as R-INT-002 says, before anything is written.
+
+**Workspace names:** UTC `YYYYMMDDTHHMMSSZ`, then `-2`, `-3`… on a collision. A workspace is *successful* when it holds `spec.yaml`. `latest` is a relative symlink written by an atomic rename.
+
+### MVP-V-006 Configuration
+- **Viewpoint:** Interface + Algorithm
+- **Details:** vision D-030, D-031, D-032
+- **Implements:** R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-004, R-INT-005, R-OBS-001
+- **Representation:**
+
+**ServeMI settings** (`servemi.settings.ServemiSettings`, the one settings module, R-FUNC-CFG-001):
+
+| Field | Default | Env var |
+|-------|---------|---------|
+| `log.level` | `info` | `SERVEMI__LOG__LEVEL` |
+| `log.format` | `text` (`text`, `json`) | `SERVEMI__LOG__FORMAT` |
+| `specs_dir` | `./specs` | `SERVEMI__SPECS_DIR` |
+| `packages_dir` | `./packages` | `SERVEMI__PACKAGES_DIR` |
+| `archive_dir` | `$XDG_DATA_HOME/servemi/archive` | `SERVEMI__ARCHIVE_DIR` |
+| `cache_dir` | `$XDG_CACHE_HOME/servemi` | `SERVEMI__CACHE_DIR` |
+| `import.keep_failed_workspaces` | `5` | `SERVEMI__IMPORT__KEEP_FAILED_WORKSPACES` |
+| `packaging.keep_failed_runs` | `5` | `SERVEMI__PACKAGING__KEEP_FAILED_RUNS` |
+| `env.reject_unknown` | `true` | `SERVEMI__ENV__REJECT_UNKNOWN` |
+
+`SERVEMI__SPEC__…`, `SERVEMI__PACKAGE__…` and `SERVEMI__IMPORTER__…` (the running importer's settings, as in the `importer:` section) are document levels, not settings, so no setting is named `spec`, `package` or `importer`.
+
+**Generated package settings** (`<Wrapper>Config`, MVP-V-008): `device` (`cpu`), `codec` (`json`), `artifacts_dir` (`$XDG_CACHE_HOME/<pkg>/<version>`), `artifact_sources` (`[]`: URL prefixes, each tried as `<prefix>/sha256/<hash>`), `log.level`, `log.format`, `inference_args.<name>` (the spec's inference args except `device`), `env.reject_unknown`. Env vars `<PREFIX>__…`; files `/etc/<pkg>/config.yaml`, then `$XDG_CONFIG_HOME/<pkg>/config.yaml`.
+
+**Levels and merge** (`yamlconf.py`, MVP-D-003, MVP-D-025; the same file in ServeMI and every package, the only settings source of every pydantic-settings class). Each level is turned into a list of assignments `(path, value, origin)`:
+
+- a YAML file: each leaf of each mapping; a `!replace` mapping is one assignment of the whole subtree; lists are leaves;
+- env: `<PREFIX>__A__B__0__C=v` → path `a.b[0].c`, value parsed as a YAML 1.2 flow scalar or collection, except that a value for a string field is taken as raw text (so `SERVEMI__SPEC__METADATA__VERSION=1.10` is `"1.10"`, not `1.1`);
+- flags: `--a.b[0].c v` → path `a.b[0].c` (kebab-case segments → snake_case), value parsed the same way.
+
+Within one level, two assignments whose paths are equal or one is a prefix of the other fail, naming both. Across levels, assignments apply lowest first; an index assigns into an existing element and fails beyond its end; assigning a mapping path below a non-mapping value fails. The result is the merged data plus the origin of every leaf, which the suggested config uses. Validation then runs once on the merged data. Errors are printed as `<field path>: <message> (expected <type or value>)`, one per line, all at once.
+
+**Flags** for document fields are collected by ServeMI's own parser before the command's options (MVP-D-013); they are not in `--help`. A snake_case segment fails with "use --io.parameters.top-k.default". The flag reference is the hand-written page `docs/guide/reference/flags.md`.
+
+**Unknown env vars:** at start-up every command, and a generated package's CLI and `from_env` (never the plain constructor, which reads no env vars), lists the environment's names under its prefix and fails (exit 2, or 4 in packages) on any that matches no field, naming it: "unknown environment variable SERVEMI__SPECS__DIR (no field `specs.dir`)". The rename table is empty throughout 0.x.
+
+### MVP-V-007 Packaging run
+- **Viewpoint:** Interaction + Algorithm
+- **Details:** vision V-005, D-026, D-034, D-035, D-037, D-045
+- **Implements:** R-INT-001, R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-015, R-FUNC-PKG-018, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006
+- **Representation:** the stages of `servemi package <spec> --packager <p> [--package-config F]… [--lock F]`:
+
+```
+1 check     spec.yaml: Spec validation, integrity block, bundled and example checksums (MVP-D-006)
+2 run       packages/<spec name>/<packager>/<UTC timestamp>/ ; packages/.gitignore
+3 config    levels → package-config.yaml (+ integrity), suggested-package-config.yaml,
+            package-config-provenance.yaml (meta + spec: {name, hash})
+4 lock      per LockRequest: reuse, --lock, or resolve → pylock.toml (rest also pylock-rest.toml)
+5 generate  packager.generate → src/   (python; deb adds src/deb/; rest adds src/rest/)
+6 assemble  packager.assemble → dist/
+```
+
+A failed stage stops the run, leaves what it wrote, and exits 2 (bad inputs) or 1. A run is *successful* when `dist/` is complete.
+
+**Lock** (MVP-D-019). The inputs hash is the sha256 of the JCS of `{dependencies, python, index, platform}`, where `dependencies` are the spec's requirements as written plus the generated package's runtime libraries for its IO kinds (MVP-V-008), or for a REST lock the REST environment's (MVP-V-015), `python` the target version, `index` the accelerator index or `null`, and `platform` `x86_64-manylinux_2_28`. Resolution runs `uv pip compile` with `--python-version <python> --python-platform x86_64-manylinux_2_28 --generate-hashes`, plus `--extra-index-url <index>` when set, from a temporary `requirements.in`, writing `pylock.toml`; ServeMI then appends a `[tool.servemi]` table with `inputs_hash = "<hash>"` and `inputs = {dependencies = […], python = "…", index = "…", platform = "…"}`. Reuse: the newest `pylock*.toml` under `packages/<spec name>/*/*/` whose `tool.servemi.inputs_hash` equals the hash is copied in, and no resolver runs. `--lock F` is used when its hash matches; otherwise the run fails with "stale lock: <input> changed (was …, now …)".
+
+**Determinism.** Generation iterates mappings in spec order and file lists sorted, writes `\n` line endings and UTF-8, includes no timestamps, and copies the two sidecars verbatim. `servemi.package.source_hash(src)` is the sha256 over the sorted `<path>\0<sha256>\n` lines of every file under `src/`, leaving out `*-provenance.yaml` and `_servemi/build.json` (which records the ServeMI version, vision D-037).
+
+### MVP-V-008 Generated Python package
+- **Viewpoint:** Composition + Interface
+- **Details:** vision V-006, D-018, D-048
+- **Implements:** R-INT-020–022, R-INT-026, R-INST-002, R-FUNC-INF-013, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001, R-FUNC-INF-005, R-FUNC-INF-007–011, R-BUILD-002, R-OBS-002, R-COMP-002, R-COMP-003, R-ML-001
+- **Representation:** `src/` of a Python package run. **R** = runtime file copied verbatim (MIT-0), **T** = rendered template, **C** = copied input.
+
+```
+src/
+├── pyproject.toml                  T  hatchling; name, version, license = metadata.license (PEP 639),
+│                                      requires-python, dependencies, [pinned] and [test] extras, script <pkg>
+├── README.md                       T  install, usage, exit codes, tested combination, model card
+└── src/<mod>/
+    ├── __init__.py                 T  <Wrapper>, <Wrapper>Config, Inputs, Params, Outputs, InputsBatch, OutputsBatch
+    ├── __main__.py                 T  calls _cli.main()
+    ├── _schema.py                  T  the IO models, records, ArtifactPaths, InferenceArgs, Request/Response models
+    ├── _settings.py                T  <Wrapper>Config and the package constants (name, prefix, paths)
+    ├── _wrapper.py                 R  the package wrapper's logic, reading _schema and _settings
+    ├── _pipeline.py                R  decode → validate → preprocess → call → postprocess → encode; batching
+    ├── _cli.py                     R  predict | serve --stdio | fetch | test | --version
+    ├── _serve.py                   R  the serve-session server (MVP-V-010)
+    ├── _artifacts.py               R  manifest, fetch, verification (MVP-V-013)
+    ├── _config.py                  R  precedence levels, unknown env vars (MVP-V-006)
+    ├── _yamlconf.py                R  from servemi-spec
+    ├── _codec_json.py              R  from servemi-codecs
+    ├── _wire.py                    R  bytes wire adapter and shared helpers (MVP-D-015)
+    ├── _wire_tensor.py             R  tensor wire adapter (MVP-D-015); copied only when a tensor field exists
+    ├── _wire_table.py              R  table wire adapter (MVP-D-015); copied only when a table field exists
+    ├── _testing.py                 R  the `test` command
+    ├── _install_check.py           R  accelerator build check (R-FUNC-INF-013)
+    ├── _manifest.json              T  artifact manifest (MVP-V-013)
+    ├── _model/                     C  the workspace's code/, imports rewritten (MVP-V-009)
+    ├── _bundled/                   C  bundled artifacts
+    ├── _examples/                  C  example files, plus examples.json (the spec's examples)
+    ├── _servemi/                   C  spec.yaml, package-config.yaml, pylock.toml, spec-provenance.yaml,
+    │                                  package-config-provenance.yaml; build.json (servemi_version and the 3 hashes)
+    └── tests/test_examples.py      T  one pytest test per example, calling test()
+```
+
+Runtime dependencies added to every package beyond the spec's: `pydantic>=2.9,<3`, `pydantic-settings>=2.6,<3`, `ruamel.yaml>=0.18,<0.19`, `numpy>=1.26` and `numpydantic>=1.6,<2` when a tensor field exists, `pandas>=2.1` and `pandera>=0.21,<1` when a table field exists. The `[test]` extra adds `pytest`.
+
+**API** of `<mod>`:
+
+```python
+class KnnModel:
+    """<description> … (generated, R-INT-026)"""
+    def __init__(self, config: KnnModelConfig | None = None, **fields: Any) -> None: ...
+    @classmethod
+    def from_env(cls, **fields: Any) -> "KnnModel": ...
+    @classmethod
+    def fetch(cls, config: KnnModelConfig | None = None, *,
+              replacements: Mapping[str, Path] | None = None, **fields: Any) -> None: ...
+    config: KnnModelConfig                                   # read-only property
+    def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs: ...
+    def predict_batch(self, inputs: InputsBatch, parameters: Params | None = None) -> OutputsBatch: ...
+    def test(self) -> TestReport: ...                        # TestReport(passed: bool, results: list[ExampleResult])
+```
+
+`Params` exists even without parameters (an empty model). A `dict` passed where a generated class is expected raises `TypeError("predict takes Inputs, not dict; use Inputs(**d) or Inputs.model_validate(d)")`.
+
+**CLI:** `<pkg> predict [--batch] [--input-json PATH] [--input-file FIELD=PATH]…`, `<pkg> serve --stdio`, `<pkg> fetch [--artifact NAME=PATH]…`, `<pkg> test`, `<pkg> --version`; every subcommand also takes `--config FILE` (repeatable) and the settings flags (`--device`, `--artifacts-dir`, `--log.level`, `--inference-args.leaf-size`…). Exit codes are R-INT-021's (0–4). On failure `predict` still writes one JSON error document (MVP-V-012) to stdout and a one-line message to stderr. `--version` prints:
+
+```
+knn-model 1.0.0
+model: knn-model 1.0.0 (servemi_spec 0)
+servemi 0.1.0; importer python 0.1.0; model revision git:3c1d2e0
+spec sha256:5e8f…  package config sha256:a1b2…  lock sha256:77c0…
+```
+
+### MVP-V-009 Code generation rules
+- **Viewpoint:** Patterns
+- **Details:** vision D-003, D-004, D-008, D-029
+- **Implements:** R-FUNC-PKG-002, R-FUNC-PKG-003, R-FUNC-PKG-013, R-COMP-001
+- **Representation:**
+
+- **Runtime files** are ordinary modules under each distribution's `_runtime/`, tested like any code, starting with `# SPDX-License-Identifier: MIT-0`, and copied byte for byte (MVP-D-018). They import only the standard library, the package's runtime dependencies, each other, and the package's generated modules by their fixed names (`._schema`, `._settings`).
+- **Templates** are Jinja files under `templates/`, rendered with `StrictUndefined`, `keep_trailing_newline` and `trim_blocks`. Their licence header is a Jinja comment (`{# SPDX-License-Identifier: MIT-0 #}`), so rendered files carry none. Templates hold no logic beyond loops over the spec; anything computed (class names, annotations, JSON Schema) is computed in Python and passed in.
+- **Ruff:** the pinned ruff is the workspace's dev dependency (`ruff==<x.y.z>`, bumped deliberately). CI generates every reference package and runs `ruff format --check` and `ruff check` with `tests/e2e/ruff-generated.toml` (line length 100, rules `E,F,I,UP,B`), excluding the copied user files in `_model/`; the steps module `_model/_servemi_steps.py` is generated and is checked. Generation itself never runs ruff.
+- **Import rewriting** (MVP-D-017): in every `.py` file copied into `_model/`, an import of one of the code directory's top-level modules or packages is rewritten to an absolute import under `<mod>._model`, on the same line, so line numbers stay:
+
+| In the user's code | In `_model/` |
+|--------------------|--------------|
+| `from knn.util import f` | `from <mod>._model.knn.util import f` |
+| `import knn` | `from <mod>._model import knn` |
+| `import knn.util as u` | `from <mod>._model.knn import util as u` |
+| `import knn.util` | `import <mod>._model.knn.util; from <mod>._model import knn` |
+
+Relative imports and imports of other modules are left alone. The rewriter edits source text at the positions `ast` reports; string-based imports (`importlib.import_module("knn.x")`) are not rewritten.
+
+### MVP-V-010 Serve-session protocol
+- **Viewpoint:** Interface + State dynamics + Concurrency
+- **Details:** vision V-007, D-046, D-047
+- **Implements:** R-FUNC-INF-002, R-FUNC-INF-003, R-REL-001, R-REL-004, R-PERF-001, R-POC-001
+- **Representation:** every frame, in both directions, is one ASCII header line and a body (MVP-D-016):
+
+```
+<type> <media-type> <length>\n<body: length bytes>
+```
+
+| Direction | Type | Body |
+|-----------|------|------|
+| server → client | `ready` | `{"wire_format": "1", "package": "<pkg>", "version": "<v>"}` |
+| client → server | `predict`, `predict_batch` | a request, single or batch form (MVP-V-012) |
+| server → client | `result` | a response, same form as the request |
+| server → client | `error` | an error document; after a load error, the server exits with 3 or 4 |
+
+One response per request, in order; a malformed header is answered with an `error` frame and the session exits with 2. On EOF at a frame boundary the server exits 0. The server, at start: duplicates fd 1 for frames, points fd 1 at fd 2 and `sys.stdout` at `sys.stderr`, then calls `prctl(PR_SET_PDEATHSIG, SIGTERM)` and exits if its parent already changed. The client (`servemi_package_rest/_runtime/session.py`, also used by the tests) starts the process with `stdin`/`stdout` pipes, reads stderr on a thread into its own log, and turns EOF on stdout into `SessionExited(returncode)` ("serve session exited (code n)").
+
+### MVP-V-011 `servemi package test` and `test-result.yaml`
+- **Viewpoint:** Interaction + Information
+- **Details:** vision D-036
+- **Implements:** R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-REPO-005
+- **Representation:**
+
+Before installing, the run's `package-config.yaml` is checked against its integrity block (R-FUNC-CFG-004). For a **wheel**: a temporary directory; `uv venv --python <target> venv`; install from the run's `pylock.toml` (❓ MVP-OPEN-001), then `uv pip install --no-deps <wheel>`; `venv/bin/<pkg> fetch` with a fresh `--artifacts-dir` and ServeMI's artifact cache as `artifact_sources` (MVP-D-014); `venv/bin/<pkg> test`, whose `PASS <name>`/`FAIL <name>` lines and exit code give the result. For a **deb**: `docker run --rm ubuntu:24.04` with the run's `dist/` mounted, `apt-get install -y /dist/<pkg>_<debversion>_amd64.deb` with `SERVEMI_DEB_WHEELS=/dist` (MVP-D-021), then `<pkg> test`; for a REST deb, the model deb and the REST deb, then the REST test client against `/health` and `/predict`. No container runtime: exit 4, "not tested: no container runtime".
+
+`test-result.yaml` in the run that holds the distributable; a new test replaces the entry for the same file:
+
+```yaml
+results:
+  - distributable: knn_model-1.0.0-py3-none-any.whl
+    sha256: …
+    status: passed                    # passed | failed | not-tested
+    reason: null                      # e.g. "no cuda hardware", "no container runtime"
+    tested_at: 2026-11-26T10:20:00Z
+    servemi_version: 0.1.0
+    environment: {python: 3.12.7, platform: linux-x86_64, uv: 0.9.2}
+    examples:
+      - {name: first, status: passed}
+```
+
+Exit codes: 0 passed, 3 failed, 4 not tested.
+
+### MVP-V-012 Wire format, version 1
+- **Viewpoint:** Interface
+- **Details:** vision D-014, D-015, D-047
+- **Implements:** R-INT-023, R-FUNC-INF-004, R-FUNC-SPEC-007, R-FUNC-SPEC-014–018
+- **Representation:** JSON documents; the page `docs/guide/reference/wire-format.md` is the specification, with this content.
+
+```json
+{"inputs": {"features": {"dtype": "float32", "shape": [4], "data": [5.1, 3.5, 1.4, 0.2]}},
+ "parameters": {"top_k": 1}}
+```
+
+| Value | Single item | Batch of n |
+|-------|-------------|------------|
+| tensor | `{"dtype", "shape", "data"}`, `data` flat row-major | the same, with `shape` starting with `n` |
+| table | one row object `{"age": 31, "city": "Oslo"}` | a list of n row objects |
+| python | the value | a list of n values |
+
+- `parameters` may be left out when every parameter has a default; it is never batched. Every input of a batch has the same n, else `inputs: batch sizes differ (features: 3, rows: 2)`.
+- A request may carry `"wire_format": "1"`; any other value fails. Responses are `{"outputs": {…}}`.
+- Floats that aren't finite are the strings `"NaN"`, `"Infinity"`, `"-Infinity"`; `bytes` are standard base64 with padding; `datetime` is ISO 8601 with an offset, `date` and `time` ISO 8601.
+- Unknown keys fail. An error document: `{"error": {"code": "<code>", "message": "<text>", "errors": [{"path": "inputs.features.shape[0]", "message": "expected 4, got 3"}]}}` with `code` ∈ `invalid_input`, `model_error`, `environment_error`, `internal_error` (exit codes 2, 3, 4, 1; REST 422, 500, 503, 500).
+
+The JSON Schema export (`servemi_spec.export_json_schema(spec, form="single"|"batch")`, draft 2020-12) describes exactly these documents.
+
+### MVP-V-013 Artifact manifest and `fetch`
+- **Viewpoint:** Information + Interaction
+- **Details:** vision D-049
+- **Implements:** R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-011, R-FUNC-INF-014, R-SEC-001, R-REL-002, R-REL-003
+- **Representation:** `_manifest.json`:
+
+```json
+{"artifacts": {
+  "weights": {"kind": "file", "filename": "weights.npy", "sha256": "…", "size": 6400,
+              "sources": ["https://example.org/knn/v1/weights.npy",
+                          "file:///home/ada/.local/share/servemi/archive/artifacts/sha256/…"]},
+  "labels": {"kind": "bundled", "path": "_bundled/labels.json", "sha256": "…", "size": 210},
+  "mlflow_model": {"kind": "group", "files": {"MLmodel": {"sha256": "…", "size": 512, "sources": ["…"]}}}}}
+```
+
+On disk: a file artifact at `<artifacts_dir>/<name>/<filename>`, a group at `<artifacts_dir>/<name>/<relative path>`; `artifact_paths` receives the file's path, the group's directory, or the bundled file inside the installed package. `fetch`, per file: present with a matching sha256 → done; else for each source in order (`artifact_sources` prefixes, then the manifest's) download to `<file>.part`, verify, rename, stop at the first that verifies, logging each move to a later source at warning level. `--artifact NAME=PATH` copies a local file (or, for a group, a directory) after verifying it. The constructor verifies every artifact's sha256 before calling `load`, every time. Sources may be `https://`, `file://` or loopback `http://` (MVP-D-008); any other scheme fails with "<scheme> sources are not implemented yet".
+
+### MVP-V-014 Debian package
+- **Viewpoint:** Deployment
+- **Details:** vision V-008, D-031, D-038, D-039
+- **Implements:** R-FUNC-PKG-004, R-FUNC-PKG-007, R-FUNC-PKG-017
+- **Representation:** `src/deb/` of a deb run is the package tree, built with `dpkg-deb --build --root-owner-group` into `dist/<pkg>_<debversion>_amd64.deb` (`debversion`: the PEP 440 version with pre-releases as `~rc1`).
+
+```
+DEBIAN/control          Package, Version, Architecture: amd64, Maintainer, Depends: ca-certificates, curl,
+                        Description (supported interfaces: CLI and serve sessions, R-FUNC-PKG-017)
+DEBIAN/postinst  prerm  postrm
+opt/<pkg>/share/pylock.toml, opt/<pkg>/share/install.env   # lock; package source, index, uv version and sha256
+usr/share/doc/<pkg>/copyright, README.md                   # metadata.license only (R-COMP-002)
+```
+
+Paths below use the default `deb.install_root`, `/opt/<pkg>`; a configured one replaces it everywhere.
+
+`postinst configure`, safe to re-run: download the pinned uv release into `/opt/<pkg>/bin/uv` and check its sha256 (MVP-D-020); remove `/opt/<pkg>/python` and run `uv python install <target> --install-dir /opt/<pkg>/python`, giving the package its own private interpreter (no venv: pip ignores PEP 668 markers inside virtual environments); install the lock into it with `uv pip install --python <interpreter> --break-system-packages`, then `<pkg>==<version>` with `--no-deps` from the package source (or from `$SERVEMI_DEB_WHEELS`); write `EXTERNALLY-MANAGED` into the interpreter's stdlib directory (`sysconfig.get_path("stdlib")`) if it isn't there; write `/etc/<pkg>/config.yaml` (`artifacts_dir: /opt/<pkg>/artifacts`) only if it is absent; run `<pkg> fetch`; link `/usr/bin/<pkg>`. `postrm remove` deletes `/opt/<pkg>` and the link; `postrm purge` also deletes `/etc/<pkg>`.
+
+### MVP-V-015 REST package
+- **Viewpoint:** Composition + Interface
+- **Details:** vision V-008, D-042, D-046
+- **Implements:** R-FUNC-PKG-009, R-INT-024, R-SEC-003, R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002
+- **Representation:** a REST run's `dist/` holds the model wheel, the model deb and `<rest>_<debversion>_amd64.deb` (MVP-D-022). The REST deb `Depends: <pkg> (= <v>)`, has its own private interpreter under `/opt/<rest>/python/`, set up as the model deb's (MVP-V-014) from `pylock-rest.toml` (FastAPI, uvicorn, pydantic, pydantic-settings, ruamel.yaml, and numpy, numpydantic, pandas and Pandera only when the IO needs them, never the model's dependencies), and ships its app code under `/opt/<rest>/app/`: `app.py` (T), `_schema.py` (T, the same template as the model package), `_settings.py` (T, the REST settings class), and `_config.py`, `_yamlconf.py`, `_wire.py`, `_wire_tensor.py` and `_wire_table.py` as the IO needs, and `session.py` (R). Its settings are loaded like a package's (MVP-V-006, MVP-D-025), unknown `<REST_PREFIX>__…` variables included. It installs `<rest>.service` (systemd) without enabling it, and `/usr/bin/<rest>` (runs the server in the foreground).
+
+Settings (`<REST_PREFIX>__…`, `rest.env_prefix`, `/etc/<rest>/config.yaml`): `host` (`127.0.0.1`), `port` (`8000`), `model_command` (`["/usr/bin/<pkg>", "serve", "--stdio"]`), `log.*`. At start-up a thread starts the session; until the `ready` frame, `/health` and the predict routes answer 503. An `asyncio.Lock` serialises requests. If the session exits, the request gets 503 (`environment_error`, the exit code in the message) and the next request starts a new session. Validation errors are returned as the wire error document with status 422, replacing FastAPI's default body.
+
+### MVP-V-016 Archive
+- **Viewpoint:** Information + Interface
+- **Details:** vision D-050
+- **Implements:** R-FUNC-REPO-005, R-FUNC-REPO-006
+- **Representation:**
+
+```
+<archive>/
+├── simple/index.html, simple/<pkg>/index.html   # PEP 503, links carry #sha256=
+├── simple/<pkg>/<wheel>
+├── apt/Packages, apt/Packages.gz, apt/<deb>      # flat repository, unsigned (deb [trusted=yes] file:<archive>/apt ./)
+├── artifacts/sha256/<hash>
+├── results/<distributable>.test-result.yaml       # the entry that allowed publishing it
+└── .server/compose.yaml, .server/nginx.conf       # written by `servemi-archive serve`
+```
+
+`servemi-archive publish <distributable>… [--archive DIR]` reads `test-result.yaml` from the run holding each distributable, checks that run's `package-config.yaml` against its integrity block, refuses one without a `passed` entry whose sha256 matches ("not published: knn_model-1.0.0-py3-none-any.whl has no passing test result"), refuses a package whose spec artifacts have development sources (MVP-D-008; the `file://` mirror URL of a local target archive is not one), copies every upstream artifact into `artifacts/sha256/` (verifying first, skipping hashes already there), then the distributable, then rewrites the indexes. `Packages` is written by ServeMI from each deb's control file, with no `dpkg-dev` dependency. `servemi-archive serve [--port 8080]` writes the compose file (nginx, read-only bind mount, dotfiles denied) and prints `docker compose -f <archive>/.server/compose.yaml up -d`.
+
+### MVP-V-017 CI and release
+- **Viewpoint:** Deployment
+- **Details:** vision D-007, D-021
+- **Implements:** R-BUILD-001, R-MAINT-001, R-MAINT-002, R-MAINT-003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003, R-COMP-001
+- **Representation:** GitHub Actions on `ubuntu-24.04`:
+
+| Workflow | Trigger | Jobs |
+|----------|---------|------|
+| `ci.yml` | push, pull request | `unit` (matrix CPython 3.11–3.15: every distribution's tests); `e2e` (3.12, Docker: `tests/e2e`, generated-code ruff check, determinism across two jobs by comparing the two `src/` trees file by file, apart from the provenance sidecars); `docs` (`mkdocs build --strict`, Sybil over `docs/guide/`); `checks` (ruff over ServeMI, `scripts/check_spdx.py`, every distribution at one version) |
+| `release.yml` | tag `v*` | build every distribution with `uv build`, publish to PyPI with trusted publishing |
+
+Versions: each distribution's `pyproject.toml` holds the same static version, set by `scripts/set_version.py`; `CHANGELOG.md` follows Keep a Changelog.
+
+## 4. Decisions
+
+### Conventions
+
+#### MVP-D-001 Phase-local IDs carry the phase prefix
+- **Implements:** — (a documentation convention)
+- **Context:** CONTRIBUTING.md requires decision and requirement IDs that are never reused. A phase's own constraints, assumptions, views, decisions and open questions need IDs that can't collide with the vision's.
+- **Options:** (a) continue the vision's `D-nnn` sequence; (b) prefix every phase-local ID with the phase (`MVP-D-001`, `MVP-V-001`, `MVP-OPEN-001`, `MVP-CON-1`, `MVP-A1`).
+- **Outcome:** (b). Numbers stay small, an ID says which document it lives in, and a vision change never has to skip numbers taken by a phase.
+
+#### MVP-D-002 Repository layout and where the runtime files live
+- **Implements:** R-INST-001, R-REUSE-001, R-COMP-001
+- **Context:** Runtime files are copied into packages and must be MIT-0, but `servemi` itself installs without any packager (R-INST-001), and both need the strict YAML loader and merge rule.
+- **Options:** for the shared config code: (a) in `servemi-package-python`, with `servemi` depending on it; (b) in `servemi-spec`, as a standalone MIT-0 module both use; (c) two copies kept in sync. For the layout: distributions at the root; under `distributions/`.
+- **Outcome:** (b), under `distributions/` (MVP-V-001). `servemi-spec` already owns YAML loading (vision V-002), so `yamlconf.py` lives there; the JSON codec lives in `servemi-codecs`; all other runtime files in `servemi-package-python`, the session client in `servemi-package-rest`.
+
+#### MVP-D-003 YAML: ruamel.yaml, YAML 1.2, strict
+- **Implements:** R-FUNC-SPEC-001, R-FUNC-IMP-010
+- **Context:** Spec and config files must reject duplicate keys and unknown tags and support `!replace`. YAML 1.1 loaders read `1e-2` as a string and `no` as `false`.
+- **Options:** (a) PyYAML with a custom loader; (b) ruamel.yaml in its safe, pure YAML 1.2 mode; (c) strictyaml.
+- **Outcome:** (b): YAML 1.2 core schema (no timestamps, no `yes`/`no` booleans), duplicate keys rejected natively, one registered constructor for `!replace`. Generated packages depend on it too. (c) has no tags and its own schema language.
+
+### Spec
+
+#### MVP-D-004 The exact python-kind keyword set; records are closed
+- **Implements:** R-FUNC-SPEC-016, R-FUNC-SPEC-017
+- **Context:** Vision D-012 leaves the exact keyword list to this phase, with the invariant that a generated model's exported schema equals the stored one. pydantic's export also uses `properties`, `required`, `minItems`/`maxItems` (tuples, length limits), `additionalProperties` (closed models, `dict[str, T]`), `exclusiveMinimum`/`exclusiveMaximum` (`gt`, `lt`) and `title`.
+- **Options:** (a) the vision's list exactly, rejecting dicts, tuples and strict bounds; (b) the vision's list plus the keywords pydantic needs for tuples, dicts, closed records and strict bounds, without titles; (c) whatever pydantic emits.
+- **Outcome:** (b). Allowed: `type` (`string integer number boolean null array object`), `properties`, `required`, `additionalProperties`, `items`, `prefixItems`, `minItems`, `maxItems`, `anyOf`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `format` (`date-time`, `date`, `time`), `contentEncoding` (`base64`), `$defs`, `$ref` (`#/$defs/<Name>` only), `default`, `description`. An object either has `properties` and `additionalProperties: false` (a record), or no `properties` and `additionalProperties: <schema>` (a map with string keys); `additionalProperties: true` is rejected. `title` is never stored: the round-trip comparison uses a schema generator that drops titles. `bytes` fields carry `{type: string, contentEncoding: base64}` through `WithJsonSchema`, since pydantic's own export differs. Everything else (`oneOf`, `allOf`, `not`, `patternProperties`, `multipleOf`, other formats) is rejected, naming the field and the keyword. Vision D-012 and R-FUNC-SPEC-016 record the additions.
+- **Revisit:** when a real model needs a rejected keyword.
+
+#### MVP-D-005 Names: snake_case identifiers; columns free
+- **Implements:** R-FUNC-SPEC-004, R-FUNC-SPEC-015, R-FUNC-IMP-012, R-INT-005
+- **Context:** Input, output, parameter, inference-arg and artifact names become Python attributes, wire keys, env var segments and flag segments. Env vars are case-insensitive in practice and use `__` as the separator. MLflow column names are often free text ("sepal length (cm)").
+- **Options:** (a) any Python identifier that isn't a keyword; (b) lowercase snake_case without `__`, not a keyword; (c) (b) for fields, any string for table columns, carried through aliases.
+- **Outcome:** (c): `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`, not a Python keyword, for every name that becomes an attribute or a path segment; table columns are any non-empty string, mapped through pydantic and Pandera aliases. A column whose name isn't such an identifier can only be set from config files, not from env vars or flags. For an MLflow name that breaks the rule, the importer's default for the input name is a valid one (`input-ids` → `input_ids`), logged like any default and overridable, and the steps module maps it back to the MLflow name.
+
+#### MVP-D-006 Integrity over the loaded data, with JCS
+- **Implements:** R-FUNC-SPEC-019, R-FUNC-CFG-004
+- **Context:** `integrity.spec` must ignore comments and formatting and catch every value change, and stay stable when a later minor version adds an optional field.
+- **Options:** for what is hashed: (a) the model dump of `Spec`; (b) the YAML data as loaded. For the serialisation: (i) `json.dumps(sort_keys=True)`; (ii) JCS (the `rfc8785` package).
+- **Outcome:** (b) with (ii): the sha256 of the JCS of the loaded mapping without `integrity`. (a) would change every old spec's hash when a field with a default is added. JCS fixes number formatting, so `1.0` and `1` hash the same. The package config's `integrity.package_config` works the same way. `spec validate` and `servemi package` also check every bundled and example file against its sha256 in the workspace.
+
+#### MVP-D-007 Spec Python ranges start at 3.11
+- **Implements:** R-FUNC-SPEC-008, R-FUNC-PKG-005, R-PORT-002
+- **Context:** The spec's Python range becomes the wheel's `requires-python`, so it must be true of the package, and the runtime files use 3.11 features. ServeMI supports the CPythons not end-of-life at the MVP release: 3.11 to 3.15.
+- **Options:** (a) accept any range admitting a non-EOL CPython and intersect it with `>=3.11` in the wheel; (b) reject ranges that admit anything below 3.11; (c) support 3.10 in the runtime files.
+- **Outcome:** (b): one range everywhere, no silent narrowing. An MLflow model logged with 3.10 gets the suggestion `>=3.11`.
+- **Revisit:** at each new CPython release and end-of-life (the floor moves with the oldest supported version).
+
+#### MVP-D-008 Loopback `http://` sources count as development sources
+- **Implements:** R-FUNC-SPEC-009, R-FUNC-IMP-020, R-FUNC-INF-014
+- **Context:** MLflow tracking servers used in development (and the SRS test of `runs:/`) serve artifacts over `http://localhost`, but the spec accepts only `https://` and local sources.
+- **Options:** (a) reject them, so `runs:/` only works with HTTPS servers; (b) accept `http://` to loopback hosts as development sources, like `file://`; (c) accept any `http://`.
+- **Outcome:** (b): `servemi package` warns that the package is for development only and `servemi-archive` refuses it, as for local sources, and `fetch` accepts such sources. Vision R-FUNC-SPEC-009, R-FUNC-INF-014 and D-049 record the revision. (c) would let unverified-transport sources into published packages; the checksums would still catch tampering, but nothing would ever push porters towards stable HTTPS URLs.
+
+### Import
+
+#### MVP-D-009 The steps module: `_servemi_steps.py`, `(args, kwargs)` in, a mapping out
+- **Implements:** R-FUNC-IMP-003, R-FUNC-SPEC-007, R-FUNC-SPEC-010
+- **Context:** Vision D-028 fixes the three functions and leaves names and exact signatures to this phase. The steps module is written at import, before the generated `Inputs` and `Outputs` classes exist, so it can't import them.
+- **Options:** for the file name: `_steps.py`; `_servemi_steps.py`. For `preprocess`'s return: the callable's single argument; `(args, kwargs)`. For `postprocess`'s return: a generated `Outputs` instance; a mapping of output name to value, validated by the pipeline.
+- **Outcome:** `code/_servemi_steps.py` (a name that can't clash with user code), with:
+
+```python
+def load(artifact_paths, inference_args) -> Callable[..., Any]: ...
+def preprocess(inputs, parameters) -> tuple[tuple[Any, ...], dict[str, Any]]: ...   # args, kwargs for the callable
+def postprocess(raw) -> Mapping[str, Any]: ...                                     # output name → value
+```
+
+The pipeline calls `fn(*args, **kwargs)` and validates `postprocess`'s mapping into `Outputs` (or `OutputsBatch`). With `io.batched: false` the pipeline calls `preprocess`, the callable and `postprocess` per item (`load` runs once, in the constructor); with `true` it passes the batch forms. For a pure-Python model, `load` constructs the user's class and returns its bound `predict`; `preprocess` passes named arguments or builds the user's inputs and parameters classes with `model_validate(…, from_attributes=True)`; `postprocess` turns a pydantic return into its fields, wraps a single value as `{"predictions": raw}`, and passes a `dict` on. The module starts with a "generated by servemi import; rewritten by every import" comment and has no SPDX header (MVP-D-018).
+
+#### MVP-D-010 Pure-Python extraction: griffe resolves, ServeMI's whitelist maps
+- **Implements:** R-FUNC-IMP-004, R-FUNC-IMP-006, R-FUNC-IMP-019, R-SEC-002
+- **Context:** Import must extract IO, parameters, inference args and artifact names from the user's annotations without running the code (R-FUNC-IMP-004, vision D-023), so pydantic's `model_json_schema()` can't be called on the user's classes. `servemi` also runs in its own tool environment, without the model's dependencies. Reading annotations statically means resolving names across modules, aliases, re-exports, inheritance and module-level constants before any of them can be mapped onto the spec, and that resolution is most of the work and most of the risk.
+- **Options:**
+  - (a) a hand-written `ast` resolver over a whitelist of annotation forms: no dependency, but ServeMI owns a small type checker, and to stay within CON-5 it would accept only literals and direct annotations, which real research code soon exceeds;
+  - (b) import the code in a subprocess, in a throwaway uv environment built from the spec's dependencies, and ask pydantic: exact semantics and little code, but it changes R-FUNC-IMP-004 and D-023, needs the dependencies before extraction, builds an environment (torch included) per import, runs module-level side effects, and doesn't work offline;
+  - (c) no extraction from code: the porter states the IO in config, and import only checks that the code's names fit: simplest, but a typed class has to be retyped in YAML and R-FUNC-IMP-019 shrinks to a check;
+  - (d) a static-analysis library, [griffe](https://mkdocstrings.github.io/griffe/), for name resolution, plus ServeMI's whitelist for meaning;
+  - for when extraction fails on code that is fine: (i) a fatal error for any annotation that can't be read, as above; (ii) a per-field skip list (`importer.skip_extraction: [<path>…]`), which a porter can only fill after a failed import has named the paths; (iii) an unreadable annotation is a gap, filled from config like any missing field; (iv) an importer setting that turns off reading annotations altogether;
+  - also considered: a safety net in the generated package, comparing each user class's real `model_json_schema()` with the spec's stored schema when `load` runs, so that `test` and `servemi package test` catch a wrong extraction.
+- **Outcome:** (d), with (iii) and (iv), without the safety net. `servemi` loads the code directory with griffe in static mode only (no inspection fallback, so nothing is imported). That gives classes with inherited members, aliases, re-exports and module-level constants resolved, and annotations as expressions with fully qualified paths. ServeMI maps qualified names onto spec fields through a whitelist: `int float str bool bytes None`, `datetime.datetime/date/time`, `list[T]`, `tuple[T, …]`, `dict[str, T]`, `typing.Optional`, `T | None`, `typing.Union`, `typing.Literal`, `typing.Annotated[T, pydantic.Field(…)]`, the user's `pydantic.BaseModel` subclasses (to `$defs` records, or to parameters, inference args, inputs or outputs where they sit), `numpydantic.NDArray[Shape["…"], <dtype>]` (to tensors), `pandera.typing.DataFrame[<DataFrameModel>]` with `Series[T]` and `pandera.Field(…)` (to tables), and `pathlib.Path` (in the artifact-paths class only, which may be a pydantic model or a `dataclasses.dataclass`). `Field(…)` keyword values must be literals or names that resolve to module-level literals. Two kinds of problem are kept apart:
+  - **Unreadable → gap.** A missing annotation, a name griffe can't resolve, or a value that can't be read without running the code makes that field a gap, with the reason in the error and the suggested config ("`io.inputs.image`: annotation `ImageT` can't be read without running the code; set the field in a config file"). Automatic import still fails until a level fills it (R-FUNC-IMP-006).
+  - **Unrepresentable → fail.** An annotation that resolves to something the spec can't express (a class that isn't a whitelisted form, a decorator from pydantic's validator family, a plain `dict` for parameters) fails, naming the file, line and field.
+
+  The pure-Python importer's setting **`extract_io`** (default `true`; `--no-extract-io`, `importer: {extract_io: false}`) turns off reading annotations: griffe then reads only the call shape (the entry class, `predict`'s argument names, whether it takes `inputs` and `parameters`) and the artifact-paths field names, and every input, output, parameter and inference-arg schema is a gap, filled from config and the examples. Whenever the return annotation isn't read, the setting **`return_form`** (`model`, `value` or `dict`; no default) tells the steps module what `predict` returns, and is a gap until set. (i) let one odd annotation block a model whose porter could simply state the field; (ii) makes the porter learn which paths to list. (iii) brings forward part of P3's R-FUNC-IMP-018, so vision D-019 records it. griffe is a dependency of `servemi` only, never of generated packages. (a) would put a type checker in ServeMI; (b) changes two vision decisions and makes every pure-Python import build an environment; (c) gives up extraction. The safety net is left for later: a wrong extraction still shows up as a failing example in `test`, though less precisely.
+- **Revisit:** if extraction from real models regularly disagrees with the code, or `extract_io: false` becomes common: first add the safety net, then look for something better, with (b) as the fallback; and with P3's wider range of signatures (R-FUNC-IMP-018).
+
+#### MVP-D-011 MLflow: output forms, default names, groups
+- **Implements:** R-FUNC-IMP-020
+- **Context:** Vision D-023 leaves the list of output forms to this phase. `mlflow.pyfunc` returns different shapes for one signature depending on the flavour and the user's code.
+- **Options:** for the list: as few forms as needed to convert every signature; one per Python type `predict` can return. For where the setting goes: an importer flag only; flag plus the suggested config (MVP-D-012).
+- **Outcome:** the importer setting `output_form` takes `dataframe`, `series`, `ndarray`, `records` (a list of dicts), `list`, `dict` (name → array or list), `scalar` or `unknown` (default). Conversions:
+
+| Spec output | Accepted forms |
+|-------------|----------------|
+| one table | `dataframe`, `records`, `dict` (columns) |
+| one tensor | `ndarray`, `list`, `series`, `dataframe` (one column), `scalar` (shape `[]`) |
+| one python list (unnamed single column) | `series`, `list`, `ndarray` (1-D), `dataframe` (one column) |
+| several named outputs | `dict`, `dataframe` (one column per output) |
+
+With a known form, `postprocess` checks the type and fails with "MLflow model returned <observed>, expected <form> (output_form)". With `unknown`, it detects the form from the returned type in the order of the table, converts it, and logs once per process "MLflow output form is unknown; observed '<form>'; set output_form: <form> to pin it". Unnamed inputs are named `data`; a bare output `predictions`. The model's files are one artifact group `mlflow_model`; a local directory gives `file://` sources, a tracking server its artifact URLs.
+
+#### MVP-D-012 Importer settings live in an `importer:` section
+- **Implements:** R-FUNC-IMP-007, R-FUNC-IMP-009, R-FUNC-IMP-020
+- **Context:** Vision D-023 leaves to this phase how importer settings are given and whether re-import keeps them. They change the steps module (MLflow's `output_form`) or what is extracted (the pure-Python `entry`), so passing the suggested config back must reproduce them, but they are not spec fields.
+- **Options:** (a) flags only; (b) ServeMI settings (`~/.config/servemi/config.yaml`); (c) a reserved top-level `importer:` section in `--config` files, plus flags and `SERVEMI__IMPORTER__<FIELD>` env vars, recorded in the suggested config; (d) spec fields.
+- **Outcome:** (c), with the same levels and origin markers as spec fields. (b) would make a per-model choice ambient; (d) would put import's glue choices into the model's identity. `importer:` is the only key of a config file that isn't a spec field; its keys are the running importer's settings, so the env var `SERVEMI__IMPORTER__ENTRY` and the file key `importer.entry` name the same setting, and a setting the running importer doesn't have fails.
+
+#### MVP-D-013 ServeMI parses field-path flags itself
+- **Implements:** R-INT-005, R-FUNC-IMP-010
+- **Context:** Spec and package-config flags address data-keyed paths (`--io.inputs.features.shape[0]`), which a static settings model can't declare, and must stay out of `--help`.
+- **Options:** (a) pydantic-settings' CLI with `cli_ignore_unknown_args` and the leftovers parsed by hand; (b) a ServeMI parser that takes every `--<path> <value>` whose first segment is a document field before the command's own options are parsed; (c) a single `--set path=value` option.
+- **Outcome:** (b). The command's options stay a pydantic-settings model through `CliApp` (vision D-030); field-path flags never appear in `--help`. Values are YAML 1.2 flow (`--environment.devices "[cpu]"`). (c) was rejected by vision D-030.
+
+#### MVP-D-014 One artifact cache layout everywhere
+- **Implements:** R-FUNC-IMP-002, R-FUNC-PKG-016
+- **Context:** Import downloads into a cache to extract and checksum (R-FUNC-IMP-002), and `servemi package test` must run `fetch` against a fresh directory without downloading large files again.
+- **Options:** (a) `~/.cache/servemi/downloads/<sha256>`; (b) the archive mirror's layout, `~/.cache/servemi/artifacts/sha256/<hash>`, usable as an `artifact_sources` prefix.
+- **Outcome:** (b). `servemi package test` passes `file://<cache_dir>/artifacts` (an absolute URL built from the `cache_dir` setting) as the first artifact source, so the test still downloads through `fetch` and verifies, but locally.
+
+### Generated code
+
+#### MVP-D-015 Tensors and tables have ServeMI's own wire adapters
+- **Implements:** R-INT-023, R-INT-024, R-FUNC-SPEC-014, R-FUNC-SPEC-015, R-FUNC-SPEC-017
+- **Context:** numpydantic's JSON form of an array is nested lists and Pandera's is its own, while the wire format is `{dtype, shape, data}` and lists of rows (vision D-015, D-047); REST's OpenAPI must equal ServeMI's exported schema.
+- **Options:** (a) adopt numpydantic's and Pandera's JSON forms; (b) generated fields keep numpydantic and Pandera types in memory, wrapped with ServeMI's validators, serialisers and `WithJsonSchema` (the runtime file `_wire.py`); (c) ServeMI's own array and table types, without numpydantic and Pandera.
+- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema computed by `servemi_spec`, so FastAPI's OpenAPI and the export are equal by construction.
+
+#### MVP-D-016 Serve frames: a text header line and a body
+- **Implements:** R-FUNC-INF-002, R-FUNC-INF-006
+- **Context:** Vision V-007 asks for length-prefixed frames carrying the codec's media type.
+- **Options:** (a) a 4-byte length and a binary header; (b) one ASCII line `<type> <media-type> <length>` then the body; (c) newline-delimited JSON.
+- **Outcome:** (b): readable in a hex dump and in tests, binary-safe for later codecs, and the body is never scanned for delimiters. (c) can't carry binary codecs.
+
+#### MVP-D-017 User imports are rewritten to absolute `<mod>._model` imports
+- **Implements:** R-FUNC-PKG-013
+- **Context:** Copied user code imports its own modules by top-level name (`from knn.util import f`), which doesn't exist in the installed package.
+- **Options:** (a) put `_model/` on `sys.path` at import; (b) a meta-path finder that aliases the user's top-level names; (c) rewrite to relative imports; (d) rewrite to absolute imports under `<mod>._model`, on the same line, from `ast` positions; (e) libcst.
+- **Outcome:** (d). (a) and (b) leak the user's module names into every process that imports the package, where they can shadow real packages; (c) can't express `import knn.util`, which binds `knn`; (e) adds a dependency to do what `ast` positions do. Known gap: a pickle that names a user class by its original module (`knn.features.Scaler`) won't load (❓ MVP-OPEN-004).
+
+#### MVP-D-018 Copied runtime files keep their SPDX header; rendered files carry none
+- **Implements:** R-COMP-001, R-COMP-002
+- **Context:** The copied files are MIT-0 at source (vision D-008). A package's licence files carry only `metadata.license` (R-COMP-002).
+- **Options:** (a) keep the header in copied runtime files and in rendered output; (b) strip it when copying; (c) keep it in runtime files, and write template headers as Jinja comments so rendered files have none.
+- **Outcome:** (c). Runtime files stay byte-identical to the tested source and say what they are; MIT-0 needs no notice, so it doesn't conflict with the package's licence. Rendered files and the steps module are spec-specific output and carry no header.
+
+### Packaging
+
+#### MVP-D-019 Locks: `uv pip compile` for one target, inputs hash in `[tool.servemi]`
+- **Implements:** R-FUNC-PKG-005, R-FUNC-PKG-015
+- **Context:** Vision D-035 wants one `pylock.toml` per target environment, keyed by its resolution inputs, and MVP-A1 relies on uv.
+- **Options:** for resolving: `uv lock` on a generated project, then `uv export` (resolves for every platform); `uv pip compile` for one Python and platform. For the hash: a comment header; `[tool.servemi]` (PEP 751's tool table). For the platform: `x86_64-manylinux_2_39` (noble's glibc); `x86_64-manylinux_2_28`.
+- **Outcome:** `uv pip compile` for the target, `[tool.servemi] inputs`, and `manylinux_2_28`, so the locked versions also install on older glibcs through the `[pinned]` extra. A comment header would be lost by any tool that rewrites the file. The uv version is not an input: a newer uv doesn't make a lock stale.
+
+#### MVP-D-020 The deb bootstraps a pinned uv and a private Python
+- **Implements:** R-FUNC-PKG-007
+- **Context:** The deb's postinst installs with uv (vision D-038), but noble's archive has no uv, and the target Python may not be noble's 3.12.
+- **Options:** (a) download a pinned uv release in postinst and verify its sha256; (b) ship the uv binary in every deb; (c) a separate `servemi-uv` deb that model debs depend on; (d) noble's `python3-venv` and pip.
+- **Outcome:** (a): the uv version and checksum are fixed at generation (deterministic source), uv and the package's own interpreter (into which the package is installed directly, so PEP 668's marker applies) live under `/opt/<pkg>/`, and removal deletes them. Postinst needs the network anyway. (b) adds about 20 MB per deb; (c) needs the apt repository configured before `apt install ./x.deb` works; (d) pins every package to Python 3.12 and gives up hash-checked lock installs.
+- **Revisit:** if a uv deb appears in a supported Ubuntu release, or when the apt repository arrives in P3 (then (c)).
+
+#### MVP-D-021 Debs are tested in a container, with the run's wheel as the source
+- **Implements:** R-FUNC-PKG-007, R-FUNC-PKG-016
+- **Context:** A deb installs the model wheel from its package source, but the wheel is published only after it passes its own test, so the deb's test can't rely on the source.
+- **Options:** (a) publish the wheel first, then test the deb; (b) postinst honours `SERVEMI_DEB_WHEELS=<dir>` (a single underscore, outside every settings prefix) to install the wheel from a directory instead; (c) embed the wheel for tests only.
+- **Outcome:** (b), set only by `servemi package test`, which runs the deb in a clean `ubuntu:24.04` container. (a) orders publishing around testing; (c) would test a different deb from the one published.
+
+#### MVP-D-022 The REST package ships its app in its deb and leaves the service disabled
+- **Implements:** R-FUNC-PKG-009, R-SEC-003
+- **Context:** The REST server runs in its own environment (vision D-042), needs the generated IO models but none of the model's dependencies, and has no authentication.
+- **Options:** for the app code: a third wheel on the package source; files in the REST deb. For the service: enabled at install; installed but disabled; no unit.
+- **Outcome:** files in the deb (`/opt/<rest>/app/`, with its own copy of `_schema.py`) and a systemd unit installed but not enabled; the README gives `systemctl enable --now <rest>`. A third wheel would add a publishing step for code that isn't model code; enabling an unauthenticated server on install surprises users, even on loopback.
+
+### Documentation and tests
+
+#### MVP-D-023 Reference models
+- **Implements:** R-MAINT-001, R-FUNC-IMP-019, R-FUNC-IMP-020
+- **Context:** The SRS tests need small models that cover every source, IO kind and signature shape, kept in the repository (MVP-A4).
+- **Options:** (a) a few real public models; (b) synthetic models written for the tests, plus real models only for the success test (SRS §2.4).
+- **Outcome:** (b), in `tests/reference/`:
+
+| Name | Source | Covers |
+|------|--------|--------|
+| `ref-echo` | pure Python | python kind (`str`, `bytes`, `datetime`, a `$defs` record, `dict[str, float]`), parameters, the trivial model of R-PERF-001 |
+| `ref-knn` | pure Python | tensor input with a resizable dimension, inference args with `device`, a fetched and a bundled artifact, an `inputs` class, a pydantic return |
+| `ref-table` | pure Python | Pandera table in and out, `io.batched: true`, a `dict` return with names from the example |
+| `ref-mlflow-tensor` | MLflow pyfunc | named TensorSpec inputs, `params`, a bare tensor output |
+| `ref-mlflow-sklearn` | MLflow sklearn | named ColSpec input (table), unnamed single-column output (python list), each output form |
+
+The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned MLflow and committed (under 5 MB). Fetched artifacts are served by a test HTTPS server with a test CA (`SSL_CERT_FILE`), so `https://` sources are exercised without the internet.
+
+#### MVP-D-024 User documentation in `docs/guide/`, built with MkDocs
+- **Implements:** R-MAINT-002, R-MAINT-003, R-FUNC-CFG-001, R-INT-005, R-SEC-002
+- **Context:** `docs/` holds the SRS and SDD, whose code blocks are illustrative and must not run under Sybil (R-MAINT-003).
+- **Options:** (a) user docs beside the SRS and SDD, with Sybil excluding them; (b) `docs/guide/`; (c) a separate top-level `site/`.
+- **Outcome:** (b), with MkDocs (Material theme) and Sybil over `docs/guide/**/*.md`. Pages: getting started, the spec reference, the wire format, the generated CLI and API, settings (generated from the settings modules at build time, R-FUNC-CFG-001), commands, flags (R-INT-005), security (R-SEC-002).
+
+### Configuration
+
+#### MVP-D-025 ServeMI's level loader is the one source of every document and settings class
+- **Implements:** R-FUNC-IMP-010, R-FUNC-CFG-002, R-FUNC-CFG-006, R-FUNC-IMP-007
+- **Context:** Vision D-030 builds documents and settings with pydantic-settings, keeping ServeMI's own YAML source only for `!replace` and duplicate keys. Its rules also need list indexes in env vars and flags, errors for overlapping paths within one level, and the origin of every value for the suggested config, which pydantic-settings' own env and CLI sources don't provide.
+- **Options:** (a) pydantic-settings' sources, with ServeMI's YAML source beside them, and the missing rules dropped or approximated; (b) pydantic-settings' sources, post-processed to recover indexes and origins; (c) ServeMI's level loader (`yamlconf.py`) reads every level (files, env, field-path flags) and merges them, and is the only source that `settings_customise_sources` returns.
+- **Outcome:** (c). ServeMI's settings, the REST server's settings, the spec and package-config builders, and the builder behind each package's `from_env` are pydantic-settings `BaseSettings` classes (`<Wrapper>Config` itself stays a plain pydantic model, vision D-048), with command options through `CliApp`, so validation, defaults and the `from_env` code path are pydantic-settings' own. The loader implements `deep_update`'s semantics plus `!replace`, indexes, overlap errors and origins in one place. Vision D-030 records the revision.
+
+### Versioning
+
+#### MVP-D-026 The spec version is "0" while ServeMI is 0.x
+- **Implements:** R-FUNC-SPEC-003, R-CM-001
+- **Context:** The vision sets the spec version to ServeMI's major version, and the MVP releases ServeMI 0.1.0, while the spec schema is still expected to change (vision D-021).
+- **Options:** (a) spec version `"0"` during 0.x, with 0.x minors free to change it incompatibly, as SemVer allows; (b) release the MVP as ServeMI 1.0.0; (c) spec version `"1"` through 0.x and 1.x; (d) a spec version of its own, independent of ServeMI's.
+- **Outcome:** (a). It keeps the vision's rule and is honest about 0.x. The cost, a re-import of every spec at 1.0, is small because specs are generated output. (b) promises stability too early; (c) leaves `"1"` meaning either nothing stable or a 1.x in all but name; (d) changes R-FUNC-SPEC-003 and R-CM-001 for no gain yet. Vision R-FUNC-SPEC-003 and D-059 record the 0.x rule.
+- **Revisit:** at ServeMI 1.0.
+
+## 5. Appendixes
+
+None. Open questions are listed in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
