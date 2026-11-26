@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(.claude/**)",
+      "Bash(*--no-verify*)",
+      "Bash(*core.hooksPath*)"
+    ]
+  }
+}
