@@ -275,3 +275,28 @@ def test_flag_values_of_string_fields_are_raw():
 def test_a_replace_value_survives_the_merge_as_plain_data():
     level = Level("x", [Assignment(("a",), Replace({"b": 1}), "o")])
     assert merge_levels([level]).data == {"a": {"b": 1}}
+
+
+def test_a_mapping_value_on_a_variable_or_flag_means_its_leaves():
+    items = assignments_from_flags([("--io.inputs.image.shape[1]", "{max: 64}")])
+    assert [(item.path, item.value) for item in items] == [(("io", "inputs", "image", "shape", 1, "max"), 64)]
+    low = Level(
+        "low",
+        assignments_from_mapping(
+            {"io": {"inputs": {"image": {"shape": [3, {"name": "h", "min": 1, "max": 8}]}}}}, "x"
+        ),
+    )
+    assert merge_levels([low, Level("flags", items)]).data["io"]["inputs"]["image"]["shape"][1] == {
+        "name": "h",
+        "min": 1,
+        "max": 64,
+    }
+    env = assignments_from_env({"SERVEMI__A": "{b: 1, c: {d: 2}}"}, "SERVEMI")
+    assert [(item.path, item.value) for item in env] == [(("a", "b"), 1), (("a", "c", "d"), 2)]
+
+
+def test_replace_is_only_for_files():
+    with pytest.raises(LevelError, match="!replace can only be used in a file"):
+        assignments_from_env({"SERVEMI__A": "!replace {kind: python}"}, "SERVEMI")
+    with pytest.raises(LevelError, match="!replace can only be used in a file"):
+        assignments_from_flags([("--a", "!replace {kind: python}")])

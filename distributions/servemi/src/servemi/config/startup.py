@@ -16,13 +16,14 @@ from servemi.config.documents import (
     check_assignments,
     env_level,
     flag_level,
+    importer_document,
     package_document,
     settings_document,
     spec_document,
 )
 from servemi.config.source import using
 from servemi.errors import ServemiError
-from servemi.settings import ServemiSettings, user_config_dir
+from servemi.settings import ServemiSettings, user_cache_dir, user_config_dir, user_data_dir
 from servemi_spec._runtime.yamlconf import (
     Level,
     LevelError,
@@ -69,7 +70,12 @@ def load_settings(
     which the levels themselves may set; an unknown file key or flag always fails."""
     environ = os.environ if environ is None else environ
     document = settings_document()
-    levels: list[Level] = []
+    # The defaults that depend on the environment, read from the environment given.
+    defaults = {
+        "archive_dir": str(user_data_dir(environ) / "archive"),
+        "cache_dir": str(user_cache_dir(environ)),
+    }
+    levels: list[Level] = [Level("defaults", assignments_from_mapping(defaults, "default"))]
     user = _user_config_level(environ)
     if user is not None:
         levels.append(user)
@@ -106,13 +112,13 @@ def build_settings(levels: Sequence[Level]) -> ServemiSettings:
 
 
 def check_documents_env(environ: Mapping[str, str], documents: Sequence[Document] | None = None) -> list[str]:
-    """Unknown ``SERVEMI__SPEC__…`` and ``SERVEMI__PACKAGE__…`` variables, for every command.
-
-    ``SERVEMI__IMPORTER__…`` variables are checked by the importer that runs: only it knows its
-    settings (MVP-D-012).
+    """Unknown ``SERVEMI__SPEC__…``, ``SERVEMI__PACKAGE__…`` and ``SERVEMI__IMPORTER__…`` variables,
+    for every command (R-FUNC-CFG-008). Package and importer variables are checked against every
+    packager's and importer's settings; the one that runs rejects what it doesn't have (MVP-D-029).
     """
     found: list[str] = []
-    for document in documents if documents is not None else (spec_document(), package_document()):
+    every = (spec_document(), package_document(), importer_document())
+    for document in documents if documents is not None else every:
         found.extend(
             message for _, message in check_assignments(document, env_level(document, environ).assignments)
         )

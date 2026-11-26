@@ -14,7 +14,9 @@ Writing is deterministic: block style, mapping order kept, one line per list of 
 
 The second half of the file is the level loader (MVP-D-025): every configuration source (files,
 environment variables, flags) is turned into a list of *assignments*, and the levels are merged,
-lowest first, by one rule, which also records the origin of every value.
+lowest first, by one rule, which also records the origin of every value. The last part is the table
+of the four configuration scopes (R-FUNC-CFG-003), so that every document says the same thing about
+a field that belongs to another scope.
 """
 
 from __future__ import annotations
@@ -40,17 +42,21 @@ __all__ = [
     "Merged",
     "FieldPath",
     "Replace",
+    "SCOPES",
+    "SCOPE_TOP_LEVEL",
     "StringMode",
     "YamlError",
     "assignments_from_env",
     "assignments_from_flags",
     "assignments_from_mapping",
     "dump_yaml",
+    "explain_unknown",
     "format_path",
     "load_yaml",
     "load_yaml_file",
     "merge_levels",
     "parse_path",
+    "scopes_of",
     "to_plain",
 ]
 
@@ -291,8 +297,17 @@ def assignments_from_env(
         path: FieldPath = tuple(int(seg) if seg.isdigit() else seg.lower() for seg in segments)
         if isinstance(path[0], int):
             raise LevelError([f"{name}: a setting name can't start with an index"])
-        out.append(Assignment(path, _parse_value(environ[name], path, string_mode, name), f"env:{name}"))
+        out.extend(_expand(path, _parse_value(environ[name], path, string_mode, name), f"env:{name}", name))
     return out
+
+
+def _expand(path: FieldPath, value: Any, origin: str, where: str) -> list[Assignment]:
+    """A mapping given on one variable or flag means its leaf assignments, as in a file."""
+    if isinstance(value, Replace):
+        raise LevelError([f"{where}: !replace can only be used in a file"])
+    if isinstance(value, Mapping) and value:
+        return assignments_from_mapping(value, origin, prefix=path)
+    return [Assignment(path, value, origin)]
 
 
 def env_names(environ: Mapping[str, str], prefix: str, *, skip_second: Iterable[str] = ()) -> list[str]:
@@ -332,7 +347,10 @@ def assignments_from_flags(
             errors.append(f"unknown flag {flag}: use {kebab}")
             continue
         path = tuple(seg.replace("-", "_") if isinstance(seg, str) else seg for seg in raw)
-        out.append(Assignment(path, _parse_value(text, path, string_mode, flag), f"flag:{flag}"))
+        try:
+            out.extend(_expand(path, _parse_value(text, path, string_mode, flag), f"flag:{flag}", flag))
+        except LevelError as error:
+            errors.extend(error.errors)
     if errors:
         raise LevelError(errors)
     return out
@@ -461,3 +479,86 @@ def _plain_copy(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_plain_copy(item) for item in value]
     return value
+
+
+# --- scopes ---------------------------------------------------------------------------------
+
+SCOPES = {
+    "spec": ("a spec field", "with a --config file, SERVEMI__SPEC__<FIELD> or a flag"),
+    "package": (
+        "a package config field",
+        "with a --package-config file, SERVEMI__PACKAGE__<FIELD> or a flag",
+    ),
+    "runtime": (
+        "a runtime setting of a generated package",
+        "in the package's config.yaml, with <PREFIX>__<SETTING> or a flag of the package's CLI",
+    ),
+    "servemi": (
+        "a ServeMI setting",
+        "in ~/.config/servemi/config.yaml or a --config file, with SERVEMI__<SETTING> or a flag",
+    ),
+    "importer": (
+        "an importer setting",
+        "in an `importer:` section, with SERVEMI__IMPORTER__<SETTING> or a flag",
+    ),
+}
+
+#: The first segment of every field path of each scope (a document's top-level keys).
+SCOPE_TOP_LEVEL: dict[str, frozenset[str]] = {
+    "spec": frozenset(
+        {
+            "servemi_spec",
+            "metadata",
+            "environment",
+            "artifacts",
+            "model",
+            "$defs",
+            "io",
+            "examples",
+            "integrity",
+        }
+    ),
+    "package": frozenset({"packager", "package", "target", "archive", "deb", "rest", "integrity"}),
+    "runtime": frozenset(
+        {"device", "codec", "artifacts_dir", "artifact_sources", "log", "inference_args", "env"}
+    ),
+    "servemi": frozenset(
+        {"log", "specs_dir", "packages_dir", "archive_dir", "cache_dir", "import", "packaging", "env"}
+    ),
+    "importer": frozenset({"importer"}),
+}
+
+#: Leaf names that can only belong to one scope, wherever they are written.
+_LEAVES = {
+    "runtime": ("device", "codec", "artifacts_dir", "artifact_sources", "host", "port", "model_command"),
+    "package": (
+        "install_root", "maintainer", "release", "arch", "package_source", "env_prefix", "target", "archive",
+    ),
+    "servemi": (
+        "specs_dir", "packages_dir", "archive_dir", "cache_dir", "keep_failed_workspaces", "keep_failed_runs",
+    ),
+    "spec": ("dependencies", "devices", "batched", "artifacts", "examples"),
+}  # fmt: skip
+
+
+def scopes_of(path: tuple[str | int, ...], current: str) -> list[str]:
+    """The other scopes a path belongs to; empty when it isn't recognisably another scope's."""
+    first = path[0] if path and isinstance(path[0], str) else None
+    found = [
+        scope
+        for scope, keys in SCOPE_TOP_LEVEL.items()
+        if scope != current and first in keys and first not in SCOPE_TOP_LEVEL[current]
+    ]
+    if found:
+        return found
+    leaf = next((seg for seg in reversed(path) if isinstance(seg, str)), None)
+    return [scope for scope, leaves in _LEAVES.items() if scope != current and leaf in leaves]
+
+
+def explain_unknown(path: tuple[str | int, ...], current: str) -> str:
+    """Why ``path`` isn't a field of scope ``current``: naming the scope it belongs to, if it is one."""
+    others = scopes_of(path, current)
+    if not others:
+        return "unknown field"
+    parts = [f"{SCOPES[scope][0]}, set it {SCOPES[scope][1]}" for scope in others]
+    return "unknown field: it is " + "; or ".join(parts)

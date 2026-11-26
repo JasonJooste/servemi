@@ -153,3 +153,11 @@ def test_the_settings_reference_lists_every_setting():
     ]:
         assert row in page
     assert page.count("\n") == 2 + 9
+
+
+def test_environment_dependent_defaults_use_the_environment_given(clean_env, tmp_path):
+    settings = load_settings(
+        {"HOME": str(tmp_path / "elsewhere"), "XDG_CACHE_HOME": str(tmp_path / "c")}
+    ).settings
+    assert settings.archive_dir == tmp_path / "elsewhere/.local/share/servemi/archive"
+    assert settings.cache_dir == tmp_path / "c/servemi"

@@ -17,12 +17,18 @@ from pydantic import BaseModel
 from pydantic_settings import CliApp
 
 from servemi import __version__
-from servemi.config.documents import check_assignments, flag_level, settings_document, spec_document
+from servemi.config.documents import (
+    check_assignments,
+    flag_level,
+    importer_document,
+    load_config_files,
+    settings_document,
+    spec_document,
+)
 from servemi.config.flags import split_field_flags
 from servemi.config.startup import configure_logging, load_settings, log
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
-from servemi_spec._runtime.scopes import SCOPE_TOP_LEVEL, explain_unknown
-from servemi_spec._runtime.yamlconf import Level, parse_path
+from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, parse_path
 
 
 @dataclass(frozen=True)
@@ -30,7 +36,7 @@ class Command:
     name: str
     summary: str
     options: type[BaseModel]
-    run: Callable[[Any, dict[str, Level]], int]  # options, the field-flag level of each document
+    run: Callable[[Any, CommandLevels], int]
     documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's settings
 
 
@@ -39,7 +45,11 @@ def _commands() -> dict[str, Command]:
 
     found = [
         Command(
-            "import", "Import a model into a spec workspace.", import_.ImportOptions, import_.run, ("spec",)
+            "import",
+            "Import a model into a spec workspace.",
+            import_.ImportOptions,
+            import_.run,
+            ("spec", "importer"),
         ),
     ]
     return {command.name: command for command in found}
@@ -53,7 +63,16 @@ def _help(commands: dict[str, Command]) -> str:
     return "\n".join(lines) + "\n"
 
 
-_DOCUMENTS = {"spec": spec_document}
+_DOCUMENTS = {"spec": spec_document, "importer": importer_document}
+
+
+@dataclass
+class CommandLevels:
+    """The levels the command line gives a command: each document's field flags, and the part of
+    each ``--config`` file that belongs to each document (one level per file)."""
+
+    flags: dict[str, Level]
+    files: dict[str, list[Level]]
 
 
 def _scopes(command: Command) -> dict[str, frozenset[str]]:
@@ -120,11 +139,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         _foreign(command, flags.pop("foreign"))
         levels = _document_flag_levels(command, flags)
-        startup = load_settings(flags=flags.pop("servemi"))
+        files = _config_file_levels(command, options)
+        startup = load_settings(extra_levels=files.pop("servemi", []), flags=flags.pop("servemi"))
         configure_logging(startup.settings)
         for warning in startup.warnings:
             log.warning(warning)
-        return command.run(options, levels)
+        return command.run(options, CommandLevels(levels, files))
     except ServemiError as error:
         for message in error.messages:
             sys.stderr.write(f"servemi {name}: {message}\n")
@@ -134,6 +154,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as error:  # noqa: BLE001 - one line, not a traceback, for an internal error
         sys.stderr.write(f"servemi {name}: internal error: {type(error).__name__}: {error}\n")
         return EXIT_INTERNAL
+
+
+def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[Level]]:
+    """The command's ``--config`` files, split between its documents and ServeMI's settings."""
+    paths = getattr(options, "config", None) or []
+    documents = {scope: _DOCUMENTS[scope]() for scope in command.documents}
+    documents["servemi"] = settings_document()
+    levels = load_config_files(paths, documents)
+    errors = [
+        message
+        for scope, scope_levels in levels.items()
+        for level in scope_levels
+        for _, message in check_assignments(documents[scope], level.assignments)
+    ]
+    if errors:
+        raise ServemiError(errors)
+    return levels
 
 
 def _parse(command: Command, args: list[str]) -> BaseModel | None:

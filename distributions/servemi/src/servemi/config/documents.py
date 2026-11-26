@@ -18,7 +18,6 @@ from pydantic import BaseModel
 
 from servemi.config.paths import path_exists, string_mode
 from servemi.errors import ServemiError
-from servemi_spec._runtime.scopes import explain_unknown
 from servemi_spec._runtime.yamlconf import (
     Assignment,
     FieldPath,
@@ -29,6 +28,7 @@ from servemi_spec._runtime.yamlconf import (
     assignments_from_flags,
     assignments_from_mapping,
     env_names,
+    explain_unknown,
     format_path,
     load_yaml_file,
     to_plain,
@@ -44,7 +44,7 @@ DOCUMENT_SEGMENTS = {"spec": "SPEC", "package": "PACKAGE", "importer": "IMPORTER
 class Document:
     """A model that levels write into."""
 
-    scope: str  # spec | package | importer | servemi (see servemi_spec._runtime.scopes)
+    scope: str  # spec | package | importer | servemi (see SCOPES in yamlconf)
     models: tuple[type[BaseModel], ...]  # the full models: their fields are the document's
     forbidden: frozenset[str] = frozenset()  # top-level keys no level may set (``integrity``)
     forbidden_flags: frozenset[str] = frozenset()  # top-level keys that are not field flags (``packager``)
@@ -89,6 +89,12 @@ def package_document() -> Document:
         forbidden=frozenset({"integrity"}),
         forbidden_flags=frozenset({"packager"}),
     )
+
+
+def importer_document() -> Document:
+    from servemi.importer_settings import ImporterDocument
+
+    return Document("importer", (ImporterDocument,))
 
 
 def settings_document() -> Document:
@@ -138,6 +144,8 @@ def env_level(document: Document, environ: Mapping[str, str]) -> Level:
         )
     except LevelError as error:
         raise ServemiError(error.errors) from None
+    if document.scope == "importer":  # SERVEMI__IMPORTER__ENTRY is `importer.entry`, as in a file
+        items = [Assignment(("importer", *item.path), item.value, item.origin) for item in items]
     return Level("environment", items)
 
 
@@ -196,8 +204,6 @@ def _top_level(document: Document) -> frozenset[str]:
     for model in document.models:
         for name, info in model.model_fields.items():
             names.add(info.alias or name)
-    if document.scope == "importer":
-        names.add("importer")
     return frozenset(names)
 
 

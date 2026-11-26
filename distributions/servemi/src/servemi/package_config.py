@@ -134,11 +134,25 @@ class PythonConfig(_Model):
     integrity: ConfigIntegrity | None = None
 
 
+def _index_url(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme not in ("https", "file") or not (parsed.hostname or parsed.path):
+        raise ValueError(f"{value!r} must be an https:// or file:// URL of a PEP 503 index")
+    return value
+
+
+def _wheels_url(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme != "file" or not parsed.path:
+        raise ValueError(f"{value!r} must be a file:// URL of a directory of wheels")
+    return value
+
+
 class PackageSource(_Model):
     """Where the deb's postinst gets the wheel: a PEP 503 index or a directory of wheels (one key)."""
 
-    index: Annotated[str, StringConstraints(min_length=1)] | None = None
-    wheels: Annotated[str, StringConstraints(min_length=1)] | None = None
+    index: Annotated[str, AfterValidator(_index_url)] | None = None
+    wheels: Annotated[str, AfterValidator(_wheels_url)] | None = None
 
     @model_validator(mode="after")
     def _exactly_one(self) -> PackageSource:

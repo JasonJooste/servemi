@@ -99,7 +99,7 @@ def test_kebab_case_field_flags_are_accepted(form, capsys, monkeypatch):
     seen = {}
 
     def fake_run(options, levels):
-        seen.update({a.path: a.value for a in levels["spec"].assignments})
+        seen.update({a.path: a.value for a in levels.flags["spec"].assignments})
         return 0
 
     import servemi.commands.import_ as import_
@@ -124,3 +124,56 @@ def test_reject_unknown_false_warns_on_stderr():
     )
     assert "WARNING: unknown environment variable SERVEMI__SPECS__DIR" in result.stderr
     assert result.stdout == ""
+
+
+def test_importer_settings_flags_go_to_the_importer(monkeypatch):
+    seen = {}
+
+    def fake_run(options, levels):
+        seen.update({a.path: a.value for a in levels.flags["importer"].assignments})
+        return 0
+
+    import servemi.commands.import_ as import_
+
+    monkeypatch.setattr(import_, "run", fake_run)
+    assert (
+        main(["import", "python", ".", "--importer.entry", "knn.model:Knn", "--importer.extract-io", "false"])
+        == 0
+    )
+    assert seen == {("importer", "entry"): "knn.model:Knn", ("importer", "extract_io"): False}
+
+
+def test_the_settings_part_of_a_config_file_is_used(tmp_path, monkeypatch, capsys):
+    """--config files are split: ServeMI's settings go to the settings (R-FUNC-CFG-002, MVP-D-029)."""
+    seen = {}
+
+    def fake_run(options, levels):
+        seen["spec"] = [a.path for level in levels.files["spec"] for a in level.assignments]
+        seen["importer"] = [a.path for level in levels.files["importer"] for a in level.assignments]
+        return 0
+
+    import servemi.commands.import_ as import_
+
+    monkeypatch.setattr(import_, "run", fake_run)
+    monkeypatch.setenv("SERVEMI__SPECS__DIR", "x")
+    config = tmp_path / "c.yaml"
+    config.write_text("env: {reject_unknown: false}\nmetadata: {name: knn}\nimporter: {entry: 'a:B'}\n")
+    assert main(["import", "python", ".", "--config", str(config)]) == 0
+    assert seen == {"spec": [("metadata", "name")], "importer": [("importer", "entry")]}
+    assert "unknown environment variable SERVEMI__SPECS__DIR" in capsys.readouterr().err  # a warning now
+
+
+def test_an_unknown_key_in_a_config_file_fails(tmp_path, capsys):
+    config = tmp_path / "c.yaml"
+    config.write_text("metadata: {nme: knn}\nlog: {lvl: debug}\n")
+    assert main(["import", "python", ".", "--config", str(config)]) == 2
+    err = capsys.readouterr().err
+    assert "no field `metadata.nme`" in err and "no field `log.lvl`" in err
+
+
+def test_an_unknown_importer_env_var_fails_every_command():
+    result = run(["import", "python", "."], env={"SERVEMI__IMPORTER__ENTRI": "a:B"})
+    assert result.returncode == 2
+    assert (
+        "unknown environment variable SERVEMI__IMPORTER__ENTRI (no field `importer.entri`)" in result.stderr
+    )

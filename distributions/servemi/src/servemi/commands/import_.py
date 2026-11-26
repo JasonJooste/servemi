@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, Field
 from pydantic_settings import CliPositionalArg, SettingsConfigDict
 
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
-from servemi_spec._runtime.yamlconf import Level
 
 NEEDS_TERMINAL = "--interactive needs a terminal; run without -i for an automatic import"
 ARRIVES_IN_P3 = "interactive import arrives in P3"
@@ -48,6 +48,6 @@ def check_interactive(options: ImportOptions) -> None:
         raise ServemiError(ARRIVES_IN_P3 if stdin_is_terminal() else NEEDS_TERMINAL, exit_code=EXIT_INVALID)
 
 
-def run(options: ImportOptions, flag_levels: dict[str, Level]) -> int:
+def run(options: ImportOptions, levels: Any) -> int:
     check_interactive(options)
     raise ServemiError("the import pipeline is not built yet (feature 4)", exit_code=EXIT_INTERNAL)

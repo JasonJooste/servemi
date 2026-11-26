@@ -134,3 +134,18 @@ def test_no_package_config_path_is_a_spec_path():
     for model in (PythonConfig, DebConfig, RestConfig):
         shared = {path for path in _paths(model) if path in spec_paths}
         assert shared == {("integrity",)}, shared
+
+
+@pytest.mark.parametrize(
+    ("source", "ok"),
+    [({"index": "https://example.org/simple/"}, True), ({"index": "file:///srv/simple/"}, True),
+     ({"wheels": "file:///srv/wheels/"}, True), ({"index": "example.org/simple"}, False),
+     ({"wheels": "/srv/wheels"}, False), ({"wheels": "https://example.org/wheels/"}, False)],
+)  # fmt: skip
+def test_the_package_source_is_a_url(source, ok, spec):
+    data = copy.deepcopy(DEB)
+    data["deb"]["package_source"] = source
+    if ok:
+        DebConfig.model_validate(data, context={"spec": spec})
+    else:
+        assert errors(DebConfig, data, spec)[0].startswith("deb.package_source.")
