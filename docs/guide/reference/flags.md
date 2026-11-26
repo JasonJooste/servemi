@@ -8,7 +8,8 @@ $ servemi import python ./knn --metadata.version 1.2.0 --io.parameters.top-k.def
 $ servemi import python ./knn --metadata.version=1.2.0
 ```
 
-Field flags are not in `--help`, which lists only a command's own options. They are the highest
+The flags of the spec, the package config and the importers' settings are not in `--help`; ServeMI's
+own settings are listed at the end of every command's `--help`. Field flags are the highest
 precedence level: they override `--config` files, environment variables, values extracted from the
 model and every default.
 
@@ -26,6 +27,7 @@ element but can't add one.
 | the `max` of the second dimension of `image` | `--io.inputs.image.shape[1].max 64` |
 | `log: {level: debug}` (a ServeMI setting) | `--log.level debug` |
 | `deb: {release: noble}` (a package-config field) | `--deb.release noble` |
+| `importer: {entry: knn.model:Knn}` (an importer setting) | `--importer.entry knn.model:Knn` |
 
 A snake_case flag is refused with the spelling to use:
 
@@ -34,23 +36,25 @@ $ servemi import python ./knn --io.parameters.top_k.default 3
 servemi import: unknown flag --io.parameters.top_k.default: use --io.parameters.top-k.default
 ```
 
-A table column whose name isn't lowercase letters, digits and underscores (`sepal length (cm)`)
-can't be addressed by a flag or an environment variable; set it in a `--config` file.
+A key with capitals, `-`, `.` or `/` (a table column such as `sepal length (cm)`, a group file such
+as `MLmodel`) can't be addressed by a flag or an environment variable; set it in a `--config` file.
 
 ## Values
 
 A value is read as YAML 1.2 flow: `3` is a number, `true` a boolean, `null` null, `[cpu]` a list,
 `{min: 1, max: 8}` a mapping. The value of a string field is taken as it is written, so
 `--metadata.version 1.10` is the string `"1.10"`, not the number 1.1; for an optional string field,
-`null` is null.
+`null` (or `~`, or nothing) is null.
 
-A list is always set whole: `--environment.dependencies "[numpy>=1.26, scipy>=1.11]"`.
+A list is always set whole: `--environment.dependencies "[numpy>=1.26, scipy>=1.11]"`. A mapping means
+its leaves, as in a file: `--io.inputs.image.shape[1] "{max: 64}"` changes `max` and keeps `name` and
+`min`. `!replace` can only be used in a file.
 
 ## Which flags a command takes
 
 | Command | Field flags for |
 |---------|-----------------|
-| `servemi import`, `servemi import-and-package` | the spec, ServeMI's settings |
+| `servemi import`, `servemi import-and-package` | the spec, the importer's settings, ServeMI's settings |
 | `servemi package`, `servemi import-and-package` | the package config (but not `packager`, which is `--packager`), ServeMI's settings |
 | every other command | ServeMI's settings |
 

@@ -149,3 +149,21 @@ def test_the_package_source_is_a_url(source, ok, spec):
         DebConfig.model_validate(data, context={"spec": spec})
     else:
         assert errors(DebConfig, data, spec)[0].startswith("deb.package_source.")
+
+
+def test_a_patch_floor_still_admits_its_minor(knn_data):
+    from packaging.specifiers import SpecifierSet
+
+    from servemi_spec.models import lowest_patch_admitted
+
+    knn_data["environment"]["python"] = ">=3.12.4,<3.12.6"
+    spec = validate_spec_data(knn_data)
+    assert python_versions_admitted(spec) == ["3.12"]
+    assert lowest_patch_admitted(SpecifierSet(">=3.12.4,<3.12.6"), "3.12") == "3.12.4"
+
+
+def test_the_default_rest_name_fits_for_the_longest_package_name(spec):
+    data = copy.deepcopy(REST)
+    data["package"]["name"] = "a" * 81
+    data["rest"]["name"] = "a" * 81 + "-rest"
+    RestConfig.model_validate(data, context={"spec": spec})

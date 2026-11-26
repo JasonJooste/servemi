@@ -138,10 +138,14 @@ def _where(item: Assignment, text: str) -> str:
 
 def env_level(document: Document, environ: Mapping[str, str]) -> Level:
     skip = [] if document.scope in DOCUMENT_SEGMENTS else list(DOCUMENT_SEGMENTS.values())
+    mode = document.string_mode
+    if document.scope == "importer":
+
+        def mode(path: FieldPath) -> str | None:
+            return document.string_mode(("importer", *path))
+
     try:
-        items = assignments_from_env(
-            environ, document.env_prefix, string_mode=document.string_mode, skip_second=skip
-        )
+        items = assignments_from_env(environ, document.env_prefix, string_mode=mode, skip_second=skip)
     except LevelError as error:
         raise ServemiError(error.errors) from None
     if document.scope == "importer":  # SERVEMI__IMPORTER__ENTRY is `importer.entry`, as in a file

@@ -123,10 +123,20 @@ class ServemiSettings(BaseSettings):
 
 ENV_PREFIX = "SERVEMI"
 
+#: Advanced settings: they work like any other but are left out of ``--help`` (R-FUNC-CFG-008).
+HIDDEN_FROM_HELP = frozenset({"env.reject_unknown"})
+
+Row = tuple[str, str, str, str, str]  # path, type, default, environment variable, description
+
 
 def _type_text(annotation: Any) -> str:
     if getattr(annotation, "__origin__", None) is Literal:
         return " \\| ".join(f"`{value}`" for value in annotation.__args__)
+    members = [m for m in getattr(annotation, "__args__", ()) if m is not type(None)]
+    if members and getattr(annotation, "__origin__", None) is not Literal and len(members) == 1:
+        return _type_text(members[0])
+    if members and all(getattr(m, "__origin__", None) is Literal for m in members):
+        return " \\| ".join(f"`{v}`" for m in members for v in m.__args__)
     name = getattr(annotation, "__name__", None) or str(annotation)
     return {"Path": "path", "bool": "boolean", "int": "integer", "str": "string"}.get(name, name)
 
@@ -134,34 +144,63 @@ def _type_text(annotation: Any) -> str:
 def _default_text(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
+    if value is None:
+        return "null"
     return str(value)
 
 
-def settings_reference() -> str:
-    """The settings reference page: a Markdown table of field, type, default, env var, description."""
-    rows: list[tuple[str, str, str, str, str]] = []
+def setting_rows(model: type[BaseModel], env_prefix: str = ENV_PREFIX) -> list[Row]:
+    """One row per leaf setting of ``model``."""
+    rows: list[Row] = []
 
     def walk(model: type[BaseModel], prefix: tuple[str, ...]) -> None:
         for name, info in model.model_fields.items():
-            key = info.alias or name
-            path = (*prefix, key)
+            path = (*prefix, info.alias or name)
             annotation = info.annotation
             if isinstance(annotation, type) and issubclass(annotation, BaseModel):
                 walk(annotation, path)
                 continue
             extra = info.json_schema_extra if isinstance(info.json_schema_extra, dict) else {}
-            default = extra.get("default_text") or _default_text(info.get_default(call_default_factory=True))
-            env = "__".join([ENV_PREFIX, *(part.upper() for part in path)])
-            rows.append(
-                (".".join(path), _type_text(annotation), f"`{default}`", f"`{env}`", info.description or "")
+            default = str(
+                extra.get("default_text") or _default_text(info.get_default(call_default_factory=True))
             )
+            env = "__".join([env_prefix, *(part.upper() for part in path)])
+            rows.append((".".join(path), _type_text(annotation), default, env, info.description or ""))
 
-    walk(ServemiSettings, ())
-    lines = [
+    walk(model, ())
+    return rows
+
+
+def help_text() -> str:
+    """ServeMI's settings as flags, as they appear at the end of every command's ``--help``."""
+    lines = ["", "ServeMI settings (also SERVEMI__<SETTING> variables and ~/.config/servemi/config.yaml):"]
+    for path, kind, default, _, description in setting_rows(ServemiSettings):
+        if path in HIDDEN_FROM_HELP:
+            continue
+        value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
+        lines.append(f"  --{path.replace('_', '-')} {value}")
+        lines.append(f"      {description} (default: {default})")
+    return "\n".join(lines) + "\n"
+
+
+def settings_reference() -> str:
+    """The settings reference page (R-FUNC-CFG-001): ServeMI's settings, then each importer's."""
+    from servemi.importer_settings import IMPORTER_SETTINGS
+
+    header = [
         "| Setting | Type | Default | Environment variable | Description |",
         "|---------|------|---------|----------------------|-------------|",
     ]
-    lines += [f"| `{a}` | {b} | {c} | {d} | {e} |" for a, b, c, d, e in rows]
+
+    def table(rows: list[Row]) -> list[str]:
+        return header + [f"| `{a}` | {b} | `{c}` | `{d}` | {e} |" for a, b, c, d, e in rows]
+
+    lines = ["## ServeMI settings", "", *table(setting_rows(ServemiSettings))]
+    for name, model in IMPORTER_SETTINGS.items():
+        rows = [
+            (f"importer.{a}", b, c, d, e) for a, b, c, d, e in setting_rows(model, f"{ENV_PREFIX}__IMPORTER")
+        ]
+        lines += ["", f"## Importer settings: `{name}`", "", *table(rows)]
     return "\n".join(lines) + "\n"
 
 

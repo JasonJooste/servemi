@@ -15,8 +15,10 @@ Writing is deterministic: block style, mapping order kept, one line per list of 
 The second half of the file is the level loader (MVP-D-025): every configuration source (files,
 environment variables, flags) is turned into a list of *assignments*, and the levels are merged,
 lowest first, by one rule, which also records the origin of every value. The last part is the table
-of the four configuration scopes (R-FUNC-CFG-003), so that every document says the same thing about
-a field that belongs to another scope.
+of what each kind of configuration holds, so that every document says the same thing about a field
+that belongs elsewhere. Its "scopes" are the three configuration scopes of R-FUNC-CFG-003 that are
+documents (the spec, the package config, runtime config) and ServeMI's two other kinds of setting
+(its own settings, an importer's settings); request parameters are never configuration.
 """
 
 from __future__ import annotations
@@ -49,7 +51,9 @@ __all__ = [
     "assignments_from_env",
     "assignments_from_flags",
     "assignments_from_mapping",
+    "check_level",
     "dump_yaml",
+    "env_names",
     "explain_unknown",
     "format_path",
     "load_yaml",

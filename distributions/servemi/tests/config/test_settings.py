@@ -144,15 +144,19 @@ def test_setting_errors_name_the_path_and_what_was_expected(clean_env, environ, 
 
 def test_the_settings_reference_lists_every_setting():
     page = settings_reference()
+    assert page.startswith("## ServeMI settings\n")
     for row in [
         "| `log.level` |",
         "| `specs_dir` | path | `./specs` | `SERVEMI__SPECS_DIR` |",
         "| `archive_dir` | path | `$XDG_DATA_HOME/servemi/archive` |",
         "| `import.keep_failed_workspaces` | integer | `5` | `SERVEMI__IMPORT__KEEP_FAILED_WORKSPACES` |",
         "| `env.reject_unknown` | boolean | `true` | `SERVEMI__ENV__REJECT_UNKNOWN` |",
+        "## Importer settings: `python`",
+        "| `importer.entry` | string | `null` | `SERVEMI__IMPORTER__ENTRY` |",
+        "| `importer.output_form` |",
     ]:
         assert row in page
-    assert page.count("\n") == 2 + 9
+    assert sum(line.startswith("| `") for line in page.splitlines()) == 9 + 3 + 1
 
 
 def test_environment_dependent_defaults_use_the_environment_given(clean_env, tmp_path):

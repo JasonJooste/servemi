@@ -24,11 +24,19 @@ def test_help_lists_the_commands_and_no_field_flags(capsys):
     assert "import" in out and "--metadata" not in out
 
 
-def test_a_command_help_shows_only_its_options(capsys):
+def test_a_command_help_shows_its_options_and_the_settings_but_no_document_fields(capsys):
+    """R-INT-005: spec and package-config flags are hidden; ServeMI's settings are shown, apart from
+    the advanced env.reject_unknown (R-FUNC-CFG-008)."""
     assert main(["import", "--help"]) == 0
     out = capsys.readouterr().out
     assert "--config" in out and "--interactive" in out and "-i" in out
-    for hidden in ("--metadata", "--io.", "--log.level", "--specs-dir"):
+    for shown in (
+        "--log.level {debug,info,warning,error}",
+        "--specs-dir PATH",
+        "--import.keep-failed-workspaces INTEGER",
+    ):
+        assert shown in out
+    for hidden in ("--metadata", "--io.", "--importer.", "--env.reject-unknown"):
         assert hidden not in out
 
 

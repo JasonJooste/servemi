@@ -177,8 +177,12 @@ class DebConfig(PythonConfig):
     deb: DebSection
 
 
+def _rest_name(value: str) -> str:
+    return check_kebab_name(value, PACKAGE_NAME_MAX + len("-rest"))
+
+
 class RestSection(_Model):
-    name: Annotated[str, AfterValidator(_package_name)]
+    name: Annotated[str, AfterValidator(_rest_name)]
     env_prefix: Annotated[str, AfterValidator(_env_prefix)]
 
 

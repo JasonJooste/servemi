@@ -28,6 +28,7 @@ from servemi.config.documents import (
 from servemi.config.flags import split_field_flags
 from servemi.config.startup import configure_logging, load_settings, log
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
+from servemi.settings import help_text
 from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, parse_path
 
 
@@ -175,6 +176,10 @@ def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[
 
 def _parse(command: Command, args: list[str]) -> BaseModel | None:
     if any(arg in ("-h", "--help") for arg in args):
-        CliApp.run(command.options, cli_args=["--help"])  # prints and exits 0
+        try:
+            CliApp.run(command.options, cli_args=["--help"])  # prints the command's options, then exits
+        except SystemExit:
+            pass
+        sys.stdout.write(help_text())
         return None
     return CliApp.run(command.options, cli_args=args)

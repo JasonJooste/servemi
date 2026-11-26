@@ -166,3 +166,16 @@ def test_package_env_values_and_precedence():
         ("deb", "release"): "noble",
         ("target", "python"): "3.12",
     }
+
+
+def test_importer_env_vars_take_string_values_as_text():
+    from servemi.config.documents import importer_document
+
+    level = env_level(
+        importer_document(), {"SERVEMI__IMPORTER__ENTRY": "a: b", "SERVEMI__IMPORTER__EXTRACT_IO": "false"}
+    )
+    assert {a.path: a.value for a in level.assignments} == {
+        ("importer", "entry"): "a: b",
+        ("importer", "extract_io"): False,
+    }
+    assert check_assignments(importer_document(), level.assignments) == []

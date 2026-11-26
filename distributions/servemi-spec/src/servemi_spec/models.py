@@ -199,17 +199,14 @@ def check_python_specifier(text: str) -> str:
     if not str(specifier):
         raise ValueError("must not be empty (expected e.g. '>=3.11')")
 
-    def admits(version: str) -> bool:
-        return specifier.contains(version, prereleases=True)
-
     below = [
         f"{major}.{minor}"
         for major, minor in [(2, 7)] + [(3, m) for m in range(0, MIN_PYTHON[1])]
-        if admits(f"{major}.{minor}.0") or admits(f"{major}.{minor}.999")
+        if minor_admitted(specifier, f"{major}.{minor}")
     ]
     if below:
         raise ValueError(f"admits Python {below[0]}; ServeMI needs 3.11 or later (expected e.g. '>=3.11')")
-    if not any(admits(f"{v}.0") or admits(f"{v}.999") for v in SUPPORTED_PYTHONS):
+    if not any(minor_admitted(specifier, v) for v in SUPPORTED_PYTHONS):
         raise ValueError(
             f"admits none of the supported Pythons {', '.join(SUPPORTED_PYTHONS)} (expected e.g. '>=3.11')"
         )
@@ -947,15 +944,22 @@ class Choice:
         return core_schema.with_info_after_validator_function(validate, handler(source))
 
 
+def minor_admitted(specifier: SpecifierSet, minor: str) -> bool:
+    """Whether ``specifier`` admits any release of ``minor`` (``"3.12"``): patches 0 to 99, or a late one."""
+    return any(specifier.contains(f"{minor}.{patch}", prereleases=True) for patch in [*range(100), 999])
+
+
+def lowest_patch_admitted(specifier: SpecifierSet, minor: str) -> str:
+    """The lowest release of ``minor`` the specifier admits (``3.12.4`` for ``>=3.12.4``)."""
+    return next(
+        f"{minor}.{p}" for p in [*range(100), 999] if specifier.contains(f"{minor}.{p}", prereleases=True)
+    )
+
+
 def python_versions_admitted(spec: Spec) -> list[str]:
     """The supported CPython minor versions the spec's ``environment.python`` admits, oldest first."""
     specifier = SpecifierSet(spec.environment.python)
-    return [
-        version
-        for version in SUPPORTED_PYTHONS
-        if specifier.contains(f"{version}.0", prereleases=True)
-        or specifier.contains(f"{version}.999", prereleases=True)
-    ]
+    return [version for version in SUPPORTED_PYTHONS if minor_admitted(specifier, version)]
 
 
 def check_target_python(spec: Spec, value: str) -> str:
