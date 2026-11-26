@@ -199,17 +199,14 @@ def check_python_specifier(text: str) -> str:
     if not str(specifier):
         raise ValueError("must not be empty (expected e.g. '>=3.11')")
 
-    def admits(version: str) -> bool:
-        return specifier.contains(version, prereleases=True)
-
     below = [
         f"{major}.{minor}"
         for major, minor in [(2, 7)] + [(3, m) for m in range(0, MIN_PYTHON[1])]
-        if admits(f"{major}.{minor}.0") or admits(f"{major}.{minor}.999")
+        if minor_admitted(specifier, f"{major}.{minor}")
     ]
     if below:
         raise ValueError(f"admits Python {below[0]}; ServeMI needs 3.11 or later (expected e.g. '>=3.11')")
-    if not any(admits(f"{v}.0") or admits(f"{v}.999") for v in SUPPORTED_PYTHONS):
+    if not any(minor_admitted(specifier, v) for v in SUPPORTED_PYTHONS):
         raise ValueError(
             f"admits none of the supported Pythons {', '.join(SUPPORTED_PYTHONS)} (expected e.g. '>=3.11')"
         )
@@ -907,9 +904,79 @@ __all__ = [
     "TableField",
     "TensorField",
     "Tolerance",
+    "Choice",
     "check_dependency",
+    "check_target_python",
+    "default_target_python",
+    "python_versions_admitted",
     "check_python_specifier",
     "classify_source",
     "is_development_source",
     "is_file_ref",
 ]
+
+
+# --- choices from the spec ---------------------------------------------------------------------
+
+
+class Choice:
+    """A package-config field type whose value is picked from what the spec declares (R-FUNC-CFG-005).
+
+    ``Annotated[str, Choice(check)]``: ``check(spec, value)`` returns the value or raises
+    ``ValueError`` naming the spec's range. The spec comes in the validation context:
+    ``Model.model_validate(data, context={"spec": spec})``.
+    """
+
+    def __init__(self, check: Any) -> None:
+        self.check = check
+
+    def __get_pydantic_core_schema__(self, source: Any, handler: Any) -> Any:
+        from pydantic_core import core_schema
+
+        def validate(value: Any, info: Any) -> Any:
+            spec = (info.context or {}).get("spec")
+            if spec is None:
+                raise ValueError(
+                    "can only be checked against its spec (validate with context={'spec': spec})"
+                )
+            return self.check(spec, value)
+
+        return core_schema.with_info_after_validator_function(validate, handler(source))
+
+
+def minor_admitted(specifier: SpecifierSet, minor: str) -> bool:
+    """Whether ``specifier`` admits any release of ``minor`` (``"3.12"``): patches 0 to 99, or a late one."""
+    return any(specifier.contains(f"{minor}.{patch}", prereleases=True) for patch in [*range(100), 999])
+
+
+def lowest_patch_admitted(specifier: SpecifierSet, minor: str) -> str:
+    """The lowest release of ``minor`` the specifier admits (``3.12.4`` for ``>=3.12.4``)."""
+    return next(
+        f"{minor}.{p}" for p in [*range(100), 999] if specifier.contains(f"{minor}.{p}", prereleases=True)
+    )
+
+
+def python_versions_admitted(spec: Spec) -> list[str]:
+    """The supported CPython minor versions the spec's ``environment.python`` admits, oldest first."""
+    specifier = SpecifierSet(spec.environment.python)
+    return [version for version in SUPPORTED_PYTHONS if minor_admitted(specifier, version)]
+
+
+def check_target_python(spec: Spec, value: str) -> str:
+    """``target.python``: a supported CPython minor version (``"3.12"``) inside the spec's range."""
+    if value not in SUPPORTED_PYTHONS:
+        raise ValueError(
+            f"{value!r} is not a supported Python minor version; the spec's environment.python "
+            f"'{spec.environment.python}' admits {', '.join(python_versions_admitted(spec))}"
+        )
+    if value not in python_versions_admitted(spec):
+        raise ValueError(
+            f"Python {value} is outside the spec's environment.python '{spec.environment.python}' "
+            f"(expected one of {', '.join(python_versions_admitted(spec))})"
+        )
+    return value
+
+
+def default_target_python(spec: Spec) -> str:
+    """The newest supported CPython the spec's range admits."""
+    return python_versions_admitted(spec)[-1]

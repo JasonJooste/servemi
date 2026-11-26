@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "servemi"
+version = "0.1.0"
+description = "ServeMI turns ML models into ready-to-use packages from one complete, declarative spec."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "servemi-spec==0.1.0",
+    "packaging>=24.2",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+]
+
+[project.scripts]
+servemi = "servemi.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/servemi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.uv.sources]
+servemi-spec = { workspace = true }

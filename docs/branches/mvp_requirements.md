@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`) and 2 (`mvp-spec`). Remaining: features 3–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`) and 3 (`mvp-config`). Remaining: features 4–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -140,16 +140,16 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 |---|---------|-----------|--------------|--------|
 | 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | done |
 | 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | done |
-| 3 | `mvp-config` | 2 | R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | not started |
-| 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
+| 3 | `mvp-config` | 2 | R-FUNC-PKG-004 (the config subclasses), R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | done |
+| 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-IMP-010 (the user-defaults level), R-FUNC-IMP-012 (the `env:` lines import prints), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | not started |
-| 6 | `mvp-runtime` | 5 | R-FUNC-CFG-002, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-INT-026, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-001–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001–003, R-ML-001 | not started |
+| 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-INT-026, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-001–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001–003, R-ML-001 | not started |
 | 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018 | not started |
 | 8 | `mvp-archive` | 7 | R-FUNC-REPO-005, R-FUNC-REPO-006, R-INST-002 | not started |
 | 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | not started |
 | 10 | `mvp-deb` | 7 | R-FUNC-PKG-016 (testing debs), R-FUNC-REPO-005 (publishing debs), R-FUNC-PKG-004 (deb extends python), R-FUNC-PKG-007, R-FUNC-PKG-017, R-COMP-002 (deb copyright file) | not started |
 | 11 | `mvp-rest` | 10 | R-FUNC-PKG-016 (testing REST debs), R-FUNC-PKG-004 (rest extends deb), R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002 (REST parts), R-FUNC-PKG-009, R-INT-024, R-SEC-003 | not started |
-| 12 | `mvp-release` | 8–11 | R-INST-001, R-BUILD-001, R-MAINT-001–003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | not started |
+| 12 | `mvp-release` | 8–11 | R-FUNC-CFG-001 (the generated settings page), R-INST-001, R-BUILD-001, R-MAINT-001–003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | not started |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -165,8 +165,8 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 |-----------|-------------------------|--------|---------|
 | R-INT-001 | `servemi --help` lists `import`, `package`, `package test`, `import-and-package` and `spec validate`, and nothing else; `migrate` is absent. Every command runs with only flags and files, and each is exercised by the end-to-end suite. | T | 4, 5, 7 |
 | R-INT-002 | Every command completes with stdin closed (`< /dev/null`). `servemi import … -i` writes nothing and exits 2: without a terminal with the vision's "--interactive needs a terminal; run without -i for an automatic import", with one with "interactive import arrives in P3" (MVP-CON-4). | T | 3 |
-| R-INT-004 | Every validation error names the full field path in dotted form with list indexes (`io.inputs.image.shape[1].max`) and the expected value or type. Tests cover a wrong type, a missing field, an unknown field and an out-of-range value, for a spec, a package config and a ServeMI setting. Level names in errors are P3. | T | 3 |
-| R-INT-005 | Flags for spec and package-config fields work (`--metadata.version 1.2.0`, `--io.parameters.top-k.default 3`) but are absent from `--help`; `--help` shows only command options. Kebab-case flags map to snake_case fields; a snake_case flag is rejected naming its kebab-case form. The docs page listing them exists (hand-written in the MVP). | T, I | 3 |
+| R-INT-004 | Every validation error names the full field path in dotted form with list indexes (`io.inputs.image.shape[1].max`) and the expected value or type. Tests cover a wrong type, a missing field, an unknown field and an out-of-range value, for a spec, a package config and a ServeMI setting (where a kind can't occur, the nearest one: a ServeMI setting always has a default, so it has no missing field; a package config has no numeric bound, so a value outside its allowed set stands for out of range). Level names in errors are P3. | T | 3 |
+| R-INT-005 | Flags for spec and package-config fields work (`--metadata.version 1.2.0`, `--io.parameters.top-k.default 3`) but are absent from `--help`; `--help` shows the command's options and, after them, ServeMI's settings and the running importer's settings as flags (design MVP-D-029). Kebab-case flags map to snake_case fields; a snake_case flag is rejected naming its kebab-case form. The docs page explaining them exists (hand-written in the MVP; the spec reference, R-MAINT-002, lists the fields). | T, I | 3 |
 
 #### 3.1.2 Hardware Interfaces
 
@@ -224,9 +224,9 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | R-FUNC-IMP-006 | An automatic import with gaps exits 2, lists every missing field path in one error, and writes the incomplete suggested config. Without `metadata.name`, it writes nothing and lists the missing fields. | T | 4 |
 | R-FUNC-IMP-007 | The suggested config has the header, live values, `# config:` references, the origin markers `# default`, `# user default`, `# env`, `# extracted`, `# suggested` lines, and empty missing fields on failure. The run's importer settings are recorded in its `importer:` section (design MVP-D-012). Passing it back with `--config` reproduces the same spec and steps module (same `integrity.spec` and `integrity.code`); uncommenting an extracted IO line overrides it. | T | 4 |
 | R-FUNC-IMP-009 | `spec-provenance.yaml` holds `meta` with the fields the vision lists (design MVP-V-005), including importer settings and licence evidence. `generated_at` is unchanged when a re-import yields an identical spec. | T | 4 |
-| R-FUNC-IMP-010 | Precedence and merge rule tests: each level overrides the one below; nested mappings merge by leaf; lists are replaced whole; `!replace` replaces a subtree; `[i]` and `__i__` index an existing element and fail beyond its end; duplicate keys and overlapping paths within one level fail naming both. | T | 3 |
+| R-FUNC-IMP-010 | Precedence and merge rule tests: each level overrides the one below; nested mappings merge by leaf; lists are replaced whole; `!replace` replaces a subtree; `[i]` and `__i__` index an existing element and fail beyond its end; duplicate keys and overlapping paths within one level fail naming both. | T | 3, 4 |
 | R-FUNC-IMP-011 | Only the merged spec is validated: a lower level may be incomplete. Errors name the field path; levels in errors and the mixed-kind hint are P3. | T | 3 |
-| R-FUNC-IMP-012 | `SERVEMI__SPEC__METADATA__VERSION=1.2.0` sets `metadata.version`, and import prints `env: metadata.version = 1.2.0 (SERVEMI__SPEC__METADATA__VERSION)`. An unknown `SERVEMI__SPEC__…` variable fails (R-FUNC-CFG-008). | T | 3 |
+| R-FUNC-IMP-012 | `SERVEMI__SPEC__METADATA__VERSION=1.2.0` sets `metadata.version`, and import prints `env: metadata.version = 1.2.0 (SERVEMI__SPEC__METADATA__VERSION)`. An unknown `SERVEMI__SPEC__…` variable fails (R-FUNC-CFG-008). | T | 3, 4 |
 | R-FUNC-IMP-013 | `spec.yaml` starts with the header line. `spec validate` exits 0 for a valid spec and 2 for a missing or mismatched integrity block, naming the spec checksum or each changed code file; `servemi package` rejects the same specs with the pointer to the suggested config. | T | 4 |
 | R-FUNC-IMP-014 | Workspace names are UTC `YYYYMMDDTHHMMSSZ`; two imports within one second get a `-2` suffix. `latest` is a relative symlink. Failed runs are pruned to `import.keep_failed_workspaces` (default 5, oldest first, never the target of `latest`); successful runs are never pruned. `specs/.gitignore` contains `*`. A failed workspace holds only `spec-provenance.yaml` and `suggested-config.yaml`: no `code/`, `bundled/` or `examples/`. | T | 4 |
 | R-FUNC-IMP-019 | Tests import reference classes in each MVP shape (named arguments, an `inputs` class; a pydantic return, one annotated value, a plain `dict` with names from examples) and with each IO kind, and reject: a `dict` parameters annotation, a custom validator, a type outside the subset, an arbitrary class annotation. An annotation that is missing or can't be read statically becomes a gap named with its reason, and filling it in a config file completes the import; with `extract_io: false` a reference class imports from config and examples alone, its return shape given by `return_form` (design MVP-D-010). | T | 4 |
@@ -239,7 +239,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | R-FUNC-PKG-001 | `servemi package` rejects an incomplete spec, an incomplete package config, and either with a mismatched integrity block, with exit 2 and the field or checksum named. | T | 5 |
 | R-FUNC-PKG-002 | The generated source passes `ruff format --check` and `ruff check` with the pinned ruff (design MVP-V-009) in CI, excluding only the copied user files in `_model/` (the generated steps module is checked). A test installs a generated package into an environment without any `servemi*` distribution and runs `test`. | T | 6 |
 | R-FUNC-PKG-003 | Generating twice from the same spec, package config, lock and ServeMI version, on two CI jobs on separate runners, gives byte-identical `src/` (compared file by file, apart from the two embedded provenance sidecars, which record the machine). The republish hash (`source_hash`) also leaves out `_servemi/build.json`, so a ServeMI upgrade alone doesn't change it. | T | 5 |
-| R-FUNC-PKG-004 | `servemi-package-deb` depends on `servemi-package-python` and calls its generate step; `servemi-package-rest` likewise on `servemi-package-deb`. Each package config is a subclass of the one it extends; a test checks every field of the extended config is accepted by the extending one. | T, I | 5, 10, 11 |
+| R-FUNC-PKG-004 | `servemi-package-deb` depends on `servemi-package-python` and calls its generate step; `servemi-package-rest` likewise on `servemi-package-deb`. Each package config is a subclass of the one it extends; a test checks every field of the extended config is accepted by the extending one. | T, I | 3, 5, 10, 11 |
 | R-FUNC-PKG-005 | The wheel's `Requires-Dist` equals the spec's ranges plus the generated package's own runtime libraries (design MVP-V-008), all of which the lock also covers; the `[pinned]` extra pins every lock entry with `==` and a `python_full_version` marker for the target Python; neither has URLs, local versions or an index. The README has the two install commands, with the accelerator index when `environment.index` is set, and the tested combination. Both install paths are tested. | T | 6 |
 | R-FUNC-PKG-007 | MVP: noble on amd64. `apt install ./<pkg>.deb` on a clean noble container creates `/opt/<pkg>/`, installs from the lock, writes `/etc/<pkg>/config.yaml` only when absent, runs `fetch`, and puts `<pkg>` on `PATH`. Re-running the install (`dpkg-reconfigure`, reinstall after a failed postinst) succeeds; `apt purge` leaves nothing under `/opt/<pkg>`, `/etc/<pkg>` or the artifacts directory. The package source is required in the MVP package config (no default until ServeMI's index exists). | T | 10 |
 | R-FUNC-PKG-009 | The REST deb depends on the model deb, has its own environment with FastAPI and uvicorn, and starts one serve session at start-up. Requests are serialised: a second request waits for the first. | T | 11 |
@@ -280,9 +280,9 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-FUNC-CFG-001 | ServeMI's settings and every generated package's settings are each defined in one settings module, and the docs' settings reference is generated from it in the MVP (field, type, default, env var, description). | I | 3 |
+| R-FUNC-CFG-001 | ServeMI's settings (`servemi.settings`, with the importers' settings in `servemi.importer_settings`, design MVP-D-029) and every generated package's settings are each defined in one settings module, and the docs' settings reference is generated from it in the MVP (field, type, default, env var, description). | I | 3, 6, 12 |
 | R-FUNC-CFG-002 | Tests of the precedence order for ServeMI and a generated package, including the XDG variables; `SERVEMI__…` and `<PREFIX>__…` names; prefix derivation (`knn-model-v2` → `KNN_MODEL_V2`); a package-config prefix containing `__` or lowercase letters is rejected. | T | 3, 6 |
-| R-FUNC-CFG-003 | A test tries to set each scope's fields from the wrong scope (e.g. `device` in a spec, `install_root` in runtime config) and expects each to fail naming the right scope. | T | 3 |
+| R-FUNC-CFG-003 | A test tries to set each scope's fields from the wrong scope (e.g. `device` in a spec, `install_root` in runtime config) and expects each to fail naming the right scope. | T | 3, 6 |
 | R-FUNC-CFG-004 | The package-config stage writes the three files into the run; a hand edit to a run's `package-config.yaml` makes `servemi package test` and `servemi-archive publish` of that run fail on its integrity block, and so does passing such a file back with `--package-config`; an incomplete package config fails listing every gap. | T | 5 |
 | R-FUNC-CFG-005 | `target.python` in a package config (design MVP-V-003) must be a version (e.g. `"3.12"`) inside the spec's `environment.python`, else it fails naming the range. No package-config field shares a path with a spec field, apart from each document's own `integrity` block. | T | 3 |
 | R-FUNC-CFG-006 | `SERVEMI__PACKAGE__DEB__RELEASE=noble` sets the field; precedence as for import; the package-config sidecar holds `meta`. | T | 5 |
@@ -343,7 +343,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 |---------|-----------|--------|
 | 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | passing |
 | 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | passing |
-| 3 `mvp-config` | `distributions/servemi/tests/config/` (precedence, merge rule, env, flags, errors) | planned |
+| 3 `mvp-config` | `distributions/servemi/tests/config/`, `distributions/servemi/tests/test_cli.py`, `distributions/servemi-spec/tests/test_levels.py` (precedence, merge rule, env, flags, errors) | passing |
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | planned |
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, determinism) | planned |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/`, `tests/e2e/test_python.py` (CLI, API, sessions, fetch, offline, exit codes, docstrings, performance) | planned |
@@ -374,6 +374,23 @@ Each feature adds the per-requirement rows to the table below as its tests land:
 | R-FUNC-SPEC-018 | `test_spec_invalid.py` (`example-bytes-*`); `--input-file` is in feature 6 | passing (part) |
 | R-FUNC-SPEC-019 | `test_integrity.py` (comments and indentation pass; a changed value, an added, removed or edited code file fails naming it) | passing |
 | R-REUSE-001 | `test_reuse.py` (no other ServeMI module imported, no other ServeMI distribution required, end-to-end use of the public API) | passing |
+
+The tests of feature 3 are in `distributions/servemi/tests/` and, for the level loader, `distributions/servemi-spec/tests/test_levels.py`.
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-CFG-001 | `config/test_settings.py` (the reference, `python -m servemi.settings`, lists every ServeMI and importer setting); the generated packages' settings module is feature 6, the docs page feature 12 | passing (part) |
+| R-FUNC-CFG-002 | `config/test_settings.py` (each level over the one below, XDG variables, nested names), `config/test_package_config.py` (prefix derivation, bad prefixes); the generated package's side is in feature 6 | passing (part) |
+| R-FUNC-CFG-003 | `config/test_documents.py` (a field of each other scope in the spec, the package config and ServeMI's settings, each naming the right scope), `test_cli.py` (a flag of another scope); runtime config (`install_root` in it) is in feature 6 | passing (part) |
+| R-FUNC-CFG-005 | `config/test_package_config.py` (`target.python` inside the spec's range, no package-config path is a spec path over the three configs) | passing |
+| R-FUNC-CFG-008 | `config/test_settings.py`, `test_cli.py` (unknown `SERVEMI__X`, `SERVEMI__SPEC__X`, `SERVEMI__PACKAGE__X`; `env.reject_unknown: false` from the environment or a file); generated packages are in feature 6 | passing (part) |
+| R-FUNC-IMP-010 | `test_levels.py` (leaf merge, lists whole, `!replace`, indexes, overlaps within a level), `config/test_documents.py` (the six import levels in order); reading the user-defaults file is in feature 4 | passing (part) |
+| R-FUNC-IMP-011 | `config/test_documents.py` (two incomplete files merge into a valid spec; every error at once) | passing |
+| R-FUNC-IMP-012 | `config/test_documents.py` (`SERVEMI__SPEC__METADATA__VERSION=1.10` is the string `"1.10"`, typed and nullable fields), `test_levels.py` (variables to paths); the `env:` line import prints is in feature 4 | passing (part) |
+| R-INT-002 | `test_cli.py` (`-i` without and with a terminal writes nothing and exits 2; stdin closed) | passing |
+| R-INT-004 | `servemi-spec/tests/test_partial_and_errors.py` (a spec), `config/test_package_config.py` (a package config: a value outside its allowed set stands for out of range, as a package config has no numeric bounds), `config/test_settings.py` (a ServeMI setting: no missing field, as every setting has a default): a wrong type, a missing field, an unknown field, an out-of-range value | passing |
+| R-FUNC-PKG-004 | `config/test_package_config.py` (each config extends the one below: written early, as feature 3 defines the three schemas, MVP-D-029); the packagers calling each other is in features 5, 10 and 11 | passing (part) |
+| R-INT-005 | `test_cli.py` (field flags work and are absent from `--help`, kebab-case to snake_case, snake_case refused naming the kebab form); the page is `docs/guide/reference/flags.md` | passing |
 
 ## 5. Appendixes
 
