@@ -1,0 +1,23 @@
+# Hand-written spec of a tiny model (R-POC-002). The throwaway generator reads only this file
+# and `model_code/`; the real spec schema is MVP-V-002.
+name: poc-scale
+version: 0.1.0
+description: Multiplies a 4-vector by a factor and names the largest component.
+entry: scaler:Scaler
+io:
+  inputs:
+    features: {kind: tensor, dtype: float32, shape: [4], description: Feature vector.}
+  parameters:
+    factor: {type: number, default: 2.0, description: Multiplier.}
+  outputs:
+    scaled: {kind: tensor, dtype: float32, shape: [4], description: The scaled vector.}
+    largest: {kind: python, type: integer, description: Index of the largest component.}
+examples:
+  - name: first
+    request:
+      inputs: {features: {dtype: float32, shape: [4], data: [1.0, 3.0, 2.0, 0.5]}}
+      parameters: {factor: 2.0}
+    response:
+      outputs:
+        scaled: {dtype: float32, shape: [4], data: [2.0, 6.0, 4.0, 1.0]}
+        largest: 1

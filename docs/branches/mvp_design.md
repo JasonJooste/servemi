@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** draft, not started. Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (feature 1, `mvp-poc`, is done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -839,7 +839,7 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 - **Implements:** R-INT-023, R-INT-024, R-FUNC-SPEC-014, R-FUNC-SPEC-015, R-FUNC-SPEC-017
 - **Context:** numpydantic's JSON form of an array is nested lists and Pandera's is its own, while the wire format is `{dtype, shape, data}` and lists of rows (vision D-015, D-047); REST's OpenAPI must equal ServeMI's exported schema.
 - **Options:** (a) adopt numpydantic's and Pandera's JSON forms; (b) generated fields keep numpydantic and Pandera types in memory, wrapped with ServeMI's validators, serialisers and `WithJsonSchema` (the runtime file `_wire.py`); (c) ServeMI's own array and table types, without numpydantic and Pandera.
-- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema computed by `servemi_spec`, so FastAPI's OpenAPI and the export are equal by construction. Tables depend on Pandera with no fallback (MVP-A2): ServeMI's own row model (vision D-015 (b)) isn't kept ready, and if Pandera fails in feature 2 the table kind is decided again.
+- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema computed by `servemi_spec`, so FastAPI's OpenAPI and the export are equal by construction. The codegen POC (`poc/codegen/`) confirmed the tensor half: a numpydantic `NDArray[Shape["4"], np.float32]` wrapped with a `BeforeValidator` (wire form to array) and a `PlainSerializer` (array to wire form) validates, serialises and fails with the field path (`inputs.features`). Tables depend on Pandera with no fallback (MVP-A2): ServeMI's own row model (vision D-015 (b)) isn't kept ready, and if Pandera fails in feature 2 the table kind is decided again.
 - **Revisit:** if Pandera's pydantic integration or JSON Schema output doesn't hold up in feature 2.
 
 #### MVP-D-016 Serve frames: a text header line and a body
