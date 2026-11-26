@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** draft, not started. No feature is done yet; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: feature 1 (`mvp-poc`). Remaining: features 2–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -138,7 +138,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 
 | # | Feature | Builds on | Requirements | Status |
 |---|---------|-----------|--------------|--------|
-| 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | not started |
+| 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | done |
 | 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | not started |
 | 3 | `mvp-config` | 2 | R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | not started |
 | 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
@@ -341,7 +341,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Feature | Test suite | Status |
 |---------|-----------|--------|
-| 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | planned |
+| 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | passing |
 | 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | planned |
 | 3 `mvp-config` | `distributions/servemi/tests/config/` (precedence, merge rule, env, flags, errors) | planned |
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | planned |

@@ -1,0 +1,25 @@
+"""The package wrapper of {{ name }}: decode -> validate -> call the model -> validate."""
+
+from ._model.{{ model_module }} import {{ model_class }}
+from ._schema import Inputs, Outputs, Params
+
+
+class {{ wrapper }}:
+    """{{ description }}"""
+
+    def __init__(self) -> None:
+        self._predict = {{ model_class }}(artifact_paths=None, inference_args=None).predict
+
+    def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs:
+        if not isinstance(inputs, Inputs):
+            raise TypeError("predict takes Inputs, not dict; use Inputs(**d) or Inputs.model_validate(d)")
+        parameters = parameters if parameters is not None else Params()
+        raw = self._predict(
+{% for field in inputs %}
+            {{ field.name }}=inputs.{{ field.name }},
+{% endfor %}
+{% for field in parameters %}
+            {{ field.name }}=parameters.{{ field.name }},
+{% endfor %}
+        )
+        return Outputs(**raw)

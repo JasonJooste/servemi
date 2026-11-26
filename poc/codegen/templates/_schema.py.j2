@@ -1,0 +1,58 @@
+"""The IO models of {{ name }}, generated from its spec. Wire form: MVP-V-012."""
+
+from typing import Annotated, Any
+
+import numpy as np
+from numpydantic import NDArray, Shape
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
+
+
+def _tensor_from_wire(value: Any) -> Any:
+    """{"dtype", "shape", "data"} -> numpy array; anything else is left for numpydantic."""
+    if isinstance(value, dict):
+        return np.asarray(value["data"], dtype=value["dtype"]).reshape(value["shape"])
+    return value
+
+
+def _tensor_to_wire(array: np.ndarray) -> dict[str, Any]:
+    return {"dtype": str(array.dtype), "shape": list(array.shape), "data": array.reshape(-1).tolist()}
+
+
+Tensor = lambda annotation: Annotated[  # noqa: E731
+    annotation, BeforeValidator(_tensor_from_wire), PlainSerializer(_tensor_to_wire)
+]
+
+
+class _Closed(BaseModel):
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class Inputs(_Closed):
+{% for field in inputs %}
+    {% if field.wire == "tensor" %}
+    {{ field.name }}: Tensor({{ field.annotation }}) = Field(description="{{ field.description }}")
+    {% else %}
+    {{ field.name }}: {{ field.annotation }} = Field(description="{{ field.description }}")
+    {% endif %}
+{% endfor %}
+
+
+class Params(_Closed):
+{% for field in parameters %}
+    {{ field.name }}: {{ field.annotation }} = Field({{ field.default }}, description="{{ field.description }}")
+{% endfor %}
+
+
+class Outputs(_Closed):
+{% for field in outputs %}
+    {% if field.wire == "tensor" %}
+    {{ field.name }}: Tensor({{ field.annotation }}) = Field(description="{{ field.description }}")
+    {% else %}
+    {{ field.name }}: {{ field.annotation }} = Field(description="{{ field.description }}")
+    {% endif %}
+{% endfor %}
+
+
+class Request(_Closed):
+    inputs: Inputs
+    parameters: Params = Params()

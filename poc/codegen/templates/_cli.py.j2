@@ -1,0 +1,48 @@
+"""Command line of {{ name }}: `predict` reads a request on stdin and writes one JSON response."""
+
+import argparse
+import importlib.resources
+import json
+import sys
+
+import numpy as np
+
+from ._schema import Request
+from ._wrapper import {{ wrapper }}
+
+
+def _close(expected, actual) -> bool:
+    if isinstance(expected, dict) and "data" in expected:
+        return expected["shape"] == actual["shape"] and np.allclose(expected["data"], actual["data"])
+    if isinstance(expected, dict):
+        return expected.keys() == actual.keys() and all(_close(expected[k], actual[k]) for k in expected)
+    return expected == actual
+
+
+def _predict(args: argparse.Namespace) -> int:
+    request = Request.model_validate_json(sys.stdin.read())
+    outputs = {{ wrapper }}().predict(request.inputs, request.parameters)
+    print(json.dumps({"outputs": outputs.model_dump(mode="json")}))
+    return 0
+
+
+def _test(args: argparse.Namespace) -> int:
+    model = {{ wrapper }}()
+    examples = json.loads(importlib.resources.files(__package__).joinpath("_examples.json").read_text())
+    failed = False
+    for example in examples:
+        request = Request.model_validate(example["request"])
+        actual = model.predict(request.inputs, request.parameters).model_dump(mode="json")
+        ok = _close(example["response"]["outputs"], actual)
+        print(f"{'PASS' if ok else 'FAIL'} {example['name']}")
+        failed = failed or not ok
+    return 1 if failed else 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="{{ name }}")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("predict").set_defaults(run=_predict)
+    commands.add_parser("test").set_defaults(run=_test)
+    args = parser.parse_args()
+    raise SystemExit(args.run(args))

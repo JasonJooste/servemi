@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "poc-echo"
+version = "0.0.0"
+description = "Hand-written stand-in for a generated package: only its serve session (R-POC-001)."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+poc-echo = "poc_echo._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/poc_echo"]
