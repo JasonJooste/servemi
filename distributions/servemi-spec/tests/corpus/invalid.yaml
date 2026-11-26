@@ -1,0 +1,147 @@
+# Each case: a valid corpus spec ("base"), changes ("set", "delete"; dotted paths with [i] and quoted
+# segments for keys that contain dots) and the error it must produce: the field path and a
+# fragment of the message.
+- {id: spec-version-missing, base: knn-model, delete: ["servemi_spec"], path: "servemi_spec", message: "this ServeMI reads spec version 0; re-import the model"}
+- {id: spec-version-other, base: knn-model, set: {servemi_spec: "1"}, path: "servemi_spec", message: "re-import the model"}
+- {id: spec-version-int, base: knn-model, set: {servemi_spec: 0}, path: "servemi_spec", message: "re-import the model"}
+- {id: top-level-field-missing, base: knn-model, delete: ["metadata"], path: "metadata", message: field required}
+- {id: top-level-field-unknown, base: knn-model, set: {extra: 1}, path: "extra", message: unknown field}
+- {id: metadata-name-uppercase, base: knn-model, set: {metadata.name: Knn}, path: "metadata.name", message: "must be lowercase letters"}
+- {id: metadata-name-too-long, base: knn-model, set: {metadata.name: "a23456789012345678901234567890123456789012345678901234567890123456"}, path: "metadata.name", message: "at most 64"}
+- {id: metadata-version-not-pep440, base: knn-model, set: {metadata.version: banana}, path: "metadata.version", message: "not a PEP 440 version"}
+- {id: metadata-version-is-a-number, base: knn-model, set: {metadata.version: 1.5}, path: "metadata.version", message: "expected a string"}
+- {id: metadata-authors-empty, base: knn-model, set: {metadata.authors: []}, path: "metadata.authors", message: "at least 1"}
+- {id: metadata-license-not-spdx, base: knn-model, set: {metadata.license: "Not a licence"}, path: "metadata.license", message: "not an SPDX license expression"}
+- {id: metadata-description-missing, base: knn-model, delete: ["metadata.description"], path: "metadata.description", message: field required}
+- {id: metadata-tags-must-be-explicit, base: knn-model, delete: ["metadata.tags"], path: "metadata.tags", message: field required}
+- {id: metadata-citation-wrong-type, base: knn-model, set: {metadata.citation: 5}, path: "metadata.citation", message: "expected a string"}
+- {id: environment-name-too-long, base: knn-model, set: {environment.name: "abcdefghijklmnopq"}, path: "environment.name", message: "at most 16"}
+- {id: python-admits-3-10, base: knn-model, set: {environment.python: ">=3.10"}, path: "environment.python", message: "admits Python 3.10"}
+- {id: python-upper-bound-only, base: knn-model, set: {environment.python: "<3.12"}, path: "environment.python", message: "admits Python"}
+- {id: python-admits-no-supported-version, base: knn-model, set: {environment.python: ">=4"}, path: "environment.python", message: "none of the supported Pythons"}
+- {id: python-not-a-specifier, base: knn-model, set: {environment.python: "recent"}, path: "environment.python", message: "not a PEP 440 specifier"}
+- {id: dependency-url, base: knn-model, set: {environment.dependencies: ["numpy @ https://example.org/numpy.whl"]}, path: "environment.dependencies[0]", message: "URL dependencies are not allowed"}
+- {id: dependency-local-version, base: knn-model, set: {environment.dependencies: ["numpy==1.26.0+cpu"]}, path: "environment.dependencies[0]", message: "local versions"}
+- {id: dependency-marker, base: knn-model, set: {environment.dependencies: ["numpy>=1; python_version<'3.12'"]}, path: "environment.dependencies[0]", message: "environment markers are not allowed"}
+- {id: dependency-not-pep508, base: knn-model, set: {environment.dependencies: ["numpy >>= 1"]}, path: "environment.dependencies[0]", message: "not a PEP 508 requirement"}
+- {id: dependency-duplicate, base: knn-model, set: {environment.dependencies: ["numpy>=1", "NumPy<3"]}, path: "environment.dependencies[1]", message: "already listed"}
+- {id: index-without-accelerator-dependency, base: knn-model, set: {environment.index: "https://download.pytorch.org/whl/cpu"}, path: "environment.index", message: "must be null unless a dependency needs an accelerator index"}
+- {id: index-not-https, base: table-model, set: {environment.index: "http://download.pytorch.org/whl/cpu"}, path: "environment.index", message: "must be an https:// URL"}
+- {id: device-cuda-arrives-in-p3, base: knn-model, set: {environment.devices: [cuda]}, path: "environment.devices[0]", message: "device class 'cuda' arrives in P3"}
+- {id: device-unknown, base: knn-model, set: {environment.devices: [tpu]}, path: "environment.devices[0]", message: "unknown device class 'tpu'"}
+- {id: devices-empty, base: knn-model, set: {environment.devices: []}, path: "environment.devices", message: "at least 1"}
+- {id: system-apt-arrives-in-p3, base: knn-model, set: {environment.system.apt: [libgomp1]}, path: "environment.system.apt", message: "arrive in P3"}
+- {id: system-conda-arrives-in-p5, base: knn-model, set: {environment.system.conda: [numpy]}, path: "environment.system.conda", message: "arrive in P5"}
+- {id: artifact-sha256-uppercase, base: knn-model, set: {artifacts.weights.sha256: "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08"}, path: "artifacts.weights.sha256", message: "not a sha256"}
+- {id: artifact-sha256-short, base: knn-model, set: {artifacts.weights.sha256: abc}, path: "artifacts.weights.sha256", message: "not a sha256"}
+- {id: artifact-size-zero, base: knn-model, set: {artifacts.weights.size: 0}, path: "artifacts.weights.size", message: "more than 0"}
+- {id: artifact-size-not-an-integer, base: knn-model, set: {artifacts.weights.size: "6400"}, path: "artifacts.weights.size", message: "expected an integer"}
+- {id: artifact-source-s3, base: knn-model, set: {artifacts.weights.source: "s3://bucket/weights.npy"}, path: "artifacts.weights.source", message: "s3:// sources are not implemented yet"}
+- {id: artifact-source-hf, base: knn-model, set: {artifacts.weights.source: "hf://org/repo/file"}, path: "artifacts.weights.source", message: "hf:// sources are not implemented yet"}
+- {id: artifact-source-gs, base: knn-model, set: {artifacts.weights.source: "gs://bucket/x"}, path: "artifacts.weights.source", message: "gs:// sources are not implemented yet"}
+- {id: artifact-source-plain-http, base: knn-model, set: {artifacts.weights.source: "http://example.org/weights.npy"}, path: "artifacts.weights.source", message: "only allowed for loopback hosts"}
+- {id: artifact-source-ftp, base: knn-model, set: {artifacts.weights.source: "ftp://example.org/weights.npy"}, path: "artifacts.weights.source", message: "unsupported source scheme 'ftp'"}
+- {id: bundled-without-path, base: knn-model, delete: ["artifacts.labels.path"], path: "artifacts.labels.path", message: "needs 'path'"}
+- {id: path-on-a-remote-artifact, base: knn-model, set: {artifacts.weights.path: w.npy}, path: "artifacts.weights.path", message: "only a bundled artifact has 'path'"}
+- {id: bundled-path-escapes, base: knn-model, set: {artifacts.labels.path: "../labels.json"}, path: "artifacts.labels.path", message: "without '..'"}
+- {id: bundled-file-over-the-cap, base: knn-model, set: {artifacts.labels.size: 10485761}, path: "artifacts.labels.size", message: "at most 10 MiB"}
+- {id: bundled-total-over-the-cap, base: knn-model, set: {artifacts.b1: {source: bundled, path: b1, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 10485760}, artifacts.b2: {source: bundled, path: b2, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 10485760}, artifacts.b3: {source: bundled, path: b3, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 10485760}, artifacts.b4: {source: bundled, path: b4, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 10485760}, artifacts.b5: {source: bundled, path: b5, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 10485760}}, path: "artifacts", message: "at most 50 MiB in all"}
+- {id: bundled-paths-collide, base: knn-model, set: {artifacts.dup: {source: bundled, path: labels.json, sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 1}}, path: "artifacts.dup.path", message: "is also the path of artifact 'labels'"}
+- {id: artifact-name-uppercase, base: knn-model, set: {artifacts.Weights: {source: "https://example.org/w", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 1}}, path: "artifacts.Weights", message: "must be lowercase"}
+- {id: artifact-name-hyphen, base: knn-model, set: {artifacts.my-weights: {source: "https://example.org/w", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 1}}, path: "artifacts.my-weights", message: "must be lowercase"}
+- {id: group-file-bundled, base: table-model, set: {artifacts.mlflow_model.files.MLmodel.source: bundled}, path: "artifacts.mlflow_model.files.MLmodel.source", message: "can't be bundled"}
+- {id: group-file-path-escapes, base: table-model, set: {artifacts.mlflow_model.files: {"../MLmodel": {source: "https://example.org/m", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", size: 1}}}, path: "artifacts.mlflow_model.files.../MLmodel", message: "without '..'"}
+- {id: group-empty, base: table-model, set: {artifacts.mlflow_model.files: {}}, path: "artifacts.mlflow_model.files", message: "at least 1"}
+- {id: code-dir-escapes, base: knn-model, set: {model.code.dir: "../code"}, path: "model.code.dir", message: "without '..'"}
+- {id: code-entry-malformed, base: knn-model, set: {model.code.entry: "knn.model.KnnModel"}, path: "model.code.entry", message: "is not 'module:Class'"}
+- {id: code-steps-missing, base: knn-model, delete: ["model.code.steps"], path: "model.code.steps", message: field required}
+- {id: inference-arg-name-bad, base: knn-model, set: {model.inference_args.LeafSize: {type: integer}}, path: "model.inference_args.LeafSize", message: "must be lowercase"}
+- {id: inference-arg-has-kind, base: knn-model, set: {model.inference_args.leaf_size: {kind: tensor}}, path: "model.inference_args.leaf_size.kind", message: "can't be nested"}
+- {id: device-arg-with-default, base: knn-model, set: {model.inference_args.device: {type: string, default: cpu}}, path: "model.inference_args.device", message: "'device' is reserved"}
+- {id: device-arg-wrong-type, base: knn-model, set: {model.inference_args.device: {type: integer}}, path: "model.inference_args.device", message: "'device' is reserved"}
+- {id: io-batched-not-a-boolean, base: knn-model, set: {io.batched: "yes"}, path: "io.batched", message: "expected a boolean"}
+- {id: io-inputs-empty, base: knn-model, set: {io.inputs: {}}, path: "io.inputs", message: "at least one input"}
+- {id: io-outputs-empty, base: knn-model, set: {io.outputs: {}}, path: "io.outputs", message: "at least one output"}
+- {id: input-name-keyword, base: knn-model, set: {io.inputs.class: {kind: python, schema: {type: integer}}}, path: "io.inputs.class", message: "is a Python keyword"}
+- {id: input-name-uppercase, base: knn-model, set: {io.inputs.Features: {kind: python, schema: {type: integer}}}, path: "io.inputs.Features", message: "must be lowercase"}
+- {id: input-name-double-underscore, base: knn-model, set: {io.inputs.a__b: {kind: python, schema: {type: integer}}}, path: "io.inputs.a__b", message: "must be lowercase"}
+- {id: input-kind-missing, base: knn-model, delete: ["io.inputs.features.kind"], path: "io.inputs.features.kind", message: field required}
+- {id: input-kind-unknown, base: knn-model, set: {io.inputs.features.kind: image}, path: "io.inputs.features.kind", message: "expected tensor, table or python"}
+- {id: tensor-dtype-unknown, base: knn-model, set: {io.inputs.features.dtype: float128}, path: "io.inputs.features.dtype", message: "invalid value 'float128'"}
+- {id: tensor-dimension-zero, base: knn-model, set: {"io.inputs.features.shape[1]": 0}, path: "io.inputs.features.shape[1]", message: "at least 1"}
+- {id: tensor-dimension-min-above-max, base: knn-model, set: {"io.inputs.features.shape[0].min": 9}, path: "io.inputs.features.shape[0].min", message: "greater than max"}
+- {id: tensor-dimension-name-twice, base: knn-model, set: {io.inputs.features.shape: [{name: n, min: 1, max: 2}, {name: n, min: 1, max: 2}]}, path: "io.inputs.features.shape[1].name", message: "used twice"}
+- {id: tensor-field-unknown, base: knn-model, set: {io.inputs.features.units: m}, path: "io.inputs.features.units", message: unknown field}
+- {id: tensor-with-a-schema, base: knn-model, set: {io.inputs.features.schema: {type: string}}, path: "io.inputs.features.schema", message: unknown field}
+- {id: table-column-type-unknown, base: table-model, set: {io.inputs.customers.columns.age.type: decimal}, path: "io.inputs.customers.columns.age.type", message: "invalid value 'decimal'"}
+- {id: table-minimum-on-a-string, base: table-model, set: {io.inputs.customers.columns.city.minimum: 1}, path: "io.inputs.customers.columns.city.minimum", message: "only applies to int and float"}
+- {id: table-enum-on-an-int, base: table-model, set: {io.inputs.customers.columns.age.enum: [a]}, path: "io.inputs.customers.columns.age.enum", message: "only applies to str"}
+- {id: table-int-bound-is-a-float, base: table-model, set: {io.inputs.customers.columns.age.minimum: 0.5}, path: "io.inputs.customers.columns.age.minimum", message: "must be an integer"}
+- {id: table-nullable-missing, base: table-model, delete: ["io.inputs.customers.columns.age.nullable"], path: "io.inputs.customers.columns.age.nullable", message: field required}
+- {id: table-no-columns, base: table-model, set: {io.inputs.customers.columns: {}}, path: "io.inputs.customers.columns", message: "at least 1"}
+- {id: python-keyword-oneof, base: echo-model, set: {io.inputs.text.schema: {oneOf: [{type: string}, {type: integer}]}}, path: "io.inputs.text.schema.oneOf", message: "keyword 'oneOf' is not allowed"}
+- {id: python-keyword-pattern-properties, base: echo-model, set: {io.inputs.scores.schema: {type: object, patternProperties: {"^a": {type: number}}}}, path: "io.inputs.scores.schema.patternProperties", message: "keyword 'patternProperties' is not allowed"}
+- {id: python-additional-properties-true, base: echo-model, set: {io.inputs.scores.schema: {type: object, additionalProperties: true}}, path: "io.inputs.scores.schema.additionalProperties", message: "an object needs 'properties'"}
+- {id: python-title-is-not-stored, base: echo-model, set: {io.inputs.text.schema.title: Text}, path: "io.inputs.text.schema.title", message: "keyword 'title' is not allowed"}
+- {id: python-nested-tensor, base: echo-model, set: {io.inputs.text.schema: {type: array, items: {kind: tensor}}}, path: "io.inputs.text.schema.items.kind", message: "can't be nested"}
+- {id: python-unknown-ref, base: echo-model, set: {io.inputs.point.schema: {$ref: "#/$defs/Nope"}}, path: "io.inputs.point.schema.$ref", message: "unknown record 'Nope'"}
+- {id: python-ref-outside-defs, base: echo-model, set: {io.inputs.point.schema: {$ref: "#/definitions/Point"}}, path: "io.inputs.point.schema.$ref", message: "must be '#/$defs/<Name>'"}
+- {id: python-needs-a-type, base: echo-model, set: {io.inputs.text.schema: {minLength: 1}}, path: "io.inputs.text.schema", message: "needs one of 'type'"}
+- {id: python-keyword-on-the-wrong-type, base: echo-model, set: {io.inputs.text.schema: {type: string, minimum: 1}}, path: "io.inputs.text.schema.minimum", message: "needs type integer or number"}
+- {id: python-array-without-items, base: echo-model, set: {io.inputs.text.schema: {type: array}}, path: "io.inputs.text.schema", message: "needs 'items'"}
+- {id: python-bad-format, base: echo-model, set: {io.inputs.when.schema.format: uuid}, path: "io.inputs.when.schema.format", message: "must be one of date-time, date, time"}
+- {id: python-bad-pattern, base: echo-model, set: {io.inputs.text.schema.pattern: "("}, path: "io.inputs.text.schema.pattern", message: "not a valid regular expression"}
+- {id: python-default-on-an-input, base: echo-model, set: {io.inputs.text.schema.default: x}, path: "io.inputs.text.schema.default", message: "only allowed on a record property"}
+- {id: python-min-above-max, base: echo-model, set: {io.parameters.repeat.minimum: 11}, path: "io.parameters.repeat.minimum", message: "greater than 'maximum'"}
+- {id: python-description-too-long, base: echo-model, set: {io.outputs.echo.schema.description: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}, path: "io.outputs.echo.schema.description", message: "too long"}
+- {id: parameter-default-out-of-range, base: knn-model, set: {io.parameters.top_k.default: 0}, path: "io.parameters.top_k.default", message: "out of range"}
+- {id: parameter-default-wrong-type, base: knn-model, set: {io.parameters.top_k.default: three}, path: "io.parameters.top_k.default", message: "expected an integer"}
+- {id: parameter-has-kind, base: knn-model, set: {io.parameters.top_k.kind: python}, path: "io.parameters.top_k.kind", message: "can't be nested"}
+- {id: parameter-name-uppercase, base: knn-model, set: {io.parameters.TopK: {type: integer}}, path: "io.parameters.TopK", message: "must be lowercase"}
+- {id: record-property-needs-required-or-default, base: knn-model, set: {$defs.Neighbour.required: [label]}, path: "$defs.Neighbour.properties.distance", message: "needs a 'default'"}
+- {id: record-property-required-and-default, base: knn-model, set: {$defs.Neighbour.properties.label.default: x}, path: "$defs.Neighbour.properties.label", message: "can't be in 'required'"}
+- {id: record-default-fails-its-schema, base: echo-model, set: {$defs.Point.properties.y.default: text}, path: "$defs.Point.properties.y.default", message: "expected a number"}
+- {id: record-is-not-closed, base: knn-model, set: {$defs.Neighbour.additionalProperties: true}, path: "$defs.Neighbour.additionalProperties", message: "needs 'additionalProperties: false'"}
+- {id: record-name-bad, base: knn-model, set: {$defs.bad-name: {type: object, properties: {}, additionalProperties: false}}, path: "$defs.bad-name", message: "a record name must be"}
+- {id: defs-entry-is-not-a-record, base: knn-model, set: {$defs.Color: {type: string}}, path: "$defs.Color", message: "must be a record"}
+- {id: defs-not-a-mapping, base: knn-model, set: {$defs: [a]}, path: "$defs", message: "expected a mapping"}
+- {id: description-too-long, base: knn-model, set: {io.inputs.features.description: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, path: "io.inputs.features.description", message: "at most 1000"}
+- {id: examples-empty, base: knn-model, set: {examples: []}, path: "examples", message: "at least 1"}
+- {id: example-name-bad, base: knn-model, set: {"examples[0].name": "Has Space"}, path: "examples[0].name", message: "not a valid example name"}
+- {id: example-name-twice, base: knn-model, set: {"examples[1].name": first}, path: "examples[1].name", message: "is also used by example 0"}
+- {id: example-input-missing, base: knn-model, set: {"examples[0].request.inputs": {}}, path: "examples[0].request.inputs", message: "missing input 'features'"}
+- {id: example-input-unknown, base: knn-model, set: {"examples[0].request.inputs.extra": 1}, path: "examples[0].request.inputs.extra", message: "unknown input"}
+- {id: example-parameter-missing, base: echo-model, delete: ["examples[0].request.parameters.tag"], path: "examples[0].request.parameters", message: "missing parameter 'tag'"}
+- {id: example-parameter-unknown, base: knn-model, set: {"examples[0].request.parameters.top_j": 1}, path: "examples[0].request.parameters.top_j", message: "unknown parameter"}
+- {id: example-parameter-out-of-range, base: knn-model, set: {"examples[0].request.parameters.top_k": 0}, path: "examples[0].request.parameters.top_k", message: "out of range"}
+- {id: example-output-missing, base: knn-model, set: {"examples[0].response.outputs": {}}, path: "examples[0].response.outputs", message: "missing output 'neighbours'"}
+- {id: example-output-wrong-type, base: knn-model, set: {"examples[0].response.outputs.neighbours": 5}, path: "examples[0].response.outputs.neighbours", message: "expected a list"}
+- {id: example-output-record-field-missing, base: knn-model, set: {"examples[0].response.outputs.neighbours[0]": {label: a}}, path: "examples[0].response.outputs.neighbours[0].distance", message: field required}
+- {id: example-output-record-field-unknown, base: knn-model, set: {"examples[0].response.outputs.neighbours[0].colour": red}, path: "examples[0].response.outputs.neighbours[0].colour", message: unknown field}
+- {id: example-tensor-wrong-dtype, base: knn-model, set: {"examples[0].request.inputs.features.dtype": float64}, path: "examples[0].request.inputs.features.dtype", message: "expected \"float32\""}
+- {id: example-tensor-wrong-rank, base: knn-model, set: {"examples[0].request.inputs.features.shape": [4], "examples[0].request.inputs.features.data": [1, 2, 3, 4]}, path: "examples[0].request.inputs.features.shape", message: "too short"}
+- {id: example-tensor-dimension-fixed, base: knn-model, set: {"examples[0].request.inputs.features.shape[1]": 3}, path: "examples[0].request.inputs.features.shape[1]", message: "expected 4"}
+- {id: example-tensor-dimension-above-max, base: knn-model, set: {"examples[0].request.inputs.features.shape[0]": 9}, path: "examples[0].request.inputs.features.shape[0]", message: "out of range"}
+- {id: example-tensor-data-length, base: knn-model, set: {"examples[0].request.inputs.features.data": [1, 2, 3]}, path: "examples[0].request.inputs.features", message: "data has 3 items but shape [2, 4] holds 8"}
+- {id: example-tensor-data-not-numbers, base: knn-model, set: {"examples[0].request.inputs.features.data[0]": x}, path: "examples[0].request.inputs.features.data[0]", message: "matches none of the allowed types"}
+- {id: example-tensor-extra-key, base: knn-model, set: {"examples[0].request.inputs.features.name": x}, path: "examples[0].request.inputs.features.name", message: unknown field}
+- {id: example-file-wrong-suffix, base: knn-model, set: {"examples[1].request.inputs.features.file": examples/f.csv}, path: "examples[1].request.inputs.features.file", message: "ends in .npy or .safetensors"}
+- {id: example-file-outside-examples, base: knn-model, set: {"examples[1].request.inputs.features.file": other/f.npy}, path: "examples[1].request.inputs.features.file", message: "lives under examples/"}
+- {id: example-file-sha-bad, base: knn-model, set: {"examples[1].request.inputs.features.sha256": nothex}, path: "examples[1].request.inputs.features.sha256", message: "64 lowercase hex"}
+- {id: example-tolerance-negative, base: knn-model, set: {"examples[0].tolerance.atol": -1}, path: "examples[0].tolerance.atol", message: "at least 0"}
+- {id: example-tolerance-missing, base: knn-model, delete: ["examples[0].tolerance"], path: "examples[0].tolerance", message: field required}
+- {id: example-response-must-be-explicit, base: knn-model, delete: ["examples[1].response"], path: "examples[1].response", message: field required}
+- {id: example-bytes-unpadded, base: echo-model, set: {"examples[0].request.inputs.blob": aGVsbG8}, path: "examples[0].request.inputs.blob", message: "not standard base64 with padding"}
+- {id: example-bytes-url-safe, base: echo-model, set: {"examples[0].request.inputs.blob": "aGV-bG8="}, path: "examples[0].request.inputs.blob", message: "not standard base64 with padding"}
+- {id: example-datetime-naive, base: echo-model, set: {"examples[0].request.inputs.when": "2026-11-26T10:00:00"}, path: "examples[0].request.inputs.when", message: "needs a UTC offset"}
+- {id: example-enum-value, base: echo-model, set: {"examples[0].request.inputs.mode": medium}, path: "examples[0].request.inputs.mode", message: "expected one of"}
+- {id: example-tuple-too-long, base: echo-model, set: {"examples[0].request.inputs.pair": [1, a, 3]}, path: "examples[0].request.inputs.pair", message: "too long"}
+- {id: example-record-closed, base: echo-model, set: {"examples[0].request.inputs.point.z": 1}, path: "examples[0].request.inputs.point.z", message: unknown field}
+- {id: example-recursive-record, base: echo-model, set: {"examples[0].request.inputs.tree.children[0].value": x}, path: "examples[0].request.inputs.tree.children[0].value", message: "expected an integer"}
+- {id: example-table-row-missing-column, base: table-model, delete: ["examples[0].request.inputs.customers.age"], path: "examples[0].request.inputs.customers.age", message: field required}
+- {id: example-table-row-extra-column, base: table-model, set: {"examples[0].request.inputs.customers.height": 1.8}, path: "examples[0].request.inputs.customers.height", message: unknown field}
+- {id: example-table-value-out-of-range, base: table-model, set: {"examples[0].request.inputs.customers.age": 200}, path: "examples[0].request.inputs.customers.age", message: "out of range"}
+- {id: example-table-null-in-a-non-nullable, base: table-model, set: {"examples[0].request.inputs.customers.age": null}, path: "examples[0].request.inputs.customers.age", message: "expected an integer, got null"}
+- {id: example-table-enum-value, base: table-model, set: {"examples[0].request.inputs.customers.city": Rome}, path: "examples[0].request.inputs.customers.city", message: "matches none of the allowed types"}
+- {id: example-table-is-a-list-for-a-single-item, base: table-model, set: {"examples[0].request.inputs.customers": [{age: 1}]}, path: "examples[0].request.inputs.customers", message: "expected a mapping"}
+- {id: example-scalar-tensor-with-a-shape, base: table-model, set: {"examples[0].response.outputs.score.shape": [1]}, path: "examples[0].response.outputs.score.shape", message: "too long"}

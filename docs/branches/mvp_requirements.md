@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: feature 1 (`mvp-poc`). Remaining: features 2–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`) and 2 (`mvp-spec`). Remaining: features 3–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -139,7 +139,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | # | Feature | Builds on | Requirements | Status |
 |---|---------|-----------|--------------|--------|
 | 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | done |
-| 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | not started |
+| 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | done |
 | 3 | `mvp-config` | 2 | R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | not started |
 | 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | not started |
@@ -342,7 +342,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | Feature | Test suite | Status |
 |---------|-----------|--------|
 | 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | passing |
-| 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | planned |
+| 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | passing |
 | 3 `mvp-config` | `distributions/servemi/tests/config/` (precedence, merge rule, env, flags, errors) | planned |
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | planned |
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, determinism) | planned |
@@ -354,7 +354,26 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 11 `mvp-rest` | `tests/e2e/test_rest.py` (noble container) | planned |
 | 12 `mvp-release` | CI workflow, docs build with Sybil | planned |
 
-Each feature adds the per-requirement rows to this table as its tests land: requirement ID, test, status.
+Each feature adds the per-requirement rows to the table below as its tests land: requirement ID, test, status. The tests of feature 2 are in `distributions/servemi-spec/tests/`.
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-SPEC-001 | `test_yamlconf.py` (strict loader), `test_spec_valid.py` (YAML and JSON round trips, `.json` rejected) | passing |
+| R-FUNC-SPEC-002 | `test_spec_invalid.py` (144 invalid specs, each naming its field), `test_spec_valid.py` (every valid spec passes); "no packager defines a default" is inspected in features 5 and 6 | passing (part) |
+| R-FUNC-SPEC-003 | `test_spec_invalid.py` (`spec-version-*`), `test_partial_and_errors.py` | passing |
+| R-FUNC-SPEC-004, -005, -006 | `test_spec_invalid.py` (`input-name-*`, `input-kind-*`, `parameter-*`, `python-nested-tensor`), `test_rules.py` (an input and a parameter may share a name); the conformance test across interfaces is in feature 6 | passing (part) |
+| R-FUNC-SPEC-007 | `test_export.py` (the batch form of every kind); the generated pipeline's loops are in feature 6 | passing (part) |
+| R-FUNC-SPEC-008, R-INT-010 | `test_spec_invalid.py` (`python-*`, `dependency-*`, `index-*`, `device-*`, `system-*`), `test_rules.py` | passing |
+| R-FUNC-SPEC-009 | `test_spec_invalid.py` (`artifact-*`, `bundled-*`, `group-*`), `test_integrity.py` (bundled files, the caps), `test_rules.py` (development sources) | passing |
+| R-FUNC-SPEC-010 | `test_spec_invalid.py` (`code-*`); `artifact_paths` is checked at import in feature 4 | passing (part) |
+| R-FUNC-SPEC-011, -020 | `test_spec_invalid.py` (`metadata-*`, `environment-name-*`, `description-too-long`), `test_rules.py` | passing |
+| R-FUNC-SPEC-012 | `test_spec_invalid.py` (`example-*`), `test_integrity.py` (an example file over the cap); the import side is in feature 4 | passing (part) |
+| R-FUNC-SPEC-014, -015 | `test_spec_invalid.py` (`tensor-*`, `table-*`, `example-tensor-*`, `example-table-*`); bounds at request time are in feature 6 | passing (part) |
+| R-FUNC-SPEC-016 | `test_pykind.py` (every keyword outside the list is rejected; the round trip of every python-kind schema in the corpus and of each form) | passing |
+| R-FUNC-SPEC-017 | `test_export.py` (draft 2020-12 validity, the reference examples validate with `jsonschema`, the bad documents don't, `jsonvalid` agrees with `jsonschema`) | passing |
+| R-FUNC-SPEC-018 | `test_spec_invalid.py` (`example-bytes-*`); `--input-file` is in feature 6 | passing (part) |
+| R-FUNC-SPEC-019 | `test_integrity.py` (comments and indentation pass; a changed value, an added, removed or edited code file fails naming it) | passing |
+| R-REUSE-001 | `test_reuse.py` (no other ServeMI module imported, no other ServeMI distribution required, end-to-end use of the public API) | passing |
 
 ## 5. Appendixes
 

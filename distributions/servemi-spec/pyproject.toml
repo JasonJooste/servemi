@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "servemi-spec"
+version = "0.1.0"
+description = "ServeMI's spec: schema, validation, YAML and JSON (de)serialisation and the integrity check."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.9,<3",
+    "ruamel.yaml>=0.18,<0.19",
+    "rfc8785>=0.1.4",
+    "packaging>=24.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/servemi_spec"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

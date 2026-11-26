@@ -1,0 +1,52 @@
+servemi_spec: "0"
+metadata:
+  name: m
+  version: "1"
+  description: The smallest valid spec.
+  authors:
+    - name: A
+      email: null
+  license: MIT
+  source: local
+  citation: null
+  tags: []
+environment:
+  name: null
+  python: ">=3.11"
+  dependencies: []
+  index: null
+  devices: [cpu]
+  system:
+    apt: []
+    conda: []
+artifacts: {}
+model:
+  code:
+    dir: code
+    entry: null
+    steps: _servemi_steps
+  inference_args: {}
+$defs: {}
+io:
+  batched: false
+  inputs:
+    x:
+      kind: python
+      schema:
+        type: integer
+  parameters: {}
+  outputs:
+    y:
+      kind: python
+      schema:
+        type: integer
+examples:
+  - name: one
+    request:
+      inputs:
+        x: 1
+      parameters: {}
+    response: null
+    tolerance:
+      atol: 0
+      rtol: 0
