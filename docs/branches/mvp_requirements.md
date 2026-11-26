@@ -127,8 +127,8 @@ The vision's user classes apply. In the MVP the author is the porter, the reposi
 
 | # | Assumption / dependency | Impact if false |
 |---|------------------------|-----------------|
-| MVP-A1 | uv can resolve a dependency set for one target Python and platform into a `pylock.toml` (`uv pip compile -o pylock.toml`, design MVP-D-019), and install from it (`uv pip install`/`sync` with a pylock, experimental at the time of writing). | The lock is exported a second time as a hashed `requirements.txt`, which install steps use instead; `pylock.toml` stays the recorded lock (❓ MVP-OPEN-001). |
-| MVP-A2 | Pandera's `DataFrame[Schema]` works as a field type in pydantic v2 models and validates on construction, and its JSON Schema can be produced (D-015). | Tables are validated by ServeMI's own row model instead, as D-015's fallback (b) (❓ MVP-OPEN-002). |
+| MVP-A1 | uv can resolve a dependency set for one target Python and platform into a `pylock.toml` (`uv pip compile -o pylock.toml`, design MVP-D-019), and install from it (`uv pip install`/`sync` with a pylock, experimental at the time of writing). | No fallback is kept ready (design MVP-D-019): feature 5 stops and the install format is decided again. |
+| MVP-A2 | Pandera's `DataFrame[Schema]` works as a field type in pydantic v2 models and validates on construction, and its JSON Schema can be produced (D-015). | No fallback is kept ready (design MVP-D-015): feature 2 stops and the table kind is decided again. |
 | MVP-A3 | MLflow 2.20–3.x pyfunc models load with `mlflow.pyfunc.load_model` from a local directory, and their `MLmodel` signature can be read without loading the model. | Import of that MLflow version is unsupported and fails clearly. |
 | MVP-A4 | The reference models (design MVP-D-023) are small enough to keep in the repository or fetch from pinned URLs in CI (under 50 MB in total). | CI fetches them once and caches them. |
 
@@ -292,7 +292,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-PERF-001 | On the CI runner, for the trivial reference model with the JSON codec, the median added latency of a session request over a direct `predict` call is at most 50 ms, over 500 requests after 20 warm-up requests (❓ MVP-OPEN-003). | T | 6 |
+| R-PERF-001 | On the CI runner, for the trivial reference model with the JSON codec, the median added latency of a session request over a direct `predict` call is at most 50 ms, over 500 requests after 20 warm-up requests, with no CI-specific margin (design MVP-D-027). | T | 6 |
 | R-SEC-001 | Every artifact is checked against its sha256 before the model is loaded, bundled ones included; a flipped byte fails with exit 4 naming the artifact. | T | 6 |
 | R-SEC-002 | Loading or validating a spec imports no user code (test with a code module that raises on import). The docs' security page says when user code runs. | T, I | 4 |
 | R-SEC-003 | The REST server binds `127.0.0.1:8000` by default (`host`, `port` settings); the README and the deb description say there is no authentication. | T, I | 11 |
@@ -362,7 +362,7 @@ Each feature adds the per-requirement rows to this table as its tests land: requ
 
 | ID | Question | Affects |
 |----|----------|---------|
-| MVP-OPEN-001 | **Feature 5:** is installing from `pylock.toml` with uv reliable enough to depend on (MVP-A1)? If not, every install step uses a hashed `requirements.txt` exported from the same lock. | R-FUNC-PKG-015, R-FUNC-PKG-016, R-FUNC-PKG-007 |
-| MVP-OPEN-002 | **Feature 2:** does Pandera's `DataFrame[Schema]` work as a pydantic v2 field with JSON Schema output, at an acceptable dependency weight (MVP-A2)? If not, D-015's fallback (b). | R-FUNC-SPEC-015, R-FUNC-IMP-019 |
-| MVP-OPEN-003 | **Feature 6:** do the 50 ms of R-PERF-001 hold on GitHub's runners, or does the threshold need a CI-specific margin? | R-PERF-001 |
+| ~~MVP-OPEN-001~~ | Resolved by design MVP-D-019: install from `pylock.toml` only, with no `requirements.txt` fallback. | R-FUNC-PKG-015, R-FUNC-PKG-016, R-FUNC-PKG-007 |
+| ~~MVP-OPEN-002~~ | Resolved by design MVP-D-015: tables use Pandera, with no fallback. | R-FUNC-SPEC-015, R-FUNC-IMP-019 |
+| ~~MVP-OPEN-003~~ | Resolved by design MVP-D-027: the 50 ms test runs as written, with no CI-specific margin. | R-PERF-001 |
 | MVP-OPEN-004 | **Feature 6:** copied user code is imported as `<mod>._model.<module>` (design MVP-D-017), so a pickle that names a user class by its original module (`knn.features.Scaler`) doesn't load. Options: document it; alias the user's top-level names in `sys.modules` while `load` runs; reject pickled artifacts whose class references are user modules (read with `pickletools`, without loading). | R-FUNC-PKG-013, R-FUNC-IMP-019 |

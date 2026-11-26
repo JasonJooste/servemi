@@ -30,7 +30,7 @@ Personal open-source project
 | Name | Date | Reason For Changes | Version |
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | Baseline. | 0.1 |
-| Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run). | 0.2 |
+| Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
 
 ## 1. Introduction
 
@@ -437,6 +437,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** for typing: (a) Pandera's `DataFrame[Schema]`; (b) our own `Annotated[pd.DataFrame, Row]` convention; (c) no extraction, columns from config; (d) only sources' own schemas. For the MVP: limit MLflow import to TensorSpec; map ColSpec to a python-kind list of records; the full table kind. For JSON: (i) a list of row objects; (ii) a column dict; (iii) MLflow's `dataframe_split`; (iv) rows, with columns also accepted on input.
 - **Outcome:** the full table kind in the MVP, typed with (a), the counterpart to numpydantic, and sent as (i): `[{"age": 31, "city": "Oslo"}, …]`, one object for a single item. Import reads column names, scalar types and whitelisted bounds, and fails on anything the kind can't express. Pandera is a dependency only of packages with a table field. MLflow signatures fill columns too (d). One pinned JSON form; column layouts and size optimisations are for later binary codecs (Arrow, Parquet).
 - **To verify in the MVP phase:** Pandera's current class syntax, pydantic integration and dependency weight. **Revisit:** if it proves too heavy; (b) is the fallback.
+  - **Revised in the MVP phase (MVP-D-015):** the MVP depends on Pandera with no fallback kept ready; if it fails the check, the table kind is decided again rather than switching to (b).
 
 #### D-016 One spec, one hardware environment; one package per spec
 - **Context:** Device choice is a run-time concern, but dependencies differ between CPU and CUDA builds, and wheel metadata can't name a package index, so the accelerator build is decided by the index the installer is pointed at.

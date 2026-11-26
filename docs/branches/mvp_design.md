@@ -594,7 +594,7 @@ One response per request, in order; a malformed header is answered with an `erro
 - **Implements:** R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-REPO-005
 - **Representation:**
 
-Before installing, the run's `package-config.yaml` is checked against its integrity block (R-FUNC-CFG-004). For a **wheel**: a temporary directory; `uv venv --python <target> venv`; install from the run's `pylock.toml` (❓ MVP-OPEN-001), then `uv pip install --no-deps <wheel>`; `venv/bin/<pkg> fetch` with a fresh `--artifacts-dir` and ServeMI's artifact cache as `artifact_sources` (MVP-D-014); `venv/bin/<pkg> test`, whose `PASS <name>`/`FAIL <name>` lines and exit code give the result. For a **deb**: `docker run --rm ubuntu:24.04` with the run's `dist/` mounted, `apt-get install -y /dist/<pkg>_<debversion>_amd64.deb` with `SERVEMI_DEB_WHEELS=/dist` (MVP-D-021), then `<pkg> test`; for a REST deb, the model deb and the REST deb, then the REST test client against `/health` and `/predict`. No container runtime: exit 4, "not tested: no container runtime".
+Before installing, the run's `package-config.yaml` is checked against its integrity block (R-FUNC-CFG-004). For a **wheel**: a temporary directory; `uv venv --python <target> venv`; install from the run's `pylock.toml` (MVP-D-019), then `uv pip install --no-deps <wheel>`; `venv/bin/<pkg> fetch` with a fresh `--artifacts-dir` and ServeMI's artifact cache as `artifact_sources` (MVP-D-014); `venv/bin/<pkg> test`, whose `PASS <name>`/`FAIL <name>` lines and exit code give the result. For a **deb**: `docker run --rm ubuntu:24.04` with the run's `dist/` mounted, `apt-get install -y /dist/<pkg>_<debversion>_amd64.deb` with `SERVEMI_DEB_WHEELS=/dist` (MVP-D-021), then `<pkg> test`; for a REST deb, the model deb and the REST deb, then the REST test client against `/health` and `/predict`. No container runtime: exit 4, "not tested: no container runtime".
 
 `test-result.yaml` in the run that holds the distributable; a new test replaces the entry for the same file:
 
@@ -839,7 +839,8 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 - **Implements:** R-INT-023, R-INT-024, R-FUNC-SPEC-014, R-FUNC-SPEC-015, R-FUNC-SPEC-017
 - **Context:** numpydantic's JSON form of an array is nested lists and Pandera's is its own, while the wire format is `{dtype, shape, data}` and lists of rows (vision D-015, D-047); REST's OpenAPI must equal ServeMI's exported schema.
 - **Options:** (a) adopt numpydantic's and Pandera's JSON forms; (b) generated fields keep numpydantic and Pandera types in memory, wrapped with ServeMI's validators, serialisers and `WithJsonSchema` (the runtime file `_wire.py`); (c) ServeMI's own array and table types, without numpydantic and Pandera.
-- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema computed by `servemi_spec`, so FastAPI's OpenAPI and the export are equal by construction.
+- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema computed by `servemi_spec`, so FastAPI's OpenAPI and the export are equal by construction. Tables depend on Pandera with no fallback (MVP-A2): ServeMI's own row model (vision D-015 (b)) isn't kept ready, and if Pandera fails in feature 2 the table kind is decided again.
+- **Revisit:** if Pandera's pydantic integration or JSON Schema output doesn't hold up in feature 2.
 
 #### MVP-D-016 Serve frames: a text header line and a body
 - **Implements:** R-FUNC-INF-002, R-FUNC-INF-006
@@ -864,14 +865,15 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 #### MVP-D-019 Locks: `uv pip compile` for one target, inputs hash in `[tool.servemi]`
 - **Implements:** R-FUNC-PKG-005, R-FUNC-PKG-015
 - **Context:** Vision D-035 wants one `pylock.toml` per target environment, keyed by its resolution inputs, and MVP-A1 relies on uv.
-- **Options:** for resolving: `uv lock` on a generated project, then `uv export` (resolves for every platform); `uv pip compile` for one Python and platform. For the hash: a comment header; `[tool.servemi]` (PEP 751's tool table). For the platform: `x86_64-manylinux_2_39` (noble's glibc); `x86_64-manylinux_2_28`.
-- **Outcome:** `uv pip compile` for the target, `[tool.servemi] inputs`, and `manylinux_2_28`, so the locked versions also install on older glibcs through the `[pinned]` extra. A comment header would be lost by any tool that rewrites the file. The uv version is not an input: a newer uv doesn't make a lock stale.
+- **Options:** for resolving: `uv lock` on a generated project, then `uv export` (resolves for every platform); `uv pip compile` for one Python and platform. For the hash: a comment header; `[tool.servemi]` (PEP 751's tool table). For the platform: `x86_64-manylinux_2_39` (noble's glibc); `x86_64-manylinux_2_28`. For installing: from `pylock.toml` only; from `pylock.toml`, with a hashed `requirements.txt` exported from the same lock ready as a fallback; always from the exported `requirements.txt`.
+- **Outcome:** `uv pip compile` for the target, `[tool.servemi] inputs`, and `manylinux_2_28`, so the locked versions also install on older glibcs through the `[pinned]` extra. A comment header would be lost by any tool that rewrites the file. The uv version is not an input: a newer uv doesn't make a lock stale. Every install step (`servemi package test`, the deb's postinst) installs from `pylock.toml` only, with no `requirements.txt` fallback: one lock format, used as written, and the strict path shows early whether uv's pylock support holds (MVP-A1).
+- **Revisit:** if installing from `pylock.toml` with uv fails in feature 5; the install format is then decided again.
 
 #### MVP-D-020 The deb bootstraps a pinned uv and a private Python
 - **Implements:** R-FUNC-PKG-007
 - **Context:** The deb's postinst installs with uv (vision D-038), but noble's archive has no uv, and the target Python may not be noble's 3.12.
 - **Options:** (a) download a pinned uv release in postinst and verify its sha256; (b) ship the uv binary in every deb; (c) a separate `servemi-uv` deb that model debs depend on; (d) noble's `python3-venv` and pip.
-- **Outcome:** (a): the uv version and checksum are fixed at generation (deterministic source), uv and the package's own interpreter (into which the package is installed directly, so PEP 668's marker applies) live under `/opt/<pkg>/`, and removal deletes them. Postinst needs the network anyway. (b) adds about 20 MB per deb; (c) needs the apt repository configured before `apt install ./x.deb` works; (d) pins every package to Python 3.12 and gives up hash-checked lock installs.
+- **Outcome:** (a): the uv version and checksum are fixed at generation (deterministic source), uv and the package's own interpreter (into which the package is installed directly, so PEP 668's marker applies) live under `/opt/<pkg>/`, and removal deletes them. Postinst needs the network anyway, and that is accepted for the MVP: offline installs are not a goal. (b) adds about 20 MB per deb; (c) needs the apt repository configured before `apt install ./x.deb` works; (d) pins every package to Python 3.12 and gives up hash-checked lock installs.
 - **Revisit:** if a uv deb appears in a supported Ubuntu release, or when the apt repository arrives in P3 (then (c)).
 
 #### MVP-D-021 Debs are tested in a container, with the run's wheel as the source
@@ -909,6 +911,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Context:** `docs/` holds the SRS and SDD, whose code blocks are illustrative and must not run under Sybil (R-MAINT-003).
 - **Options:** (a) user docs beside the SRS and SDD, with Sybil excluding them; (b) `docs/guide/`; (c) a separate top-level `site/`.
 - **Outcome:** (b), with MkDocs (Material theme) and Sybil over `docs/guide/**/*.md`. Pages: getting started, the spec reference, the wire format, the generated CLI and API, settings (generated from the settings modules at build time, R-FUNC-CFG-001), commands, flags (R-INT-005), security (R-SEC-002).
+
+#### MVP-D-027 The latency test runs as written, without tuning for CI
+- **Implements:** R-PERF-001
+- **Context:** R-PERF-001's 50 ms is measured on GitHub's shared runners, whose timing varies, and performance isn't a focus of the MVP.
+- **Options:** (a) settle a CI-specific margin or a dedicated runner now; (b) run the test as written and look at the margin only if it fails; (c) report the latency without failing the build.
+- **Outcome:** (b). 50 ms is generous for a trivial model with the JSON codec, so no tuning is planned; (c) would leave a vision requirement unchecked.
+- **Revisit:** if the test fails or flakes on CI runners.
 
 ### Configuration
 
