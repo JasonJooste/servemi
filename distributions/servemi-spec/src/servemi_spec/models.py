@@ -226,6 +226,8 @@ def check_dependency(text: str) -> Requirement:
         raise ValueError(f"{text!r}: URL dependencies are not allowed (use a version range)")
     if requirement.marker is not None:
         raise ValueError(f"{text!r}: environment markers are not allowed")
+    if not len(requirement.specifier):
+        raise ValueError(f"{text!r}: needs a version range (e.g. {requirement.name}>=1.0,<2)")
     for specifier in requirement.specifier:
         if "+" in specifier.version:
             raise ValueError(f"{text!r}: local versions ('+…') are not allowed")

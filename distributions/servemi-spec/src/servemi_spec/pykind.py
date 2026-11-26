@@ -109,6 +109,7 @@ def check_schema(
     *,
     defs: Mapping[str, Any],
     allow_default: bool,
+    allow_record: bool = False,
     _path: Loc = (),
     _depth: int = 0,
 ) -> list[SchemaProblem]:
@@ -116,7 +117,8 @@ def check_schema(
 
     ``defs`` are the spec's named records (only their names matter here). ``allow_default`` says
     whether the schema's own ``default`` is allowed: on a parameter, an inference arg or a record
-    property, not inside another schema.
+    property, not inside another schema. ``allow_record`` is true only for an entry of ``$defs``:
+    a record is a named type, so it can't appear anywhere else.
     """
     problems: list[SchemaProblem] = []
 
@@ -282,7 +284,12 @@ def check_schema(
     elif schema_type == "object":
         has_properties = "properties" in known
         additional = known.get("additionalProperties", None)
-        if has_properties:
+        if has_properties and not allow_record:
+            add(
+                _join(_path, "properties"),
+                "a record is a named type: put it under $defs and refer to it with $ref",
+            )
+        elif has_properties:
             properties = known["properties"]
             if additional is not False:
                 add(
@@ -357,7 +364,7 @@ def check_defs(defs: Mapping[str, Any]) -> list[SchemaProblem]:
                 )
             )
             continue
-        found = check_schema(schema, defs=defs, allow_default=False, _path=(name,))
+        found = check_schema(schema, defs=defs, allow_default=False, allow_record=True, _path=(name,))
         problems.extend(found)
         if not found and not (isinstance(schema, Mapping) and "properties" in schema):
             problems.append(

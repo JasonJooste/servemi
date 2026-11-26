@@ -24,6 +24,7 @@
 - {id: dependency-local-version, base: knn-model, set: {environment.dependencies: ["numpy==1.26.0+cpu"]}, path: "environment.dependencies[0]", message: "local versions"}
 - {id: dependency-marker, base: knn-model, set: {environment.dependencies: ["numpy>=1; python_version<'3.12'"]}, path: "environment.dependencies[0]", message: "environment markers are not allowed"}
 - {id: dependency-not-pep508, base: knn-model, set: {environment.dependencies: ["numpy >>= 1"]}, path: "environment.dependencies[0]", message: "not a PEP 508 requirement"}
+- {id: dependency-without-a-range, base: knn-model, set: {environment.dependencies: ["numpy"]}, path: "environment.dependencies[0]", message: "needs a version range"}
 - {id: dependency-duplicate, base: knn-model, set: {environment.dependencies: ["numpy>=1", "NumPy<3"]}, path: "environment.dependencies[1]", message: "already listed"}
 - {id: index-without-accelerator-dependency, base: knn-model, set: {environment.index: "https://download.pytorch.org/whl/cpu"}, path: "environment.index", message: "must be null unless a dependency needs an accelerator index"}
 - {id: index-not-https, base: table-model, set: {environment.index: "http://download.pytorch.org/whl/cpu"}, path: "environment.index", message: "must be an https:// URL"}
@@ -84,6 +85,8 @@
 - {id: python-additional-properties-true, base: echo-model, set: {io.inputs.scores.schema: {type: object, additionalProperties: true}}, path: "io.inputs.scores.schema.additionalProperties", message: "an object needs 'properties'"}
 - {id: python-title-is-not-stored, base: echo-model, set: {io.inputs.text.schema.title: Text}, path: "io.inputs.text.schema.title", message: "keyword 'title' is not allowed"}
 - {id: python-nested-tensor, base: echo-model, set: {io.inputs.text.schema: {type: array, items: {kind: tensor}}}, path: "io.inputs.text.schema.items.kind", message: "can't be nested"}
+- {id: python-inline-record, base: echo-model, set: {io.inputs.text.schema: {type: object, properties: {a: {type: integer}}, required: [a], additionalProperties: false}}, path: io.inputs.text.schema.properties, message: "put it under $defs"}
+- {id: python-inline-record-in-a-property, base: echo-model, set: {$defs.Point.properties.inner: {type: object, properties: {a: {type: integer}}, required: [a], additionalProperties: false}}, path: $defs.Point.properties.inner.properties, message: "put it under $defs"}
 - {id: python-unknown-ref, base: echo-model, set: {io.inputs.point.schema: {$ref: "#/$defs/Nope"}}, path: "io.inputs.point.schema.$ref", message: "unknown record 'Nope'"}
 - {id: python-ref-outside-defs, base: echo-model, set: {io.inputs.point.schema: {$ref: "#/definitions/Point"}}, path: "io.inputs.point.schema.$ref", message: "must be '#/$defs/<Name>'"}
 - {id: python-needs-a-type, base: echo-model, set: {io.inputs.text.schema: {minLength: 1}}, path: "io.inputs.text.schema", message: "needs one of 'type'"}
