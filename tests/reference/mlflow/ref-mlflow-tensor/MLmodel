@@ -1,0 +1,26 @@
+flavors:
+  python_function:
+    cloudpickle_version: 3.1.3
+    code: null
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pyfunc.model
+    python_model: python_model.pkl
+    python_version: 3.12.12
+    streamable: false
+is_signature_from_type_hint: false
+mlflow_version: 3.1.4
+model_id: null
+model_size_bytes: 1828
+model_uuid: 5020f0bbad8a4e62af30afc545e51fdd
+prompts: null
+signature:
+  inputs: '[{"name": "left", "type": "tensor", "tensor-spec": {"dtype": "float32",
+    "shape": [-1, 3]}}, {"name": "right", "type": "tensor", "tensor-spec": {"dtype":
+    "float32", "shape": [-1, 3]}}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float32", "shape": [-1,
+    3]}}]'
+  params: '[{"name": "factor", "default": 1.0, "shape": null, "type": "double"}]'
+type_hint_from_example: false
+utc_time_created: '2026-11-27 05:32:32.378396'

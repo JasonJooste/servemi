@@ -27,6 +27,10 @@ line-length = 110
 target-version = "py311"
 extend-exclude = ["docs", "poc", "scripts/git-hooks"]
 
+[tool.ruff.format]
+# rendered into packages and checked there at line length 100 (MVP-V-009): formatted by hand
+exclude = ["distributions/servemi-import-mlflow/src/servemi_import_mlflow/_runtime/steps.py"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 

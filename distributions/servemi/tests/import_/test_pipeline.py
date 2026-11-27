@@ -422,7 +422,9 @@ def test_an_unknown_importer_fails_listing_the_available_ones(knn, capsys, run):
     assert code == 2 and "no importer 'onnx'; available: python, mlflow" in err
 
 
-def test_the_mlflow_importer_needs_its_distribution(knn, capsys, run):
+def test_the_mlflow_importer_needs_its_distribution(knn, capsys, run, monkeypatch):
+    # the workspace has the distribution installed: make it look absent
+    monkeypatch.setattr("servemi.importers.find_spec", lambda name: None)
     code, _, err = run(["import", "mlflow", "runs:/abc/model"], capsys)
     assert code == 2
     assert "no importer 'mlflow' installed; install servemi-import-mlflow" in err
