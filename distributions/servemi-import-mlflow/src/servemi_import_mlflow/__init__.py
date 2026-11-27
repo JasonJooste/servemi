@@ -199,11 +199,7 @@ class MlflowImporter:
     ) -> None:
         io = extraction.state
         assert isinstance(io, IoRead)
-        form = io.inputs_form
-        if form is None:
-            raise ServemiError(
-                "io.inputs: the steps module needs the form of the model's input (state it in the signature)"
-            )
+        form = io.inputs_form or _form_from_config(spec)
         outputs: dict[str, Any] = {}
         for name, field in spec.io.outputs.items():
             entry: dict[str, Any] = {"kind": field.kind, "mlflow": io.output_names.get(name)}
@@ -224,6 +220,28 @@ class MlflowImporter:
         code.mkdir(parents=True, exist_ok=True)
         text = body.replace(marker, f"CONFIG: dict[str, Any] = {_literal(config)}")
         (code / f"{STEPS_MODULE}.py").write_text(f"{HEADER}{text}", encoding="utf-8")
+
+
+def _form_from_config(spec: Spec) -> str:
+    """The input form when the signature gave none: it follows from the inputs the config states.
+
+    One tensor goes to the model as an array, one table as a data frame and one python value as a
+    column; several tensors go as a dictionary of arrays (MVP-D-039).
+    """
+    fields = list(spec.io.inputs.values())
+    kinds = {field.kind for field in fields}
+    if len(fields) == 1 and kinds == {"tensor"}:
+        return "unnamed-tensor"
+    if len(fields) == 1 and kinds == {"table"}:
+        return "table"
+    if len(fields) == 1 and kinds == {"python"}:
+        return "unnamed-column"
+    if len(fields) > 1 and kinds == {"tensor"}:
+        return "named-tensors"
+    raise ServemiError(
+        "io.inputs: the model has no signature, so the inputs must be one tensor, one table, one "
+        "python value or several tensors"
+    )
 
 
 IMPORTER = MlflowImporter
