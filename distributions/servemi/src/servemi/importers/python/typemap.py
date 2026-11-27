@@ -511,6 +511,8 @@ class TypeMapper:
         """The shape as numpydantic's string form (``"3, 4"``): either the string itself, or the
         ``Shape[L[3], L[4], int]`` form, where ``L[n]`` is a fixed size and ``int`` any size (``*``)."""
         elements = list(slice_.elements) if isinstance(slice_, griffe.ExprTuple) else [slice_]
+        if isinstance(slice_, griffe.ExprTuple) and elements and all(isinstance(e, str) for e in elements):
+            return ", ".join(elements)  # griffe splits the string `"3, 4"` at its commas
         if len(elements) == 1 and not (
             isinstance(elements[0], griffe.ExprSubscript) or self.canon(elements[0]) in _INT
         ):

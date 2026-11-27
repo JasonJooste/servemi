@@ -150,7 +150,13 @@ def test_missing_fields_exit_2_list_them_in_one_error_and_write_the_incomplete_s
     ):
         assert path in line
     workspace = latest(knn["work"])
-    assert sorted(p.name for p in workspace.iterdir()) == ["spec-provenance.yaml", "suggested-config.yaml"]
+    # the examples are a suggestion with files written for it (MVP-D-044): nothing of the spec itself
+    assert sorted(p.name for p in workspace.iterdir()) == [
+        "examples",
+        "spec-provenance.yaml",
+        "suggested-config.yaml",
+    ]
+    assert [p.name for p in (workspace / "examples").iterdir()] == ["features.npy"]
     suggested = (workspace / "suggested-config.yaml").read_text()
     assert "  license:" in suggested and "# missing" in suggested
     assert "\nexamples:" in suggested

@@ -9,6 +9,7 @@ about the file, so import reads them; a value that disagrees with the file fails
 from __future__ import annotations
 
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,9 +27,23 @@ class FileCopy:
     destination: str  # relative to the workspace
 
 
-def _resolve(root: Path, where: str, relative: Any, errors: list[str]) -> Path | None:
+def _resolve(
+    root: Path, where: str, relative: Any, errors: list[str], extra_roots: Sequence[Path] = ()
+) -> Path | None:
     if not isinstance(relative, str):
         return None  # the spec's own validation reports the type
+    if relative.startswith("/") and extra_roots:  # an absolute path: only from a directory import owns
+        path = Path(relative).resolve()
+        if not any(path.is_relative_to(r.resolve()) for r in extra_roots):
+            errors.append(
+                f"{where}: {relative} is outside the model directory and the specs directory "
+                "(an example file is a relative path in the model directory, or a file import wrote)"
+            )
+            return None
+        if not path.is_file():
+            errors.append(f"{where}: {relative} is not a file")
+            return None
+        return path
     try:
         relative_posix_path(relative)
     except ValueError as error:
@@ -48,7 +63,9 @@ def _fill(node: dict[str, Any], key: str, value: Any, where: str, shown: str, er
         errors.append(f"{where}.{key}: {node[key]!r} doesn't match {shown} ({value!r})")
 
 
-def resolve_files(data: dict[str, Any], root: Path) -> tuple[list[FileCopy], list[str]]:
+def resolve_files(
+    data: dict[str, Any], root: Path, extra_roots: Sequence[Path] = ()
+) -> tuple[list[FileCopy], list[str]]:
     """Check and complete the file entries of the merged spec data, in place."""
     copies: list[FileCopy] = []
     errors: list[str] = []
@@ -78,9 +95,15 @@ def resolve_files(data: dict[str, Any], root: Path) -> tuple[list[FileCopy], lis
                 if not (isinstance(value, dict) and "file" in value and set(value) <= {"file", "sha256"}):
                     continue
                 where = f"examples[{number}].{section}.{key}.{name}"
-                path = _resolve(root, f"{where}.file", value["file"], errors)
+                path = _resolve(root, f"{where}.file", value["file"], errors, extra_roots)
                 if path is None:
                     continue
+                if value["file"].startswith("/"):  # copied under its name: the spec records that
+                    destination = f"examples/{path.name}"
+                    if any(c.destination == destination and c.source != path for c in copies):
+                        errors.append(f"{where}.file: another example file is already named {path.name}")
+                        continue
+                    value["file"] = destination
                 size = path.stat().st_size
                 if size > BUNDLED_FILE_MAX:
                     errors.append(
