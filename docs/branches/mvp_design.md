@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 14, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config` and `mvp-scalar-tensor`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 15, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor` and `mvp-shape-literals`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1126,6 +1126,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) refuse zero-dimension tensors in the spec; (b) turn them into python values in the importer; (c) keep them in the spec and fix the generated code.
 - **Outcome:** (c). The tensor annotation uses `NDArray[Any, <dtype>]` when there are no dimensions, since numpydantic has no zero-dimension shape; `WireTensor` still checks the rank, so the wire contract is unchanged. `WireTensor` accepts a Python or numpy number as a zero-dimension tensor.
 - **Revisit:** if numpydantic gains a zero-dimension shape.
+
+#### MVP-D-041 The importer reads numpydantic's literal shape form
+- **Implements:** R-FUNC-IMP-019
+- **Context:** numpydantic accepts two spellings of a shape: the string, `Shape["3, 4"]`, and types, `Shape[L[3], L[4]]` with `L` for `typing.Literal`, where `int` stands for any size (its README uses the second). The importer read only the first, so a model annotated the second way got "can't be read without running the code", although nothing needs running.
+- **Options:** (a) keep the string form only and say so in the error; (b) read both.
+- **Outcome:** (b). `Literal[n]` is a fixed size and `int` a free dimension, which is a gap like a free `*` in the string form: its name, min and max come from a config file. Any other element in the form is unreadable and says so. The dtype is unchanged: only the fixed-width dtypes of the spec are read, so a bare `int` or `float` is a gap too, and the error lists the ones that are accepted.
+- **Revisit:** when numpydantic adds spellings of a shape (ellipsis, named dimensions as types).
 
 ### Versioning
 
