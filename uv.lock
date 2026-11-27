@@ -19,6 +19,7 @@ members = [
     "servemi-archive",
     "servemi-codecs",
     "servemi-import-mlflow",
+    "servemi-package-deb",
     "servemi-package-python",
     "servemi-spec",
     "servemi-workspace",
@@ -1150,6 +1151,27 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.2" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-spec", editable = "distributions/servemi-spec" },
+]
+
+[[package]]
+name = "servemi-package-deb"
+version = "0.1.0"
+source = { editable = "distributions/servemi-package-deb" }
+dependencies = [
+    { name = "jinja2" },
+    { name = "packaging" },
+    { name = "servemi" },
+    { name = "servemi-package-python" },
+    { name = "servemi-spec" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jinja2", specifier = ">=3.1" },
+    { name = "packaging", specifier = ">=24.2" },
+    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-package-python", editable = "distributions/servemi-package-python" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 

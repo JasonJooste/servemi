@@ -8,10 +8,13 @@
 
 from __future__ import annotations
 
+import datetime
+import gzip
 import hashlib
 import html
 import re
 import shutil
+import subprocess
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +67,10 @@ class Archive:
         return self.root / "simple"
 
     @property
+    def apt(self) -> Path:
+        return self.root / "apt"
+
+    @property
     def artifacts(self) -> Path:
         return self.root / "artifacts" / "sha256"
 
@@ -100,6 +107,40 @@ class Archive:
         shutil.copyfile(wheel, target)
         self.write_indexes()
         return target
+
+    def add_deb(self, deb: Path) -> Path:
+        """Copy a deb into ``apt/`` and rewrite the flat repository's index."""
+        target = self.apt / deb.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(deb, target)
+        self.write_apt_index()
+        return target
+
+    def write_apt_index(self) -> None:
+        """``Packages``, ``Packages.gz`` and ``Release`` of the flat, unsigned repository in ``apt/``:
+        ``deb [trusted=yes] file:/<archive>/apt ./``."""
+        stanzas = []
+        for deb in sorted(self.apt.glob("*.deb")):
+            control = subprocess.run(
+                ["dpkg-deb", "--field", str(deb)], capture_output=True, text=True, check=True
+            ).stdout.rstrip("\n")
+            stanzas.append(
+                f"{control}\nFilename: ./{deb.name}\nSize: {deb.stat().st_size}\nSHA256: {sha256_of(deb)}\n"
+            )
+        packages = "\n".join(stanzas).encode("utf-8")
+        compressed = gzip.compress(packages, mtime=0)
+        (self.apt / "Packages").write_bytes(packages)
+        (self.apt / "Packages.gz").write_bytes(compressed)
+        listing = "".join(
+            f" {hashlib.sha256(data).hexdigest()} {len(data)} {name}\n"
+            for name, data in (("Packages", packages), ("Packages.gz", compressed))
+        )
+        date = datetime.datetime.now(datetime.UTC).strftime("%a, %d %b %Y %H:%M:%S UTC")
+        (self.apt / "Release").write_text(
+            f"Origin: ServeMI\nLabel: ServeMI archive\nArchitectures: amd64\nDate: {date}\n"
+            f"SHA256:\n{listing}",
+            encoding="utf-8",
+        )
 
     def write_indexes(self) -> None:
         """Rewrite ``simple/index.html`` and every project page from the wheels on disk."""

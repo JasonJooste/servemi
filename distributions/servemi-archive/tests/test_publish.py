@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import re
 
@@ -131,15 +132,15 @@ def test_a_wheel_with_only_bundled_artifacts_mirrors_nothing(make_run, fetcher, 
     assert done.artifacts_added == 0 and fetcher.calls == []
 
 
-def test_a_file_outside_a_run_and_a_deb_are_refused(make_run, fetcher, tmp_path):
+def test_a_file_outside_a_run_and_another_kind_are_refused(make_run, fetcher, tmp_path):
     stray = tmp_path / "x.whl"
     stray.write_bytes(b"x")
     with pytest.raises(ServemiError, match="not in the dist/"):
         publish([stray], tmp_path / "archive", fetch=fetcher)
-    deb = make_run().parent / "knn_1.0.0_amd64.deb"
-    deb.write_bytes(b"x")
-    with pytest.raises(ServemiError, match="only wheels"):
-        publish([deb], tmp_path / "archive", fetch=fetcher)
+    odd = make_run().parent / "knn_1.0.0.tar.gz"
+    odd.write_bytes(b"x")
+    with pytest.raises(ServemiError, match="only wheels and debs"):
+        publish([odd], tmp_path / "archive", fetch=fetcher)
 
 
 def test_names_are_normalised_for_the_index():
@@ -162,3 +163,50 @@ def test_serve_writes_a_read_only_compose_file(tmp_path):
     assert '"9090:80"' in text and f"{tmp_path.resolve()}:/usr/share/nginx/html:ro" in text
     assert command == f"docker compose -f {compose} up -d"
     assert re.search(r"location ~ /\\\.", (compose.parent / "nginx.conf").read_text())
+
+
+def test_a_tested_deb_is_published_into_a_flat_apt_repository(make_deb, blob, fetcher, tmp_path):
+    deb = make_deb()
+    archive = tmp_path / "archive"
+    (done,) = publish([deb], archive, fetch=fetcher)
+    assert (done.artifacts_added, done.artifacts_present) == (1, 0)  # the artifacts of the run's wheel
+    assert (archive / "artifacts" / "sha256" / blob[1]).is_file()
+    assert (archive / "apt" / deb.name).read_bytes() == deb.read_bytes()
+    packages = (archive / "apt" / "Packages").read_text()
+    assert "Package: knn-model\nVersion: 1.0.0\nArchitecture: amd64\n" in packages
+    assert f"Filename: ./{deb.name}\n" in packages and f"SHA256: {sha(deb)}\n" in packages
+    assert gzip.decompress((archive / "apt" / "Packages.gz").read_bytes()).decode() == packages
+    release = (archive / "apt" / "Release").read_text()
+    assert "Packages.gz" in release and sha(archive / "apt" / "Packages") in release
+    assert (archive / "results" / f"{deb.name}.test-result.yaml").is_file()
+    assert not (archive / "simple").exists()  # a deb adds nothing to the wheel index
+
+
+def test_every_published_deb_is_in_the_index(make_deb, fetcher, tmp_path):
+    archive = tmp_path / "archive"
+    publish([make_deb()], archive, fetch=fetcher)
+    publish([make_deb()], archive, fetch=fetcher)
+    assert (archive / "apt" / "Packages").read_text().count("Package: knn-model") == 1  # the same file
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"result": False}, "has no passing test result"),
+        ({"status": "not-tested"}, "its status is not-tested"),
+        ({"keep_wheel": False}, "needs the one wheel of its run"),
+        ({"sources": ["file:///x/dev.bin"]}, "development sources"),
+    ],
+)
+def test_a_deb_is_refused_like_a_wheel(make_deb, fetcher, tmp_path, kwargs, message):
+    deb = make_deb(**kwargs)
+    with pytest.raises(ServemiError, match=message):
+        publish([deb], tmp_path / "archive", fetch=fetcher)
+    assert not (tmp_path / "archive").exists()
+
+
+def test_a_deb_changed_after_its_test_is_refused(make_deb, fetcher, tmp_path):
+    deb = make_deb()
+    deb.write_bytes(deb.read_bytes() + b"x")
+    with pytest.raises(ServemiError, match="changed after it was tested"):
+        publish([deb], tmp_path / "archive", fetch=fetcher)
