@@ -8,10 +8,12 @@ sessions) go through :func:`_pipeline.run_json`, which calls these.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import logging
-from collections.abc import Mapping
+import sys
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, Generic, TypeVar
 
@@ -30,6 +32,41 @@ log = logging.getLogger("servemi.package")
 PACKAGE_DIR = Path(__file__).resolve().parent
 
 C = TypeVar("C", bound=PackageSettings)
+
+
+@contextlib.contextmanager
+def _user_module_names() -> Iterator[None]:
+    """While the model loads, the user's own modules are also known by their original names.
+
+    The user's code is copied to ``<module>._model`` and its imports rewritten (MVP-D-017), but a
+    pickle written next to it names a class by its original module (``knn.features.Scaler``).
+    Every module of the copy is imported and put in ``sys.modules`` under that name, unless the
+    name is taken, and removed again afterwards. A module that fails to import is left out: if
+    the pickle needs it, unpickling says so.
+    """
+    root = f"{_settings.MODULE}._model"
+    base = PACKAGE_DIR / "_model"
+    added: list[str] = []
+    for path in sorted(base.rglob("*.py")):
+        relative = path.relative_to(base).with_suffix("")
+        parts = [p for p in relative.parts if p != "__init__"]
+        if not parts or parts[0].startswith("_"):
+            continue
+        for end in range(1, len(parts) + 1):
+            original, real = ".".join(parts[:end]), f"{root}.{'.'.join(parts[:end])}"
+            if original in sys.modules:
+                continue
+            try:
+                sys.modules[original] = importlib.import_module(real)
+            except Exception as error:  # noqa: BLE001 - reported only if the model needs the module
+                log.debug("the module %s could not be imported for pickles: %s", original, error)
+                break
+            added.append(original)
+    try:
+        yield
+    finally:
+        for name in added:
+            sys.modules.pop(name, None)
 
 
 class Wrapper(Generic[C]):
@@ -94,7 +131,8 @@ class Wrapper(Generic[C]):
         paths = _schema.ArtifactPaths(**paths)
         try:
             steps = importlib.import_module(f"{_settings.MODULE}._model.{_settings.STEPS}")
-            model = steps.load(paths, arguments)
+            with _user_module_names():
+                model = steps.load(paths, arguments)
         except ModuleNotFoundError as error:
             raise EnvironmentFailure(f"a dependency is missing: {error}") from error
         except Exception as error:

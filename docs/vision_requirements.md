@@ -1,10 +1,10 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.2  
+Version 0.3  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-26
+2026-11-27
 
 > **Status:** Vision baseline. Only deliberately deferred questions remain open; they are marked `❓ OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions). The reasoning behind decisions is in the design decisions of [vision_design.md](vision_design.md) (`D-nnn`). Requirements are in table form. Each phase's requirements document cites the ones it covers by ID and adds what the vision leaves out: acceptance criteria, exact limits, edge cases and verification.
 
@@ -40,6 +40,7 @@ Personal open-source project
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | Baseline. | 0.1 |
 | Jason Jooste | 2026-11-26 | MVP phase: unreadable annotations are gaps, and an importer setting turns off reading them (R-FUNC-IMP-018, R-FUNC-IMP-019, D-019); loopback `http://` is a development source (R-FUNC-SPEC-009, R-FUNC-INF-014, D-049); the python-kind keyword list is completed by the MVP design (R-FUNC-SPEC-016); the spec version is `"0"` during ServeMI 0.x (R-FUNC-SPEC-003); R-MAINT-003 covers the user documentation. | 0.2 |
+| Jason Jooste | 2026-11-27 | Revised in the MVP phase: R-INT-026 (the call example is on the callables, built from the first example without a file reference; the classes carry fields only, D-060). | 0.3 |
 
 ## 1. Introduction
 
@@ -301,7 +302,7 @@ ServeMI has no GUI. It has three user interfaces: import and packaging through t
 | R-INT-023 | ServeMI shall define its **own** versioned, documented wire format (`{inputs, parameters}` → `{outputs}`), with a single-item form and a batch form, used by the CLI, the Python API's serialised form, serve sessions and REST. ROS uses the `.srv` types generated from it (R-INT-025). | MVP | I |
 | R-INT-024 | The generated REST server shall expose `POST /predict` and `POST /predict_batch` (the canonical wire format's two forms), `GET /health` and `GET /metadata`, plus the **OpenAPI** document FastAPI derives from the generated pydantic models, checked in tests against the exported JSON Schema (R-FUNC-SPEC-017). | MVP | T |
 | R-INT-025 | The generated ROS node shall expose the model as a **ROS 2 service**, with `.srv`/`.msg` files generated from the IO schema into an interface package. Topics and actions are not provided. The mapping of unions and optionals is set in the requirements document of the phase that covers it. | P4 | D |
-| R-INT-026 | **Generated docstrings:** the package wrapper, `predict`, `predict_batch`, `from_env` and the `Inputs`, `Params` and `Outputs` classes shall carry docstrings generated from the spec: the model's description and a pointer to the README's model card; each input, parameter and output with its kind, type, shape and bounds, default and description (R-FUNC-SPEC-020); single versus batch calls and whether the model batches natively; and a call example built from the spec's first example (`model.predict(Inputs(…), Params(…))`). | MVP | I |
+| R-INT-026 | **Generated docstrings:** the package wrapper, `predict`, `predict_batch`, `from_env` and the `Inputs`, `Params` and `Outputs` classes shall carry docstrings generated from the spec: the model's description and a pointer to the README's model card; each input, parameter and output with its kind, type, shape and bounds, default and description (R-FUNC-SPEC-020); single versus batch calls and whether the model batches natively; and, on the package wrapper, `predict` and `predict_batch`, a call example built from the spec's first example that has no file reference (`model.predict(Inputs(…), Params(…))`; D-060). | MVP | I |
 
 ### 3.2 Functional
 

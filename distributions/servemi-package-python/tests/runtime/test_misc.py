@@ -100,3 +100,72 @@ def test_an_unreadable_example_file_fails_that_example_only(tensor):
     lines = run.stdout.decode().splitlines()
     assert run.returncode == 3, run.stderr.decode()
     assert lines[0].startswith("FAIL broken-file") and "PASS points" in lines
+
+
+PICKLE_STEPS = """\
+import pickle
+
+
+def load(artifact_paths, inference_args):
+    with open(artifact_paths.model, "rb") as handle:
+        scaler = pickle.load(handle)
+    return scaler.apply
+
+
+def preprocess(inputs, parameters):
+    return (inputs.x,), {}
+
+
+def postprocess(raw):
+    return {"y": raw}
+"""
+
+SCALER = """\
+class Scaler:
+    def __init__(self, factor):
+        self.factor = factor
+
+    def apply(self, x):
+        return x * self.factor
+"""
+
+
+def test_a_pickle_naming_a_user_class_by_its_original_module_loads(build, tmp_path):
+    """MVP-OPEN-004: the copy of the user's code is also known by the original names while ``load`` runs."""
+    import pickle
+    import types
+
+    original = types.ModuleType("knn.features")
+    exec(SCALER, original.__dict__)  # noqa: S102 - the class is defined as the user's module would
+    sys.modules["knn"], sys.modules["knn.features"] = types.ModuleType("knn"), original
+    try:
+        blob = pickle.dumps(original.Scaler(3))
+    finally:
+        del sys.modules["knn"], sys.modules["knn.features"]
+    assert b"knn.features" in blob
+    built = build(
+        "rt-pickle",
+        spec={
+            "io": {
+                "batched": False,
+                "inputs": {"x": {"kind": "python", "schema": {"type": "integer"}}},
+                "parameters": {},
+                "outputs": {"y": {"kind": "python", "schema": {"type": "integer"}}},
+            },
+            "examples": [
+                {
+                    "name": "triple",
+                    "request": {"inputs": {"x": 2}, "parameters": {}},
+                    "response": {"outputs": {"y": 6}},
+                    "tolerance": {"atol": 0, "rtol": 0},
+                }
+            ],
+        },
+        steps=PICKLE_STEPS,
+        code={"knn/__init__.py": "", "knn/features.py": SCALER},
+        bundled={"model": blob},
+    )
+    run = built.cli("predict", stdin='{"inputs": {"x": 5}, "parameters": {}}')
+    assert run.returncode == 0, run.stderr.decode()
+    assert json.loads(run.stdout) == {"outputs": {"y": 15}}
+    assert "knn" not in sys.modules and "knn.features" not in sys.modules

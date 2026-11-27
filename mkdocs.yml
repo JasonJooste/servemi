@@ -1,0 +1,17 @@
+site_name: ServeMI
+docs_dir: docs/guide
+exclude_docs: |
+  conftest.py
+theme:
+  name: material
+nav:
+  - Getting started: index.md
+  - Reference:
+      - The spec: reference/spec.md
+      - The wire format: reference/wire-format.md
+      - The generated package: reference/generated-package.md
+      - The packagers: reference/packagers.md
+      - Importing: reference/import.md
+      - Field flags: reference/flags.md
+      - Settings: reference/settings.md
+  - Security: security.md

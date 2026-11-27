@@ -203,3 +203,20 @@ def test_the_settings_default_to_the_loopback_and_come_from_the_environment(serv
     assert (config.host, config.port) == ("0.0.0.0", 9000)
     with pytest.raises(Exception, match="unknown environment variable"):
         config_module.load_config(settings.RestConfig, environ={f"{prefix}__DEVICE": "cpu"}, read_files=False)
+
+
+def test_the_settings_page_lists_the_rest_settings_as_the_class_has_them(server):
+    """``scripts/gen_docs.py`` lists the REST settings itself (design MVP-D-038): keep it in step."""
+    import importlib.util
+
+    _, package, _ = server()
+    root = Path(__file__).parents[3] / "scripts" / "gen_docs.py"
+    spec = importlib.util.spec_from_file_location("gen_docs", root)
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    fields = package._settings.RestConfig.model_fields
+    rows = {name: (default, text) for name, _, default, text in gen.REST_ROWS}
+    for name in ("host", "port", "model_command"):
+        assert fields[name].description == rows[name][1]
+    assert str(fields["host"].default) == rows["host"][0]
+    assert str(fields["port"].default) == rows["port"][0]

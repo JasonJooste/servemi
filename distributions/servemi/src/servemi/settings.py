@@ -132,6 +132,8 @@ Row = tuple[str, str, str, str, str]  # path, type, default, environment variabl
 def _type_text(annotation: Any) -> str:
     if getattr(annotation, "__origin__", None) is Literal:
         return " \\| ".join(f"`{value}`" for value in annotation.__args__)
+    if getattr(annotation, "__origin__", None) is list and annotation.__args__:
+        return f"list of {_type_text(annotation.__args__[0])}s"
     members = [m for m in getattr(annotation, "__args__", ()) if m is not type(None)]
     if members and getattr(annotation, "__origin__", None) is not Literal and len(members) == 1:
         return _type_text(members[0])
