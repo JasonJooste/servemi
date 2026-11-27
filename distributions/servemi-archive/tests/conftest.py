@@ -68,6 +68,52 @@ def make_run(tmp_path):
 
 
 @pytest.fixture
+def make_deb(make_run):
+    """``make_deb(**make_run options)`` -> a tested deb beside the run's wheel; needs ``dpkg-deb``."""
+    import shutil
+    import subprocess
+
+    from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+
+    if shutil.which("dpkg-deb") is None:
+        pytest.skip("dpkg-deb is not installed")
+
+    def make(*, keep_wheel=True, **options):
+        wheel = make_run(**options)
+        run = wheel.parent.parent
+        tree = run / "tree"
+        (tree / "DEBIAN").mkdir(parents=True)
+        (tree / "DEBIAN" / "control").write_text(
+            "Package: knn-model\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Ada <a@example.org>\n"
+            "Description: A model\n"
+        )
+        deb = run / "dist" / "knn-model_1.0.0_amd64.deb"
+        subprocess.run(
+            ["dpkg-deb", "--build", "--root-owner-group", str(tree), str(deb)],
+            check=True,
+            capture_output=True,
+        )
+        if options.get("result", True):
+            path = run / "test-result.yaml"
+            results = to_plain(load_yaml_file(path))["results"] if path.is_file() else []
+            results.append(
+                {
+                    "distributable": deb.name,
+                    "sha256": sha(deb),
+                    "status": options.get("status", "passed"),
+                    "reason": None,
+                    "examples": [],
+                }
+            )
+            path.write_text(dump_yaml({"results": results}), encoding="utf-8")
+        if not keep_wheel:
+            wheel.unlink()
+        return deb
+
+    return make
+
+
+@pytest.fixture
 def fetcher():
     """A fake download that serves ``DATA`` for ``https://example.org/`` and records its calls."""
     calls: list[str] = []

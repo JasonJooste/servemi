@@ -152,6 +152,21 @@ def _plan(
     return wanted, present
 
 
+def _wheel_of(distributable: Path) -> Path:
+    """The wheel whose artifact manifest applies: itself, or the one built beside a deb (the deb's
+    postinst fetches the same artifacts, MVP-D-036)."""
+    if distributable.suffix == ".whl":
+        return distributable
+    wheels = sorted(distributable.parent.glob("*.whl"))
+    if len(wheels) != 1:
+        raise ServemiError(
+            f"not published: {distributable.name}: needs the one wheel of its run beside it "
+            f"(it lists the artifacts to mirror), found {len(wheels)}",
+            exit_code=EXIT_INVALID,
+        )
+    return wheels[0]
+
+
 def publish(
     distributables: Sequence[Path],
     archive_root: Path,
@@ -159,30 +174,33 @@ def publish(
     cache: Path | None = None,
     fetch: Callable[[str, Path], None] = download,
 ) -> list[Published]:
-    """Publish tested wheels: all checks and downloads first, then the writes."""
+    """Publish tested wheels and debs: all checks and downloads first, then the writes."""
     archive = Archive(archive_root)
     work: list[tuple[Path, Path, dict[str, Path], int]] = []
     with tempfile.TemporaryDirectory(prefix="servemi-archive-") as scratch_name:
         scratch = Path(scratch_name)
         for number, distributable in enumerate(distributables):
             run = locate_run(distributable)
-            if distributable.suffix != ".whl":
+            if distributable.suffix not in (".whl", ".deb"):
                 raise ServemiError(
-                    f"not published: {distributable.name}: only wheels can be published for now",
+                    f"not published: {distributable.name}: only wheels and debs can be published",
                     exit_code=EXIT_INVALID,
                 )
             check_run_config(run)
             check_result(distributable, run)
             folder = scratch / str(number)
             folder.mkdir()
-            wanted, present = _plan(distributable, archive, cache, fetch, folder)
+            wanted, present = _plan(_wheel_of(distributable), archive, cache, fetch, folder)
             work.append((distributable, run, wanted, present))
         published = []
         for distributable, run, wanted, present in work:
             added = 0
             for digest, path in wanted.items():
                 added += archive.add_artifact(path, digest)
-            archive.add_wheel(distributable)
+            if distributable.suffix == ".deb":
+                archive.add_deb(distributable)
+            else:
+                archive.add_wheel(distributable)
             archive.results.mkdir(parents=True, exist_ok=True)
             entries = [
                 r
