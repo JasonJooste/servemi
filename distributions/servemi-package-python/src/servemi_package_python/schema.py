@@ -123,14 +123,15 @@ def _python_attribute(name: str, schema: dict[str, Any]) -> str:
 
 
 _TYPING = ("Annotated", "Any", "Literal")
+_BYTES = 'Annotated[bytes, WithJsonSchema({"type": "string", "contentEncoding": "base64"})]'
 _PYDANTIC = ("AwareDatetime", "BaseModel", "ConfigDict", "Field", "WithJsonSchema")
 
 
-def _imports(body: str, tensor: bool, table: bool) -> list[str]:
+def _imports(body: str, tensor: bool, table: bool, wire_bytes: bool = False) -> list[str]:
     """The import block: only what the generated text uses (``ruff check`` flags the rest)."""
 
     def used(name: str) -> bool:
-        return re.search(rf"\b{name}\b", body) is not None
+        return re.search(rf"\b{name}\b", body.replace(_BYTES, "Base64Bytes")) is not None
 
     lines = ["from __future__ import annotations", ""]
     standard = []
@@ -150,6 +151,8 @@ def _imports(body: str, tensor: bool, table: bool) -> list[str]:
     third.append(f"from pydantic import {', '.join(n for n in _PYDANTIC if used(n))}")
     lines += _sort_third_party(third) + [""]
     local = []
+    if wire_bytes:
+        local.append("from ._wire import Base64Bytes")
     if tensor:
         names = ["Dim", "WireTensor"] if used("Dim") else ["WireTensor"]
         local.append(f"from ._wire_tensor import {', '.join(names)}")
@@ -185,8 +188,20 @@ def schema_context(spec: Spec) -> SchemaContext:
     )
     tensor = any(isinstance(f, TensorField) for f in fields)
     table = any(isinstance(f, TableField) for f in fields)
+    wire_bytes = _BYTES in body
+
+    def wired(text: str) -> str:
+        return text.replace(_BYTES, "Base64Bytes")
+
+    if wire_bytes:
+        defs = wired(defs)
+        parameters = [wired(x) for x in parameters]
+        inputs = [wired(x) for x in inputs]
+        inputs_batch = [wired(x) for x in inputs_batch]
+        outputs = [wired(x) for x in outputs]
+        outputs_batch = [wired(x) for x in outputs_batch]
     return SchemaContext(
-        imports=_imports(body, tensor, table),
+        imports=_imports(body, tensor, table, wire_bytes),
         defs=defs,
         aliases=aliases,
         inputs=inputs,

@@ -353,6 +353,8 @@ def generate_source(
             **common,
             env_prefix=config.package.env_prefix,
             spec_name=spec.name,
+            steps=spec.model.code.steps,
+            batched=spec.io.batched,
             inference_args=ctx.inference_args_config,
             inference_args_required=any(
                 "default" not in schema for n, schema in spec.model.inference_args.items() if n != "device"

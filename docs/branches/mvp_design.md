@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 5, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import` and `mvp-package`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 6, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package` and `mvp-runtime`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1008,8 +1008,20 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Exit codes.** Bad inputs exit 2; a missing or failing `uv`, or a build that produces no wheel, exits 4 (the environment).
   - **Determinism.** Nothing rendered names the ServeMI version (only `_servemi/build.json` does, which `source_hash` leaves out), and no rendered file carries a licence header (their templates' headers are Jinja comments).
   - **More generator details.** Example files are copied to `_examples/<path without the leading examples/>` and `examples.json` is rewritten to match. A local or development source becomes an absolute `file://` URL in the manifest. `build.json` also lists the `runtime_files` copied. `servemi` depends on `uv` and falls back to `python -m uv` when `uv` is not on `PATH`. `servemi-package-python` depends on `servemi-spec` as well as `servemi` and `servemi-codecs`. The `Packager` protocol also has a `distribution` class attribute, and `LockRequest` and `Sidecars` are the interface types of MVP-V-004's `lock_requests` and `generate`.
-  - **Left to feature 6.** The `[pinned]` extra's `python_full_version` markers (R-FUNC-PKG-005); the runtime files `__init__.py` and `_settings.py` import (`_wrapper`, `_config`, `_wire_*`), so the generated source is importable only from feature 6; `Params` stays optional in the request until feature 6 settles the required-parameter case (R-FUNC-SPEC-006); the SPDX header of `servemi_codecs/_runtime/__init__.py` and the `check_spdx.py` script.
+  - **Left to later features** (settled in MVP-D-032). The `[pinned]` extra's `python_full_version` markers (R-FUNC-PKG-005); the runtime files `__init__.py` and `_settings.py` import (`_wrapper`, `_config`, `_wire_*`), so the generated source is importable only from feature 6; `Params` stays optional in the request until feature 6 settles the required-parameter case (R-FUNC-SPEC-006); the SPDX header of `servemi_codecs/_runtime/__init__.py` and the `check_spdx.py` script.
 - **Revisit:** if the three formatting rules stop matching ruff's output for a construct a later feature generates; then (a) is reconsidered.
+
+#### MVP-D-032 Details settled while building the generated runtime
+- **Implements:** R-INT-010, R-INT-011, R-INT-020–023, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008, R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-014, R-FUNC-SPEC-007, R-FUNC-SPEC-014, R-FUNC-SPEC-015, R-COMP-001
+- **Context:** MVP-V-008 to MVP-V-010 describe the runtime files; building them left open how stdout stays clean while the model prints, how the settings levels reach the wrapper, and what was left out of the feature.
+- **Options:** for **stdout** (R-INT-020): (a) trust the model not to print; (b) point `sys.stdout` at stderr and keep the real stdout in a private stream. For the **runtime's size**: (i) finish every requirement of the feature, including the docstrings and the model card; (ii) ship the runtime and its tests, and move the generated documentation to the release feature.
+- **Outcome:** (b) and (ii).
+  - **Stdout.** `predict`, `test` and `serve --stdio` duplicate fd 1 into a private stream, then point fd 1 and `sys.stdout` at stderr, so output from the model, its C libraries and its children cannot corrupt the document or the frames. The single error document of a failed `predict` is written to the private stream too.
+  - **Settings.** The runtime's settings merge with the same level loader as the ServeMI commands (`yamlconf.py`): defaults, `/etc/<pkg>/config.yaml`, `$XDG_CONFIG_HOME/<pkg>/config.yaml`, `<PREFIX>__…` variables, `--config` files, flags. `<Wrapper>(**fields)` reads none of them; `from_env` reads the variables. `inference_args.device` is refused with "set `device`"; only `cpu` is accepted until P3.
+  - **Errors.** Failures carry a wire code and an exit code (invalid input 2 and 422, model 3, environment 4 and 503, internal 1) and a list of `{path, message}` items; the CLI prints one `error:` line per item of an environment failure.
+  - **Bytes.** `Base64Bytes` (in `_wire.py`) is `bytes` with a strict standard-base64 validator and the spec's JSON Schema, so the generated models keep the exported schema.
+  - **Left out, moved to feature 12:** the generated docstrings (R-INT-026), the `python_full_version` markers of `[pinned]` (R-FUNC-PKG-005), the README's model card (R-ML-001, R-COMP-003) and the pickle question (MVP-OPEN-004). Left to features 11 and 7: `/metadata` and `package test`.
+- **Revisit:** if a model needs its own stdout (a process manager that reads it); or when the runtime must run on a platform without `dup2` and `PR_SET_PDEATHSIG` semantics.
 
 ### Versioning
 
