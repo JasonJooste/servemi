@@ -60,6 +60,8 @@ _VALIDATORS = {
 }
 _NDARRAY = {"numpydantic.NDArray", "numpydantic.ndarray.NDArray"}
 _SHAPE = {"numpydantic.Shape", "numpydantic.shape.Shape"}
+_INT = {"int", "builtins.int"}
+_LITERAL = {"typing.Literal", "typing_extensions.Literal"}
 _DATAFRAME = {"pandera.typing.DataFrame", "pandera.typing.pandas.DataFrame"}
 _SERIES = {"pandera.typing.Series", "pandera.typing.pandas.Series"}
 _PANDERA_MODELS = {
@@ -490,7 +492,7 @@ class TypeMapper:
         if not (isinstance(shape_expr, griffe.ExprSubscript) and self.canon(shape_expr.left) in _SHAPE):
             gaps[("shape",)] = f'the shape `{shape_expr}` isn\'t `Shape["…"]`'
             return out, gaps
-        text = self.literal(shape_expr.slice, "the shape")
+        text = self._shape_text(shape_expr.slice)
         dims: list[int] = []
         for part in str(text).split(","):
             token = part.strip().split(" ")[0] if part.strip() else ""
@@ -504,6 +506,24 @@ class TypeMapper:
                 return out, gaps
         out["shape"] = dims
         return out, gaps
+
+    def _shape_text(self, slice_: Any) -> str:
+        """The shape as numpydantic's string form (``"3, 4"``): either the string itself, or the
+        ``Shape[L[3], L[4], int]`` form, where ``L[n]`` is a fixed size and ``int`` any size (``*``)."""
+        elements = list(slice_.elements) if isinstance(slice_, griffe.ExprTuple) else [slice_]
+        if len(elements) == 1 and not (
+            isinstance(elements[0], griffe.ExprSubscript) or self.canon(elements[0]) in _INT
+        ):
+            return str(self.literal(elements[0], "the shape"))
+        parts: list[str] = []
+        for element in elements:
+            if isinstance(element, griffe.ExprSubscript) and self.canon(element.left) in _LITERAL:
+                parts.append(str(self.literal(element.slice, "the dimension")))
+            elif self.canon(element) in _INT:
+                parts.append("*")
+            else:
+                raise Unreadable(f"the dimension `{element}` isn't `Literal[n]` or `int`")
+        return ", ".join(parts)
 
     def _table(self, expr: Any, info: FieldInfo) -> dict[str, Any]:
         model = self.target(expr.slice)

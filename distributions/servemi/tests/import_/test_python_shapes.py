@@ -424,3 +424,53 @@ def test_the_return_form_must_agree_with_the_annotation(work, capsys, do_import)
     files = {"a.py": "class A:\n    def predict(self, x: str) -> str: ...\n"}
     code, err, _ = do_import(work, files, "", "--importer.return-form", "dict", capsys=capsys, example=False)
     assert code == 2 and "importer.return_form: 'dict' but `predict` is annotated `str`" in err
+
+
+def test_numpydantics_literal_shape_form_is_read_like_the_string_form(work, capsys, do_import, latest):
+    """``Shape[L[3]]`` is numpydantic's other way to write ``Shape["3"]`` (several dimensions: ``L[3], L[4]``) (MVP-D-041)."""
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + """
+from typing import Literal as L
+
+
+class M:
+    def predict(self, x: NDArray[Shape[L[3]], Float32]) -> NDArray[Shape[L[3]], Float32]: ...
+"""
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["inputs"]["x"]["shape"] == [3]
+    assert spec["io"]["outputs"]["predictions"]["shape"] == [3]
+
+
+def test_an_int_in_the_literal_form_is_a_free_dimension_to_be_stated(work, capsys, do_import):
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + """
+from typing import Literal as L
+
+
+class M:
+    def predict(self, x: NDArray[Shape[L[784], int], Float32]) -> NDArray[Shape[L[2]], Float32]: ...
+"""
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        capsys=capsys,
+    )
+    assert code != 0
+    assert "io.inputs.x" in err and "isn't a fixed size" in err and "state its name, min and max" in err
