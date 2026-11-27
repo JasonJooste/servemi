@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 15, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor` and `mvp-shape-literals`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 16, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals` and `mvp-init-signature`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1133,6 +1133,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) keep the string form only and say so in the error; (b) read both.
 - **Outcome:** (b). `Literal[n]` is a fixed size and `int` a free dimension, which is a gap like a free `*` in the string form: its name, min and max come from a config file. Any other element in the form is unreadable and says so. The dtype is unchanged: only the fixed-width dtypes of the spec are read, so a bare `int` or `float` is a gap too, and the error lists the ones that are accepted.
 - **Revisit:** when numpydantic adds spellings of a shape (ellipsis, named dimensions as types).
+
+#### MVP-D-042 A model whose artifacts it can't receive is told the signature
+- **Implements:** R-FUNC-SPEC-010, R-FUNC-IMP-019
+- **Context:** a class whose `__init__` takes only `inference_args` was accepted when the spec listed no artifacts. When the spec did list some, the failure was one line per artifact ("the code's `artifact_paths` has no field `weights` (expected one of none)"), which says nothing about the missing parameter.
+- **Options:** (a) warn on a likely mistake only, by reading `__init__` for relative file paths (a heuristic); (b) fail with one message when the spec lists artifacts and `__init__` doesn't take `artifact_paths`, naming the signature to declare; (c) improve only the existing wording.
+- **Outcome:** (b). It needs no guess: the spec says the model has artifacts, and the signature says it can't receive them. It is an error, as before, because such a model can't run. (a) is added to the vision as R-FUNC-IMP-025, for P3.
+- **Revisit:** with R-FUNC-IMP-025, when the warning for file paths in `__init__` is built.
 
 ### Versioning
 
