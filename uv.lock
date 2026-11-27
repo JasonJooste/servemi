@@ -16,6 +16,7 @@ resolution-markers = [
 [manifest]
 members = [
     "servemi",
+    "servemi-archive",
     "servemi-codecs",
     "servemi-package-python",
     "servemi-spec",
@@ -1031,6 +1032,23 @@ requires-dist = [
     { name = "rfc8785", specifier = ">=0.1.4" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
     { name = "uv", specifier = ">=0.9" },
+]
+
+[[package]]
+name = "servemi-archive"
+version = "0.1.0"
+source = { editable = "distributions/servemi-archive" }
+dependencies = [
+    { name = "packaging" },
+    { name = "servemi" },
+    { name = "servemi-spec" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "packaging", specifier = ">=24.2" },
+    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 
 [[package]]

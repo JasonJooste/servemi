@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "servemi-archive"
+version = "0.1.0"
+description = "ServeMI's archive: publish tested packages into a static PEP 503 and apt layout, and serve it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "servemi==0.1.0",
+    "servemi-spec==0.1.0",
+]
+
+[project.scripts]
+servemi-archive = "servemi_archive.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/servemi_archive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.uv.sources]
+servemi = { workspace = true }
+servemi-spec = { workspace = true }
