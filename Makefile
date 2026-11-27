@@ -3,6 +3,8 @@
 # Requirements and design: docs/vision_requirements.md, docs/vision_design.md; the workflow is in
 # CONTRIBUTING.md; the user guide is in docs/guide/.
 #
+#   make dev           build the development environment (.venv) with every distribution and
+#                      the dev tools, from uv.lock; needs uv
 #   make hooks         turn on the git hooks that have an LLM check the documents
 #                      (CONTRIBUTING.md, "Automatic checks"); run once in every clone
 #   make docs          regenerate the generated guide pages, then build the site into site/
@@ -11,10 +13,16 @@
 #   make docs-serve    serve the guide locally with live reload
 #   make docs-test     run the guide's code blocks (Sybil); needs uv and the network
 
+UV ?= uv
 PYTHON ?= .venv/bin/python
 MKDOCS ?= .venv/bin/mkdocs
 
-.PHONY: hooks docs docs-gen docs-check docs-serve docs-test
+.PHONY: dev hooks docs docs-gen docs-check docs-serve docs-test
+
+# The workspace's single environment: every distribution, editable, and the dev group. `--locked`
+# fails instead of changing uv.lock when pyproject.toml and the lock disagree.
+dev:
+	$(UV) sync --all-packages --locked
 
 # Turn on the document checks in scripts/git-hooks/. Needs running once in
 # every clone. No fast-forward merges: they skip the merge hook. Pulls still fast-forward.
