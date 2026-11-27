@@ -62,7 +62,7 @@ kept per spec name. If the spec name isn't known, nothing is written.
 passed back) are live; every other value is a commented line with its origin (`# default`,
 `# user default`, `# extracted`, `# env`), and other `--config` files are named by a `# config:`
 line. A failed import adds every missing field as an empty key, with a `# suggested` line beside
-it when ServeMI can offer one. Uncomment a line to pin its value; a mapping whose lines are all
+it when ServeMI can offer one. Uncomment a line to pin its value (every commented line has its `#` in the first column, so deleting the `# ` leaves the line exactly where it belongs); a mapping whose lines are all
 commented is commented too, so uncomment its ancestors as well.
 
 Pass it back with `--config` (and the other config files) to reproduce the same spec, or copy it out

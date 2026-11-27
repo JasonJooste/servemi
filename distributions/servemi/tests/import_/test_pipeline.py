@@ -159,7 +159,7 @@ def test_missing_fields_exit_2_list_them_in_one_error_and_write_the_incomplete_s
     assert [p.name for p in (workspace / "examples").iterdir()] == ["features.npy"]
     suggested = (workspace / "suggested-config.yaml").read_text()
     assert "  license:" in suggested and "# missing" in suggested
-    assert "# authors: [{name: '', email: null}]" in suggested  # MVP-D-045: the shape of the list
+    assert "#   authors: [{name: '', email: null}]" in suggested  # MVP-D-045: the shape of the list
     assert "\nexamples:" in suggested
     assert f"specs/knn-model/{workspace.name}/suggested-config.yaml" in err
 
@@ -203,7 +203,10 @@ def test_the_suggested_config_has_a_header_origins_and_config_references(knn, ca
     assert lines[0].startswith("# Suggested config written by `servemi import python` at ")
     assert any(line == f"# config: {os.path.relpath(knn['config'], latest(knn['work']))}" for line in lines)
     assert "metadata:\n  version: 1.0.1\n" in text  # a flag is live
-    assert "  # tags: []" in text and "# default" in text and "# extracted" in text
+    assert not [
+        line for line in text.splitlines() if line.lstrip().startswith("#") and line[0] == " "
+    ]  # MVP-D-047
+    assert "#   tags: []" in text and "# default" in text and "# extracted" in text
     assert "#       dtype: float32" in text
     # a mapping whose leaves are all commented is commented too, so no line is half live
     assert "\nio:" not in text and "\nmodel:" not in text
@@ -545,5 +548,5 @@ def test_a_failed_import_suggests_the_python_range(knn, capsys, run, latest, knn
     code, _, _ = run(["import", "python", knn["model"], "--config", config], capsys)
     assert code == 2
     text = (latest(knn["work"]) / "suggested-config.yaml").read_text()
-    assert "  python:   " in text and '# python: ">=3.11"' in text.replace("'", '"')
+    assert "  python:   " in text and '#   python: ">=3.11"' in text.replace("'", '"')
     assert "# missing" in text and "# suggested" in text

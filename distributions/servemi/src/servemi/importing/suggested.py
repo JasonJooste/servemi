@@ -195,7 +195,7 @@ def _lines(branch: Branch, depth: int, comment_depth: int | None) -> list[str]:
         for entry in entries:
             commented = entry.commented if isinstance(entry, Leaf) else entry.all_commented()
             start = comment_depth if comment_depth is not None else (depth if commented else None)
-            lead = "  " * depth if start is None else "  " * start + "# " + "  " * (depth - start)
+            lead = "  " * depth if start is None else "# " + "  " * depth  # the `#` is always in column 0
             if isinstance(entry, Leaf):
                 text = f"{key}:" if entry.tag == "missing" else f"{key}: {format_value(entry.value)}"
                 marker = "" if entry.tag == "live" else f"# {entry.tag}"
