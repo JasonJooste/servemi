@@ -290,6 +290,7 @@ def test_the_sidecar_records_the_run(knn, capsys, latest, run):
         "entry": "knn.model:KnnModel",
         "extract_io": True,
         "return_form": None,
+        "venv": None,
     }
     assert meta["model_ref"] == str(knn["model"])
     assert meta["spec_hash"] == spec_of(workspace)["integrity"]["spec"]

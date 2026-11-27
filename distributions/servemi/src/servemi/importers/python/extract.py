@@ -14,6 +14,7 @@ import griffe
 
 from servemi.importers.python.code import skip_directory
 from servemi.importers.python.typemap import FieldInfo, TypeMapper, Unreadable, Unrepresentable
+from servemi.importers.python.venv import imported_modules, read_venv
 from servemi.importing.example_facts import Fact, PythonFact, TensorFact, observe, schema_from_value
 from servemi.importing.example_facts import Unreadable as UnreadableFact
 from servemi.interfaces import Extraction
@@ -241,6 +242,7 @@ class _Extractor:
             (Assignment(("io", "batched"), False, "default"), "a pure-Python model takes one item at a time")
         )
         out.suggestions[("environment", "python")] = ">=3.11"
+        self._suggest_environment()
 
         try:
             mapper.chain(cls)
@@ -348,6 +350,33 @@ class _Extractor:
                     names.append(name)
                     self._suggest_artifact(name, member)
         return names
+
+    def _code_files(self) -> list[Path]:
+        """The model's Python files: the ones import copies, so not a venv, a cache or a workspace."""
+        found: list[Path] = []
+        stack = [self.root]
+        while stack:
+            for entry in sorted(stack.pop().iterdir()):
+                if entry.is_dir():
+                    if not skip_directory(entry, self.skip):
+                        stack.append(entry)
+                elif entry.suffix == ".py":
+                    found.append(entry)
+        return found
+
+    def _suggest_environment(self) -> None:
+        """The Python range and the dependencies a virtual environment shows (MVP-D-046)."""
+        venv = self.settings.venv
+        if venv is None:
+            return
+        try:
+            facts = read_venv(Path(venv).expanduser(), imported_modules(self._code_files()))
+        except ValueError as error:
+            self.errors.append(f"importer.venv: {error}")
+            return
+        if facts.python and tuple(int(n) for n in facts.python[2:].split(",")[0].split(".")) >= (3, 11):
+            self.out.suggestions[("environment", "python")] = facts.python
+        self.out.suggestions[("environment", "dependencies")] = facts.dependencies
 
     def _suggest_artifact(self, name: str, member: Any) -> None:
         """A relative ``Path("weights.bin")`` default is where the author kept the file: if it is in

@@ -156,7 +156,7 @@ def test_the_settings_reference_lists_every_setting():
         "| `importer.output_form` |",
     ]:
         assert row in page
-    assert sum(line.startswith("| `") for line in page.splitlines()) == 9 + 3 + 1
+    assert sum(line.startswith("| `") for line in page.splitlines()) == 9 + 3 + 2
 
 
 def test_environment_dependent_defaults_use_the_environment_given(clean_env, tmp_path):

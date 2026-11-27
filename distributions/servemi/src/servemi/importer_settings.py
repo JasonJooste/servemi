@@ -34,6 +34,11 @@ class PythonImporterSettings(_Settings):
     return_form: Literal["model", "value", "dict"] | None = Field(
         None, description="What `predict` returns, when its annotation isn't read."
     )
+    venv: str | None = Field(
+        None,
+        description="A virtual environment of the model: its Python version and installed packages are "
+        "suggested as `environment.python` and `environment.dependencies`.",
+    )
 
 
 class MlflowImporterSettings(_Settings):
