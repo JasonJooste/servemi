@@ -225,3 +225,52 @@ def test_a_requirement_without_a_range_is_a_gap_with_a_suggestion(work, run, con
     code, _, err = run("import", "mlflow", model, "--config", config(TENSOR))
     assert code == 2 and "without a version range (numpy)" in err
     assert "numpy>=0" in (latest(work, "scaler") / "suggested-config.yaml").read_text()
+
+
+UNSIGNED = """
+metadata: {name: scaler, version: 1.0.0, description: Adds., authors: [{name: Ada}], license: MIT, source: "https://example.org/s"}
+environment: {python: ">=3.12"}
+io:
+  batched: true
+  inputs:
+    left: {kind: tensor, dtype: float32, shape: [3]}
+    right: {kind: tensor, dtype: float32, shape: [3]}
+  outputs:
+    predictions: {kind: tensor, dtype: float32, shape: [3]}
+examples:
+  - request:
+      inputs:
+        left: {dtype: float32, shape: [3], data: [1, 2, 3]}
+        right: {dtype: float32, shape: [3], data: [4, 5, 6]}
+      parameters: {}
+    response:
+      outputs:
+        predictions: {dtype: float32, shape: [3], data: [5, 7, 9]}
+"""
+
+
+def unsigned_copy(work, reference):
+    import shutil
+
+    target = work / "unsigned"
+    shutil.copytree(reference("ref-mlflow-tensor"), target)
+    text = (target / "MLmodel").read_text()
+    (target / "MLmodel").write_text(text[: text.index("signature:")] + "type_hint_from_example: false\n")
+    return target
+
+
+def test_a_model_without_a_signature_takes_its_io_from_the_config(work, run, config, reference):
+    """Gaps in the signature, a missing one included, are filled by the config (MVP-D-039)."""
+    model = unsigned_copy(work, reference)
+    code, out, err = run("import", "mlflow", model, "--config", config(UNSIGNED))
+    assert code == 0, err
+    steps = (latest(work, "scaler") / "code" / "_servemi_steps.py").read_text()
+    assert '"inputs_form": "named-tensors"' in steps
+
+
+def test_a_model_without_a_signature_and_without_inputs_in_the_config_says_what_is_missing(
+    work, run, config, reference
+):
+    model = unsigned_copy(work, reference)
+    code, out, err = run("import", "mlflow", model, "--config", config(TENSOR))
+    assert code != 0 and "io.inputs" in err

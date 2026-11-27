@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 12, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest` and `mvp-release`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 13, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release` and `mvp-mlflow-config`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1112,6 +1112,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **CI checks that need their own machine.** The two-runner comparison and the network-namespace run are `scripts/ci_checks.py` steps of `ci.yml` (MVP-V-017); the namespace needs `sudo`, which the GitHub runners have.
   - **Parameters.** The heading says that a parameter without a default must be given, since the spec allows required parameters (R-FUNC-SPEC-006); each entry shows its default when it has one.
 - **Revisit:** when a model's example is too large to put in a docstring, or when a pickle's class references need rejecting instead of aliasing (a spec change to say which modules are the model's).
+
+#### MVP-D-039 An MLflow model without a signature takes its input form from the config
+- **Implements:** R-FUNC-IMP-020, R-FUNC-IMP-004 (vision: gaps are filled by config)
+- **Context:** Many MLflow models are logged without a signature (the first real one tried, on a public DagsHub server, was). The importer already tells the user to "state the field in a config file", but the steps module needs the input form (array, data frame, column or dictionary of arrays), which only the signature gave, so a config that stated every field still failed with "state it in the signature".
+- **Options:** (a) refuse unsigned models; (b) a new importer setting `input_form`, like `output_form`; (c) derive the form from the inputs the config states.
+- **Outcome:** (c). The form follows from the config's `io.inputs`: one tensor is passed as an array, one table as a data frame, one python value as a column, several tensors as a dictionary of arrays; anything else is an error naming `io.inputs`. A setting (b) would state the same thing twice and could contradict the inputs. The signature, when there is one, still decides.
+- **Revisit:** when a model needs a form the inputs don't imply (a single tensor passed as a dictionary, say): then (b).
 
 ### Versioning
 
