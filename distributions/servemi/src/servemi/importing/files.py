@@ -1,0 +1,106 @@
+"""The files a spec points at in the model's directory: bundled artifacts and example files.
+
+Both are looked up under the model directory at the path the spec gives (a bundled artifact's
+``path``, an example's ``file``), checksummed here and copied into the workspace (``bundled/<path>``,
+``examples/…``). A level may leave ``sha256`` (and a bundled artifact's ``size``) out: they are facts
+about the file, so import reads them; a value that disagrees with the file fails (MVP-D-030).
+"""
+
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from servemi_spec import sha256_file
+from servemi_spec.models import BUNDLED_FILE_MAX, BUNDLED_TOTAL_MAX, relative_posix_path
+from servemi_spec.workspace import BUNDLED_HINT
+
+__all__ = ["FileCopy", "copy_files", "resolve_files"]
+
+
+@dataclass(frozen=True)
+class FileCopy:
+    source: Path
+    destination: str  # relative to the workspace
+
+
+def _resolve(root: Path, where: str, relative: Any, errors: list[str]) -> Path | None:
+    if not isinstance(relative, str):
+        return None  # the spec's own validation reports the type
+    try:
+        relative_posix_path(relative)
+    except ValueError as error:
+        errors.append(f"{where}: {error}")
+        return None
+    path = root / relative
+    if not path.is_file():
+        errors.append(f"{where}: {relative} is not a file in {root}")
+        return None
+    return path
+
+
+def _fill(node: dict[str, Any], key: str, value: Any, where: str, shown: str, errors: list[str]) -> None:
+    if key not in node:
+        node[key] = value
+    elif node[key] != value:
+        errors.append(f"{where}.{key}: {node[key]!r} doesn't match {shown} ({value!r})")
+
+
+def resolve_files(data: dict[str, Any], root: Path) -> tuple[list[FileCopy], list[str]]:
+    """Check and complete the file entries of the merged spec data, in place."""
+    copies: list[FileCopy] = []
+    errors: list[str] = []
+    total = 0
+
+    artifacts = data.get("artifacts")
+    for name, artifact in artifacts.items() if isinstance(artifacts, dict) else []:
+        if not (isinstance(artifact, dict) and artifact.get("source") == "bundled"):
+            continue
+        where = f"artifacts.{name}"
+        path = _resolve(root, f"{where}.path", artifact.get("path"), errors)
+        if path is None:
+            continue
+        shown = f"the file {artifact['path']}"
+        _fill(artifact, "sha256", sha256_file(path), where, shown, errors)
+        _fill(artifact, "size", path.stat().st_size, where, shown, errors)
+        total += path.stat().st_size
+        copies.append(FileCopy(path, f"bundled/{artifact['path']}"))
+
+    examples = data.get("examples")
+    for number, example in enumerate(examples if isinstance(examples, list) else []):
+        for section, key in (("request", "inputs"), ("response", "outputs")):
+            values = (example.get(section) or {}).get(key) if isinstance(example, dict) else None
+            if not isinstance(values, dict) or not isinstance(example.get(section), dict):
+                continue
+            for name, value in values.items():
+                if not (isinstance(value, dict) and "file" in value and set(value) <= {"file", "sha256"}):
+                    continue
+                where = f"examples[{number}].{section}.{key}.{name}"
+                path = _resolve(root, f"{where}.file", value["file"], errors)
+                if path is None:
+                    continue
+                size = path.stat().st_size
+                if size > BUNDLED_FILE_MAX:
+                    errors.append(
+                        f"{where}.file: {value['file']} is {size} bytes "
+                        f"(expected at most {BUNDLED_FILE_MAX // 2**20} MiB); {BUNDLED_HINT}"
+                    )
+                    continue
+                _fill(value, "sha256", sha256_file(path), where, f"the file {value['file']}", errors)
+                total += size
+                copies.append(FileCopy(path, value["file"]))
+    if total > BUNDLED_TOTAL_MAX:
+        errors.append(
+            f"artifacts: bundled and example files total {total} bytes "
+            f"(expected at most {BUNDLED_TOTAL_MAX // 2**20} MiB in all); {BUNDLED_HINT}"
+        )
+    return copies, errors
+
+
+def copy_files(copies: list[FileCopy], workspace: Path) -> None:
+    for item in copies:
+        target = workspace / item.destination
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(item.source, target)

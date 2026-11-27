@@ -48,11 +48,25 @@ def merge(levels: Sequence[Level]) -> Merged:
         raise ServemiError(error.errors) from None
 
 
-def build_spec(data: dict[str, Any]) -> Spec:
-    """Validate merged spec data; every problem at once, each naming its field (R-INT-004)."""
+def build_spec_checked(
+    data: dict[str, Any],
+) -> tuple[Spec | None, list[tuple[tuple[str | int, ...], str, str]]]:
+    """Validate merged spec data. Returns the spec, or None and every problem at once as
+    ``(location, pydantic error type, message)``, each message naming its field (R-INT-004)."""
     try:
         with using(data):
             built = SpecBuilder()
     except ValidationError as error:
-        raise ServemiError(format_errors(error)) from None
-    return Spec.model_validate(built.model_dump(by_alias=True, exclude_unset=True))
+        lines = format_errors(error)
+        return None, [
+            (tuple(item["loc"]), item["type"], line) for item, line in zip(error.errors(), lines, strict=True)
+        ]
+    return Spec.model_validate(built.model_dump(by_alias=True, exclude_unset=True)), []
+
+
+def build_spec(data: dict[str, Any]) -> Spec:
+    """Validate merged spec data; every problem at once, each naming its field (R-INT-004)."""
+    spec, problems = build_spec_checked(data)
+    if spec is None:
+        raise ServemiError([line for _, _, line in problems])
+    return spec
