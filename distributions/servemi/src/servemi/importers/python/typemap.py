@@ -13,6 +13,7 @@ of problem are kept apart:
 from __future__ import annotations
 
 import ast
+import builtins
 import inspect
 import re
 from dataclasses import dataclass, field
@@ -305,7 +306,7 @@ class TypeMapper:
             return self.schema(target.value)
         if isinstance(target, griffe.TypeAlias):
             return self.schema(target.value)
-        if target is None and "." not in str(path) and path not in _SCALARS:
+        if target is None and "." not in str(path) and not hasattr(builtins, str(path)):
             raise Unreadable(f"the name `{expr}` doesn't resolve to a class in the code")
         raise Unrepresentable(f"the type `{expr}` isn't one a spec can express")
 
