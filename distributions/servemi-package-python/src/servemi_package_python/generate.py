@@ -49,7 +49,7 @@ BASE_DEPENDENCIES = (
     "ruamel.yaml>=0.18,<0.19",
 )
 TENSOR_DEPENDENCIES = ("numpy>=1.26", "numpydantic>=1.6,<2")
-TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.21,<1")
+TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.24,<1")
 
 #: Runtime files copied byte for byte, by the name they get in the package: (name, source module, file).
 RUNTIME_FILES = (
@@ -353,11 +353,14 @@ def generate_source(
             **common,
             env_prefix=config.package.env_prefix,
             spec_name=spec.name,
+            steps=spec.model.code.steps,
+            batched=spec.io.batched,
             inference_args=ctx.inference_args_config,
             inference_args_required=any(
                 "default" not in schema for n, schema in spec.model.inference_args.items() if n != "device"
             ),
         ),
+        root / "tests" / "__init__.py": "",
         root / "tests" / "test_examples.py": env.get_template("test_examples.py.j2").render(
             **common, examples=[e.name for e in spec.examples]
         ),

@@ -173,7 +173,7 @@ def test_pyproject(workspaces, generate):
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == all_dependencies(spec)
     assert (
-        "numpydantic>=1.6,<2" in project["dependencies"] and "pandera>=0.21,<1" not in project["dependencies"]
+        "numpydantic>=1.6,<2" in project["dependencies"] and "pandera>=0.24,<1" not in project["dependencies"]
     )
     assert project["scripts"] == {"knn-model": "knn_model._cli:main"}
     assert project["optional-dependencies"]["pinned"] == ["numpy==2.5.5", "Pydantic==2.14.4"]
@@ -186,7 +186,7 @@ def test_pyproject(workspaces, generate):
 def test_a_table_model_depends_on_pandas_and_pandera(workspaces, generate):
     spec, _, out = generate(workspaces("table-model"))
     dependencies = tomllib.loads((out / "pyproject.toml").read_text())["project"]["dependencies"]
-    assert "pandas>=2.1" in dependencies and "pandera>=0.21,<1" in dependencies
+    assert "pandas>=2.1" in dependencies and "pandera>=0.24,<1" in dependencies
     assert "numpydantic>=1.6,<2" in dependencies  # this spec also has a tensor field
     assert all_dependencies(spec) == dependencies
 

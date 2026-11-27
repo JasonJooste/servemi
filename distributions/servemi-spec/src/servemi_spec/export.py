@@ -117,7 +117,10 @@ def field_schema(field: IOField, *, batch: bool) -> dict[str, Any]:
     if field.kind == "tensor":
         return _tensor_schema(field, batch=batch)  # type: ignore[arg-type]
     item = _row_schema(field) if field.kind == "table" else dict(field.schema_)  # type: ignore[union-attr]
-    return {"type": "array", "items": item} if batch else item
+    if not batch:
+        return item
+    # a batch has at least one item, as a tensor's batch dimension does
+    return {"type": "array", "items": item, "minItems": 1}
 
 
 def parameter_schema(schema: Mapping[str, Any]) -> dict[str, Any]:

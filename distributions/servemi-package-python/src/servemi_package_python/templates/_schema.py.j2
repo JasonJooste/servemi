@@ -24,7 +24,11 @@ class _Closed(BaseModel):
     """Every model is closed: an unknown key is an error (R-FUNC-SPEC-015)."""
 
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, arbitrary_types_allowed=True, protected_namespaces=()
+        extra="forbid",
+        populate_by_name=True,
+        arbitrary_types_allowed=True,
+        protected_namespaces=(),
+        ser_json_inf_nan="constants",
     )
 
 

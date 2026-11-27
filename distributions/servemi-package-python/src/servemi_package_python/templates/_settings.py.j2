@@ -9,13 +9,26 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ._config import PackageSettings
 
-__all__ = ["ENV_PREFIX", "MODULE", "PACKAGE", "VERSION", "{{ wrapper }}Config"]
+__all__ = [
+    "BATCHED",
+    "ENV_PREFIX",
+    "MODULE",
+    "PACKAGE",
+    "SPEC_NAME",
+    "STEPS",
+    "VERSION",
+    "WRAPPER",
+    "{{ wrapper }}Config",
+]
 
 PACKAGE = {{ package | tojson }}
 MODULE = {{ module | tojson }}
 VERSION = {{ version | tojson }}
 ENV_PREFIX = {{ env_prefix | tojson }}
 SPEC_NAME = {{ spec_name | tojson }}
+WRAPPER = {{ wrapper | tojson }}
+STEPS = {{ steps | tojson }}
+BATCHED = {{ batched }}
 
 
 class InferenceArgsConfig(BaseModel):
