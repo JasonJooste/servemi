@@ -20,11 +20,9 @@ def test_the_lock_request_has_every_dependency_and_the_lowest_admitted_python(wo
     assert request.python.startswith("3.12")
 
 
-def test_the_test_command_waits_for_feature_7(workspaces, generate, tmp_path):
-    from servemi.errors import ServemiError
-
-    with pytest.raises(ServemiError, match="feature 7"):
-        PACKAGER().test(tmp_path, tmp_path)
+def test_a_file_that_is_not_a_wheel_is_not_tested(tmp_path):
+    outcome = PACKAGER().test(tmp_path / "x.deb", tmp_path)
+    assert outcome.status == "not-tested" and "not x.deb" in outcome.reason
 
 
 @pytest.fixture

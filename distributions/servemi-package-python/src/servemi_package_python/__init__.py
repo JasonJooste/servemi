@@ -53,8 +53,12 @@ class PythonPackager:
             raise ServemiError("uv build produced no wheel", exit_code=EXIT_ENVIRONMENT)
         return built
 
-    def test(self, distributable: Path, run: Path) -> TestOutcome:
-        raise ServemiError("`servemi package test` arrives in feature 7", exit_code=EXIT_ENVIRONMENT)
+    def test(self, distributable: Path, run: Path, *, artifact_cache: Path | None = None) -> TestOutcome:
+        from servemi_package_python.testing import check_wheel
+
+        if distributable.suffix != ".whl":
+            return TestOutcome("not-tested", f"the python packager tests wheels, not {distributable.name}")
+        return check_wheel(distributable, run, artifact_cache=artifact_cache)
 
 
 PACKAGER = PythonPackager
