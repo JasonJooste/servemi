@@ -77,6 +77,12 @@ class PythonImporter:
         artifacts = spec_data.get("artifacts")
         if not isinstance(artifacts, dict):
             return []
+        if "artifact_paths" not in shape.init_params and artifacts:
+            return [
+                f"artifacts: the spec lists {', '.join(artifacts)}, but the class's `__init__` doesn't take "
+                "`artifact_paths`, so the model can't reach them: declare "
+                "`__init__(self, artifact_paths, inference_args)` and load the files from `artifact_paths`"
+            ]
         return [
             f"artifacts.{name}: the code's `artifact_paths` has no field `{name}` "
             f"(expected one of {', '.join(shape.artifact_names) or 'none'})"

@@ -474,3 +474,33 @@ class M:
     )
     assert code != 0
     assert "io.inputs.x" in err and "isn't a fixed size" in err and "state its name, min and max" in err
+
+
+def test_artifacts_with_an_init_that_doesnt_take_artifact_paths_say_what_to_declare(work, capsys, do_import):
+    """MVP-D-042: a model that lists artifacts but can't receive them is told the signature."""
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+class M:
+    def __init__(self, inference_args): ...
+
+    def predict(self, {TENSOR_X}) -> NDArray[Shape["3"], Float32]: ...
+""",
+            "weights.bin": "w",
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        "--artifacts.weights.source",
+        "bundled",
+        "--artifacts.weights.path",
+        "weights.bin",
+        capsys=capsys,
+    )
+    assert code == 2
+    assert "doesn't take `artifact_paths`" in err
+    assert "__init__(self, artifact_paths, inference_args)" in err
