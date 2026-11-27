@@ -91,7 +91,7 @@ class Importer(Protocol):
 class LockRequest:
     """One lock a packager needs (MVP-V-007): the file it is written to, and its resolution inputs."""
 
-    filename: str  # ``pylock.toml``, ``pylock-rest.toml``
+    filename: str  # ``pylock.toml``, ``pylock.rest.toml``
     dependencies: tuple[str, ...]
     python: str  # the lowest patch release of the target minor version the spec admits
     index: str | None

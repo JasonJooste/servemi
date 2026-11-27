@@ -14,7 +14,18 @@ from packaging.version import Version
 from servemi.errors import EXIT_ENVIRONMENT, ServemiError
 from servemi.package_config import DebConfig
 
-__all__ = ["EPOCH", "UV_SHA256", "UV_VERSION", "build_deb", "deb_filename", "deb_version", "write_tree"]
+__all__ = [
+    "EPOCH",
+    "UV_SHA256",
+    "UV_VERSION",
+    "build_deb",
+    "deb_filename",
+    "deb_version",
+    "description_field",
+    "environment",
+    "write_file",
+    "write_tree",
+]
 
 TEMPLATES = Path(__file__).parent / "templates"
 UV_VERSION = "0.13.10"  # the uv release postinst downloads (MVP-D-020)
@@ -44,9 +55,10 @@ def deb_filename(package: str, version: str) -> str:
     return f"{package}_{deb_version(version)}_amd64.deb"
 
 
-def _environment() -> Environment:
+def environment(*more: Path) -> Environment:
+    """The Jinja environment of this distribution's templates (and of ``more``, which may include them)."""
     return Environment(
-        loader=FileSystemLoader(TEMPLATES),
+        loader=FileSystemLoader([*more, TEMPLATES]),
         undefined=StrictUndefined,
         keep_trailing_newline=True,
         trim_blocks=True,
@@ -55,14 +67,14 @@ def _environment() -> Environment:
     )
 
 
-def _description(summary: str, root: str) -> str:
+def description_field(summary: str, interfaces: str) -> str:
     lines = [line.rstrip() for line in summary.strip().splitlines()]
     head = (lines[0] if lines else "a model").strip()[:78]
-    body = [*lines[1:], "", *INTERFACES.format(root=root).splitlines()]
+    body = [*lines[1:], "", *interfaces.splitlines()]
     return "\n".join([head, *((" " + line) if line.strip() else " ." for line in body)])
 
 
-def _write(path: Path, text: str | bytes, mode: int = 0o644) -> None:
+def write_file(path: Path, text: str | bytes, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
     path.chmod(mode)
@@ -85,14 +97,23 @@ def write_tree(
         shutil.rmtree(tree)
     package = config.package.name
     root = config.deb.install_root
-    env = _environment()
-    common = {"package": package, "version": config.package.version, "root": root}
+    env = environment()
+    common = {
+        "package": package,
+        "version": config.package.version,
+        "root": root,
+        "lock_file": "pylock.toml",
+        "hint": (
+            f"To use the model from Python, install the {package} Python package (the wheel) into an "
+            f"environment of your own; {package} supports its command line and serve sessions only."
+        ),
+    }
     sources = config.deb.package_source
     wheels = (sources.wheels or "").removeprefix("file://")
-    _write(tree / "DEBIAN" / "postinst", env.get_template("postinst.j2").render(**common), 0o755)
-    _write(tree / "DEBIAN" / "prerm", env.get_template("prerm.j2").render(**common), 0o755)
-    _write(tree / "DEBIAN" / "postrm", env.get_template("postrm.j2").render(**common), 0o755)
-    _write(
+    write_file(tree / "DEBIAN" / "postinst", env.get_template("postinst.j2").render(**common), 0o755)
+    write_file(tree / "DEBIAN" / "prerm", env.get_template("prerm.j2").render(**common), 0o755)
+    write_file(tree / "DEBIAN" / "postrm", env.get_template("postrm.j2").render(**common), 0o755)
+    write_file(
         tree / root.lstrip("/") / "share" / "install.env",
         env.get_template("install.env.j2").render(
             uv_version=UV_VERSION,
@@ -102,10 +123,10 @@ def write_tree(
             wheels=wheels,
         ),
     )
-    _write(tree / root.lstrip("/") / "share" / "pylock.toml", lock.read_bytes())
+    write_file(tree / root.lstrip("/") / "share" / "pylock.toml", lock.read_bytes())
     doc = tree / "usr" / "share" / "doc" / package
-    _write(doc / "README.md", readme.read_bytes())
-    _write(
+    write_file(doc / "README.md", readme.read_bytes())
+    write_file(
         doc / "copyright",
         env.get_template("copyright.j2").render(
             package=package, license=license, authors=authors or [package], source=source
@@ -121,9 +142,9 @@ def write_tree(
         "Priority": "optional",
         "Installed-Size": str(-(-size // 1024)),
         "Depends": "ca-certificates, curl",
-        "Description": _description(description, root),
+        "Description": description_field(description, INTERFACES.format(root=root)),
     }
-    _write(tree / "DEBIAN" / "control", "".join(f"{k}: {v}\n" for k, v in control.items()))
+    write_file(tree / "DEBIAN" / "control", "".join(f"{k}: {v}\n" for k, v in control.items()))
     for directory in [tree, *(p for p in tree.rglob("*") if p.is_dir())]:
         directory.chmod(0o755)
 

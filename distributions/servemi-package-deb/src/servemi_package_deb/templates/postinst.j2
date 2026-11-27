@@ -10,24 +10,7 @@ PACKAGE={{ package }}
 VERSION={{ version }}
 . "$ROOT/share/install.env"
 
-mkdir -p "$ROOT/bin"
-UV="$ROOT/bin/uv"
-if [ ! -x "$UV" ] || [ "$("$UV" --version | cut -d' ' -f2)" != "$UV_VERSION" ]; then
-    work="$(mktemp -d)"
-    trap 'rm -rf "$work"' EXIT
-    curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz" \
-        -o "$work/uv.tar.gz"
-    echo "$UV_SHA256  $work/uv.tar.gz" | sha256sum -c - >/dev/null
-    tar -xzf "$work/uv.tar.gz" -C "$work" --strip-components=1
-    install -m 0755 "$work/uv" "$UV"
-fi
-
-export UV_PYTHON_INSTALL_BIN=0 UV_NO_PROGRESS=1
-rm -rf "$ROOT/python"
-"$UV" python install "$PYTHON" --install-dir "$ROOT/python" --no-bin
-PY="$(ls "$ROOT"/python/*/bin/python3 | head -n 1)"
-
-"$UV" pip install --python "$PY" --break-system-packages -r "$ROOT/share/pylock.toml"
+{% include "_interpreter.j2" %}
 if [ -n "${SERVEMI_DEB_WHEELS:-}" ]; then
     "$UV" pip install --python "$PY" --break-system-packages --no-deps --no-index \
         --find-links "$SERVEMI_DEB_WHEELS" "$PACKAGE==$VERSION"
@@ -39,15 +22,7 @@ else
         --find-links "$SOURCE_WHEELS" "$PACKAGE==$VERSION"
 fi
 
-# the interpreter belongs to the package: nothing else installs into it (PEP 668, R-FUNC-PKG-017);
-# this replaces the marker uv puts there, which doesn't say whose interpreter it is
-stdlib="$("$PY" -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
-cat > "$stdlib/EXTERNALLY-MANAGED" <<MARKER
-[externally-managed]
-Error=This Python belongs to the $PACKAGE package and can't be installed into.
- To use the model from Python, install the $PACKAGE Python package (the wheel) into an
- environment of your own; $PACKAGE supports its command line and serve sessions only.
-MARKER
+{% include "_marker.j2" %}
 
 if [ ! -e "/etc/$PACKAGE/config.yaml" ]; then
     mkdir -p "/etc/$PACKAGE"

@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 10, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow` and `mvp-deb`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 11, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb` and `mvp-rest`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -487,7 +487,7 @@ Within one level, two assignments whose paths are equal or one is a prefix of th
 2 run       packages/<spec name>/<packager>/<UTC timestamp>/ ; packages/.gitignore
 3 config    levels → package-config.yaml (+ integrity), suggested-package-config.yaml,
             package-config-provenance.yaml (meta + spec: {name, hash})
-4 lock      per LockRequest: reuse, --lock, or resolve → pylock.toml (rest also pylock-rest.toml)
+4 lock      per LockRequest: reuse, --lock, or resolve → pylock.toml (rest also pylock.rest.toml)
 5 generate  packager.generate → src/   (python; deb adds src/deb/; rest adds src/rest/)
 6 assemble  packager.assemble → dist/
 ```
@@ -598,7 +598,7 @@ Relative imports and imports of other modules are left alone. The rewriter edits
 
 | Direction | Type | Body |
 |-----------|------|------|
-| server → client | `ready` | `{"wire_format": "1", "package": "<pkg>", "version": "<v>"}` |
+| server → client | `ready` | `{"wire_format": "1", "package": "<pkg>", "version": "<v>", "metadata": {…}}`, where `metadata` is what `--version` shows, as the wrapper's `metadata()` gives it (MVP-D-037) |
 | client → server | `predict`, `predict_batch` | a request, single or batch form (MVP-V-012) |
 | server → client | `result` | a response, same form as the request |
 | server → client | `error` | an error document; after a load error, the server exits with 3 or 4 (1 for an internal failure) |
@@ -693,9 +693,9 @@ Paths below use the default `deb.install_root`, `/opt/<pkg>`; a configured one r
 - **Viewpoint:** Composition + Interface
 - **Details:** vision V-008, D-042, D-046
 - **Implements:** R-FUNC-PKG-009, R-INT-024, R-SEC-003, R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002
-- **Representation:** a REST run's `dist/` holds the model wheel, the model deb and `<rest>_<debversion>_amd64.deb` (MVP-D-022). The REST deb `Depends: <pkg> (= <v>)`, has its own private interpreter under `/opt/<rest>/python/`, set up as the model deb's (MVP-V-014) from `pylock-rest.toml` (FastAPI, uvicorn, pydantic, pydantic-settings, ruamel.yaml, and numpy, numpydantic, pandas and Pandera only when the IO needs them, never the model's dependencies), and ships its app code under `/opt/<rest>/app/`: `app.py` (T), `_schema.py` (T, the same template as the model package), `_settings.py` (T, the REST settings class), and `_config.py`, `_yamlconf.py`, `_wire.py`, `_wire_tensor.py` and `_wire_table.py` as the IO needs, and `session.py` (R). Its settings are loaded like a package's (MVP-V-006, MVP-D-025), unknown `<REST_PREFIX>__…` variables included. It installs `<rest>.service` (systemd) without enabling it, and `/usr/bin/<rest>` (runs the server in the foreground).
+- **Representation:** a REST run's `dist/` holds the model wheel, the model deb and `<rest>_<debversion>_amd64.deb` (MVP-D-022). The REST deb `Depends: <pkg> (= <debversion>), ca-certificates, curl`, has its own private interpreter under `/opt/<rest>/python/`, set up as the model deb's (MVP-V-014) from `pylock.rest.toml` (FastAPI, uvicorn, pydantic, pydantic-settings, ruamel.yaml, and numpy, numpydantic, pandas and Pandera only when the IO needs them, never the model's dependencies), and ships its app code under `/opt/<rest>/app/`: `app.py` (T), `_schema.py` (T, the same template as the model package), `_settings.py` (T, the REST settings class), and `_config.py`, `_yamlconf.py`, `_wire.py`, `_wire_tensor.py` and `_wire_table.py` as the IO needs, `__init__.py` and `__main__.py`, and `session.py` (R); the REST packager is `servemi_package_rest` (a subclass of the deb packager, MVP-D-037). Its settings are loaded like a package's (MVP-V-006, MVP-D-025), unknown `<REST_PREFIX>__…` variables included. It installs `<rest>.service` (systemd) without enabling it, and `/usr/bin/<rest>` (runs the server in the foreground).
 
-Settings (`<REST_PREFIX>__…`, `rest.env_prefix`, `/etc/<rest>/config.yaml`): `host` (`127.0.0.1`), `port` (`8000`), `model_command` (`["/usr/bin/<pkg>", "serve", "--stdio"]`), `log.*`. At start-up a thread starts the session; until the `ready` frame, `/health` and the predict routes answer 503. An `asyncio.Lock` serialises requests. If the session exits, the request gets 503 (`environment_error`, the exit code in the message) and the next request starts a new session. Validation errors are returned as the wire error document with status 422, replacing FastAPI's default body.
+Settings (`<REST_PREFIX>__…`, `rest.env_prefix`, `/etc/<rest>/config.yaml`): `host` (`127.0.0.1`), `port` (`8000`), `model_command` (`["/usr/bin/<pkg>", "serve", "--stdio"]`), `log.*`. At start-up the session is started in the background; until the `ready` frame, `/health` and the predict routes answer 503. An `asyncio.Lock` serialises requests, and one worker thread does everything with the session (MVP-D-037). `GET /metadata` returns the `metadata` of the `ready` frame. If the session exits, the request gets 503 (`environment_error`, the exit code in the message) and the next request starts a new session. Validation errors are returned as the wire error document with status 422, replacing FastAPI's default body.
 
 ### MVP-V-016 Archive
 - **Viewpoint:** Information + Interface
@@ -1080,6 +1080,20 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **The test.** The container is `ubuntu:24.04` under docker, or podman when there is no docker; a runtime counts only when `<runtime> info` succeeds. The run's `dist/` is mounted read-only at `/dist` and ServeMI's artifact cache read-only at `/servemi-artifacts`; `/etc/<pkg>/config.yaml` is written with `artifacts_dir` and `artifact_sources` before `SERVEMI_DEB_WHEELS=/dist apt-get install -y /dist/<deb>`, then `<pkg> test` runs. Its exit code and `PASS`/`FAIL` lines give the result as for a wheel; a container that exits otherwise is not tested, with the last stderr line as the reason (a failed image pull included); an hour is the longest it may take.
   - **Publishing.** A deb goes into `apt/` after the same checks as a wheel. It has no manifest of its own, so the artifact checks and the mirroring use the manifest of the one wheel in the same `dist/`; a deb with no such wheel is refused (exit 2). A deb adds nothing to `simple/`.
 - **Revisit:** when the deb must not download uv in postinst (a uv deb in noble, or the apt repository of P3, MVP-D-020); when the test must run on a second release or architecture; and when the apt repository is signed (vision OPEN-002), which adds a key and replaces `[trusted=yes]`.
+
+#### MVP-D-037 Details settled while building the REST packager
+- **Implements:** R-FUNC-PKG-004, R-FUNC-PKG-009, R-FUNC-PKG-016, R-INT-024, R-OBS-002, R-REL-001, R-SEC-003
+- **Context:** MVP-V-015 gives the REST deb and its settings; building it left open where `/metadata` gets its content, how the server checks requests, how OpenAPI gets ServeMI's schemas, and how a test container is driven.
+- **Options:** for **`/metadata`**: (a) the `ready` frame carries the model's metadata; (b) the REST app runs `<pkg> --version` once; (c) the REST packager bakes it in at generation. For **validation**: (i) the REST app checks requests with the generated models and forwards the bytes; (ii) it forwards everything and maps the session's error. For **OpenAPI**: (x) the routes declare the models as FastAPI body types; (y) the routes take the raw body and the document is given the models' JSON Schemas.
+- **Outcome:** (a), (i) and (y).
+  - **`/metadata`.** The session's `ready` frame gains `metadata` (the dict of the wrapper's `metadata()`, the same one `--version` prints), so the REST server shows what the installed model says without a second process and cannot differ from it. This amends MVP-V-010's `ready` body.
+  - **Validation.** The server holds the same `_schema.py` as the model package and decodes each body with `codec.decode`; an invalid one is answered with 422 and the wire error document (the paths of every failing field) and never reaches the session. A valid body goes to the session as received and its `result` or `error` frame goes back as received; `invalid_input` is 422, `model_error` and `internal_error` 500, `environment_error` 503.
+  - **OpenAPI.** Routes take the raw body, so FastAPI would otherwise document an opaque body: the routes' `requestBody` and responses are references to `#/components/schemas/<model>`, and the document's `components.schemas` is filled from pydantic's `models_json_schema` with that reference template. A test checks the entries equal each model's exported schema. An `ErrorDocument` schema describes the 422, 500 and 503 bodies.
+  - **One thread for the session.** The model process asks to die with its parent (`PR_SET_PDEATHSIG`, MVP-V-010), and Linux counts the parent as the thread that spawned it. A session started on a short-lived thread was killed with it: the first real request got "serve session exited (code -15)". One worker thread therefore starts, uses and closes every session, which also serialises the calls. The stand-in session of the tests sets the same death signal.
+  - **States.** `loading` until `ready`; `ready`; `exited` after a session ends mid-request (that request is 503 "serve session exited (code n)", the next starts a new session); `failed` when the start gave an `error` frame or no frame (`/health` is 503 with the reason, the next request tries again).
+  - **Lock and tree.** `lock_requests` returns the model's `pylock.toml` and `pylock.rest.toml`, whose name uv accepts only in the form `pylock.<name>.toml`; its requirements are the generated runtime's for the IO kinds, `fastapi>=0.115,<1` and `uvicorn>=0.32,<1`. `Depends` is `<pkg> (= <debversion>), ca-certificates, curl`. The REST deb reuses the model deb's interpreter, marker, `prerm`, `postrm` and copyright templates (`_interpreter.j2` and `_marker.j2` were split out of `postinst.j2`), writes `/usr/bin/<rest>` (a launcher that runs `python -m app` with `PYTHONPATH=/opt/<rest>`), keeps `/etc/<rest>/config.yaml` if present and installs `<rest>.service` (`DynamicUser=yes`), never enabled.
+  - **The test.** Done as the deb's (MVP-D-036): a noble container with the run's `dist/` mounted, the model's config written first, `host: 0.0.0.0` for the REST server, both debs installed, and the server started as the container's command. The test client polls `/health` (half an hour at most), posts each example of the model's wheel to `/predict` from the host through a published loopback port, compares with the example's tolerance, and checks `/metadata` names the package. The e2e test also checks the install, that the unit is not enabled, that REST and the command line give the same answer, 422 for an invalid request, and purge.
+- **Revisit:** when the server must run several requests at once (a pool of sessions), serve TLS or authenticate (vision P3), or stream results.
 
 ### Versioning
 

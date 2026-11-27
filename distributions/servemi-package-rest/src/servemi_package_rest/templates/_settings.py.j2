@@ -1,0 +1,30 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""The settings of {{ package }} (generated, do not edit)."""
+
+from __future__ import annotations
+
+from typing import ClassVar
+
+from pydantic import Field
+
+from ._config import PackageSettings
+
+__all__ = ["ENV_PREFIX", "MODEL_PACKAGE", "PACKAGE", "VERSION", "RestConfig"]
+
+PACKAGE = {{ package | tojson }}
+VERSION = {{ version | tojson }}
+ENV_PREFIX = {{ env_prefix | tojson }}
+MODEL_PACKAGE = {{ model_package | tojson }}
+
+
+class RestConfig(PackageSettings):
+    """The configuration of {{ package }}: where it listens and how it reaches the model."""
+
+    settable: ClassVar[frozenset[str]] = frozenset({"host", "port", "model_command", "log", "env"})
+
+    package: str = PACKAGE
+    version: str = VERSION
+    env_prefix: str = ENV_PREFIX
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+    model_command: list[str] = Field(default_factory=lambda: {{ model_command | tojson }})

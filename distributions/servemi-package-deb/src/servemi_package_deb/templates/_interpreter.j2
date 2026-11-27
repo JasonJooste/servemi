@@ -1,0 +1,19 @@
+{# SPDX-License-Identifier: MIT-0 #}
+mkdir -p "$ROOT/bin"
+UV="$ROOT/bin/uv"
+if [ ! -x "$UV" ] || [ "$("$UV" --version | cut -d' ' -f2)" != "$UV_VERSION" ]; then
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz" \
+        -o "$work/uv.tar.gz"
+    echo "$UV_SHA256  $work/uv.tar.gz" | sha256sum -c - >/dev/null
+    tar -xzf "$work/uv.tar.gz" -C "$work" --strip-components=1
+    install -m 0755 "$work/uv" "$UV"
+fi
+
+export UV_PYTHON_INSTALL_BIN=0 UV_NO_PROGRESS=1
+rm -rf "$ROOT/python"
+"$UV" python install "$PYTHON" --install-dir "$ROOT/python" --no-bin
+PY="$(ls "$ROOT"/python/*/bin/python3 | head -n 1)"
+
+"$UV" pip install --python "$PY" --break-system-packages -r "$ROOT/share/{{ lock_file }}"
