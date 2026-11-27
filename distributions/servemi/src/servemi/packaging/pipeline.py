@@ -65,6 +65,7 @@ class PackageRequest:
     settings: ServemiSettings
     environ: Mapping[str, str]
     stdout: Any = field(default_factory=lambda: sys.stdout)
+    outcome: dict[str, Any] = field(default_factory=dict)  # filled in: ``run`` and ``built``
 
 
 def workspace_of(path: Path) -> Path:
@@ -205,6 +206,7 @@ def _run(
     dist = run / "dist"
     dist.mkdir()
     built = packager.assemble(src, dist)
+    request.outcome.update(run=run, built=built)
     request.stdout.write(f"packaged {name} ({packager.name}) into {_display(run)}\n")
     for path in built:
         request.stdout.write(f"  {_display(path)}\n")

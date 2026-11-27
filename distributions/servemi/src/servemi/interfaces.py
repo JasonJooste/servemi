@@ -151,5 +151,6 @@ class Packager(Protocol):
     def assemble(self, src: Path, dist: Path) -> list[Path]:
         """Build the distributables from ``src`` into ``dist``; returns their paths."""
 
-    def test(self, distributable: Path, run: Path) -> TestOutcome:
-        """Install the distributable in a clean environment and run its examples (MVP-V-011)."""
+    def test(self, distributable: Path, run: Path, *, artifact_cache: Path | None = None) -> TestOutcome:
+        """Install the distributable in a clean environment and run its examples (MVP-V-011);
+        ``artifact_cache`` is the directory of ServeMI's artifact cache (MVP-D-014)."""

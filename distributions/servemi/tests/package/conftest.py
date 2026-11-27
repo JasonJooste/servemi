@@ -8,7 +8,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from servemi.interfaces import LockRequest, Sidecars
+from servemi.interfaces import LockRequest, Sidecars, TestOutcome
 from servemi.package_config import PythonConfig
 from servemi.packaging import lock as lock_module
 
@@ -21,6 +21,8 @@ class FakePackager:
     config_model = PythonConfig
     calls: ClassVar[list[dict[str, Any]]] = []
     fail_assemble: ClassVar[bool] = False
+    tested: ClassVar[list[Any]] = []
+    outcome: ClassVar[Any] = None
 
     def config_defaults(self, spec):
         if self.name == "deb":  # what the real deb packager's defaults are (MVP-V-003)
@@ -43,8 +45,9 @@ class FakePackager:
         wheel.write_bytes(b"wheel")
         return [wheel]
 
-    def test(self, distributable, run):
-        raise NotImplementedError
+    def test(self, distributable, run, *, artifact_cache=None):
+        self.tested.append((distributable, run, artifact_cache))
+        return self.outcome
 
 
 @pytest.fixture
@@ -52,6 +55,8 @@ def fake(monkeypatch):
     """The fake packager, and a resolver that counts instead of calling uv."""
     FakePackager.calls = []
     FakePackager.fail_assemble = False
+    FakePackager.tested = []
+    FakePackager.outcome = TestOutcome("passed", examples=(("first", "passed"),))
     resolved: list[LockRequest] = []
 
     def resolve(request: LockRequest, target: Path) -> None:
@@ -60,6 +65,7 @@ def fake(monkeypatch):
         target.write_text("lock-version = '1.0'\n" + lock_module._table(request, digest), encoding="utf-8")
 
     monkeypatch.setattr("servemi.packaging.pipeline.load_packager", lambda name: FakePackager())
+    monkeypatch.setattr("servemi.packaging.testing.load_packager", lambda name: FakePackager())
     monkeypatch.setattr(lock_module, "resolve", resolve)
     return SimpleNamespace(resolved=resolved, packager=FakePackager)
 

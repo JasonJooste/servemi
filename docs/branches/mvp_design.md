@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 6, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package` and `mvp-runtime`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 7, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime` and `mvp-test`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -328,7 +328,7 @@ class Packager(Protocol):
     def generate(self, spec: Spec, workspace: Path, config: PackageConfig,
                  locks: dict[str, Path], sidecars: Sidecars, out: Path) -> None: ...
     def assemble(self, src: Path, dist: Path) -> list[Path]: ...
-    def test(self, distributable: Path, run: Path) -> TestOutcome: ...   # MVP-V-011
+    def test(self, distributable: Path, run: Path, *, artifact_cache: Path | None = None) -> TestOutcome: ...   # MVP-V-011
 
 class Codec(Protocol):                               # servemi_codecs; the JSON codec is the only one
     media_type: ClassVar[str]                        # "application/json"
@@ -610,7 +610,7 @@ One response per request, in order; a malformed header is answered with an `erro
 - **Implements:** R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-REPO-005
 - **Representation:**
 
-Before installing, the run's `package-config.yaml` is checked against its integrity block (R-FUNC-CFG-004). For a **wheel**: a temporary directory; `uv venv --python <target> venv`; install from the run's `pylock.toml` (MVP-D-019), then `uv pip install --no-deps <wheel>`; `venv/bin/<pkg> fetch` with a fresh `--artifacts-dir` and ServeMI's artifact cache as `artifact_sources` (MVP-D-014); `venv/bin/<pkg> test`, whose `PASS <name>`/`FAIL <name>` lines and exit code give the result. For a **deb**: `docker run --rm ubuntu:24.04` with the run's `dist/` mounted, `apt-get install -y /dist/<pkg>_<debversion>_amd64.deb` with `SERVEMI_DEB_WHEELS=/dist` (MVP-D-021), then `<pkg> test`; for a REST deb, the model deb and the REST deb, then the REST test client against `/health` and `/predict`. No container runtime: exit 4, "not tested: no container runtime".
+Before installing, the run's `package-config.yaml` is checked against its integrity block (R-FUNC-CFG-004). For a **wheel**: a temporary directory; `uv venv --python <target> venv`; install from the run's `pylock.toml` (MVP-D-019), then `uv pip install --no-deps <wheel>` (`uv venv --python` takes the lock's major and minor version, since uv fetches the interpreter when it has none); `venv/bin/<pkg> fetch` with a fresh `--artifacts-dir` and ServeMI's artifact cache as `artifact_sources` (MVP-D-014); `venv/bin/<pkg> test`, whose `PASS <name>`/`FAIL <name>` lines and exit code give the result. For a **deb**: `docker run --rm ubuntu:24.04` with the run's `dist/` mounted, `apt-get install -y /dist/<pkg>_<debversion>_amd64.deb` with `SERVEMI_DEB_WHEELS=/dist` (MVP-D-021), then `<pkg> test`; for a REST deb, the model deb and the REST deb, then the REST test client against `/health` and `/predict`. No container runtime: exit 4, "not tested: no container runtime".
 
 `test-result.yaml` in the run that holds the distributable; a new test replaces the entry for the same file:
 
@@ -627,7 +627,7 @@ results:
       - {name: first, status: passed}
 ```
 
-Exit codes: 0 passed, 3 failed, 4 not tested.
+Exit codes: 0 passed, 3 failed, 4 not tested. A wheel is *not tested* when its environment can't be created or `fetch` fails, and a `.deb` given to the Python packager is *not tested* too; a package whose `test` exits other than 0 or 3 is *not tested*, with its last stderr line as the reason. `servemi package test <file>` finds the run from the file (`<run>/dist/<file>`), reads the packager's name from `package-config-provenance.yaml` and prints `<file>: <status>` and one line per example. `import-and-package` runs import, package and this test for every distributable, and exits with the first non-zero code.
 
 ### MVP-V-012 Wire format, version 1
 - **Viewpoint:** Interface
@@ -1032,6 +1032,17 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Sources and sessions.** An `artifact_sources` prefix that is not a URL is a local directory; `http://` is allowed for loopback hosts only; `s3://`, `gs://` and `hf://` fail "not implemented yet"; `--artifact NAME=DIR` for a group verifies each file. Empty batches are refused, an unknown frame type ends a session with exit 2, `--input-file` can't be combined with `--batch`, and a `<pkg>/tests/__init__.py` makes `pytest --pyargs <mod>.tests` work.
   - **Left out, moved to feature 12:** the generated docstrings (R-INT-026), the `python_full_version` markers of `[pinned]` (R-FUNC-PKG-005), the README's model card (R-ML-001, R-COMP-003) and the pickle question (MVP-OPEN-004). Left to feature 12: the wire-format page `docs/guide/reference/wire-format.md` (R-INT-023) and the CI job that runs `scripts/check_spdx.py` (MVP-V-017). Left to feature 11: `/metadata`, the REST conformance test of the wire format, and the session client's "serve session exited" error (R-REL-001). Left to feature 7: `package test`. The tests check that the runtime imports no `servemi*` module; installing the wheel into a clean environment is feature 7's `package test`.
 - **Revisit:** if a model needs its own stdout (a process manager that reads it); or when the runtime must run on a platform without `dup2` and `PR_SET_PDEATHSIG` semantics.
+
+#### MVP-D-033 Details settled while building `package test` and `import-and-package`
+- **Implements:** R-INT-001, R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-PKG-002
+- **Context:** MVP-V-011 describes the test; building it left open who runs the install, how the package's commands are kept free of the user's settings, how the three commands chain, and what each outcome is.
+- **Options:** for **who installs**: (a) ServeMI, for every packager; (b) the packager's `test` (the protocol's method), with ServeMI doing the checks around it and recording the result. For the **isolation** of the package's commands: (i) the caller's environment; (ii) the environment without the caller's `<PREFIX>__…` variables and `PYTHONPATH`, and with `HOME` and the XDG directories inside the temporary directory. For **chaining**: (x) a second implementation of the three stages; (y) the three commands' own request objects, run in order.
+- **Outcome:** (b), (ii) and (y).
+  - **Packager test.** `servemi.packaging.testing` checks the run's `package-config.yaml` against its integrity block (exit 2 on a hand edit), finds the packager, calls `packager.test(distributable, run, artifact_cache=<cache_dir>)`, records the outcome and exits 0, 3 or 4. The Python packager's `test` is `servemi_package_python.testing.check_wheel`: `uv venv`, `uv pip install -r pylock.toml`, `uv pip install --no-deps <wheel>`, then `<pkg> fetch` (with `<cache>/artifacts` as the first source) and `<pkg> test` in the package's own environment. The result's `environment` holds the Python, platform and uv versions of the machine that tested.
+  - **Isolation.** The package's commands run without the caller's upper-case `…__…` variables and `PYTHONPATH`, and with a `HOME` and XDG directories in the temporary directory, so a user's settings never reach the test. The temporary directory (the venv and the artifacts) is removed afterwards.
+  - **Chaining.** `import-and-package` builds the import and package requests from the same options and levels (`--config` holds the import's settings, `--package-config` the package's and carries the integrity block), runs them and then `package test` on every file the packager built. The requests carry an `outcome` mapping that the stages fill in (the workspace, the run and the files built), so no stage prints for the next to parse.
+  - **Statuses.** `failed` is a package whose `test` exits 3 or prints a `FAIL`; `not-tested` is everything that kept the test from running (no environment, a failed `fetch`, another exit code, a file the packager can't test). Only `passed` exits 0 (vision D-036).
+- **Revisit:** if the install must run on a machine without network access to the index (then the lock's wheels need a local source).
 
 ### Versioning
 

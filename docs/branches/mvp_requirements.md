@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`) and 6 (`mvp-runtime`). Remaining: features 7–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`) and 7 (`mvp-test`). Remaining: features 8–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -144,7 +144,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-IMP-010 (the user-defaults level), R-FUNC-IMP-012 (the `env:` lines import prints), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | done |
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | done |
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-FUNC-PKG-002 (no `servemi*` import; the clean-install check is feature 7), R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-002–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001, R-COMP-002 | done (R-INT-026, R-FUNC-PKG-005's `[pinned]` markers, R-ML-001, R-COMP-003 and MVP-OPEN-004 moved to feature 12, MVP-D-032) |
-| 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-PKG-002 (the clean-environment install) | not started |
+| 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-PKG-002 (the clean-environment install) | done (the deb and REST parts of R-FUNC-PKG-016 are features 10 and 11) |
 | 8 | `mvp-archive` | 7 | R-FUNC-REPO-005, R-FUNC-REPO-006, R-INST-002 | not started |
 | 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | not started |
 | 10 | `mvp-deb` | 7 | R-FUNC-PKG-016 (testing debs), R-FUNC-REPO-005 (publishing debs), R-FUNC-PKG-004 (deb extends python), R-FUNC-PKG-007, R-FUNC-PKG-017, R-COMP-002 (deb copyright file) | not started |
@@ -347,7 +347,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | passing |
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, config levels, generation, determinism, the wheel) | passing |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/` (CLI, API, sessions, fetch, offline, exit codes, performance, SPDX headers) | passing |
-| 7 `mvp-test` | `tests/e2e/test_package_test.py` | planned |
+| 7 `mvp-test` | `distributions/servemi/tests/package/test_package_test.py`, `distributions/servemi-package-python/tests/test_testing.py`, `tests/e2e/test_package_test.py` (the real install, `fetch` and `test`; needs `uv` and the package index) | passing |
 | 8 `mvp-archive` | `distributions/servemi-archive/tests/`, `tests/e2e/test_archive.py` | planned |
 | 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` | planned |
 | 10 `mvp-deb` | `tests/e2e/test_deb.py` (noble container) | planned |
@@ -402,7 +402,7 @@ The tests of feature 4 are in `distributions/servemi/tests/import_/` (`test_pipe
 
 | Requirement | Test | Status |
 |-------------|------|--------|
-| R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent); `package` is tested in `package/test_package_run.py` (feature 5); `package test` and `import-and-package` are in feature 7 | passing (part) |
+| R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent), `package/test_package_test.py` (`--help` lists the five commands); `package` is tested in `package/test_package_run.py`; `package test` and `import-and-package` in `tests/e2e/test_package_test.py` | passing |
 | R-FUNC-IMP-001 | `test_pipeline.py` (`servemi import python`, an unknown source, `mlflow` without its distribution, with the install hints); the `mlflow` source is in feature 9 | passing (part) |
 | R-FUNC-IMP-002 | `test_pipeline.py` (a re-import that changes an artifact prints its old and new checksum and continues); downloads and the cache are in feature 9 | passing (part) |
 | R-FUNC-IMP-003 | `test_pipeline.py` (`*.py` and `py.typed` copied with their layout, a warning per skipped file, the steps module, a module that raises on import is never imported), `test_python_shapes.py` (the steps module of each shape) | passing |
@@ -431,7 +431,7 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-011, R-FUNC-INF-014, R-SEC-001, R-REL-003 | `test_artifacts.py` (missing artifact exits 4 naming it and `fetch`, verification, a flipped byte in a downloaded or bundled file, a second fetch changes nothing, mirrors and the fallback log, every source listed on failure, `--artifact` replacements, no network after `fetch`, tested with unreachable proxies rather than a network namespace, unsupported schemes) | passing (part: a network namespace is feature 12's CI) |
 | R-OBS-002 | `test_cli_python.py` (`--version`) | passing (part: `/metadata` is in feature 11) |
 | R-PERF-001 | `test_serve.py` (500 requests after 20 warm-ups: the median added latency of a session request is at most 50 ms) | passing |
-| R-FUNC-PKG-002, R-FUNC-PKG-012, R-FUNC-PKG-013 | `distributions/servemi-package-python/tests/test_generate.py` (`ruff check` and `ruff format --check` over every rendered file), `test_cli_python.py` (the runtime runs with every `servemi*` module blocked; `pytest --pyargs <mod>.tests` runs the generated example tests; `<pkg> test`); installing into a clean environment: feature 7 | passing (part) |
+| R-FUNC-PKG-002, R-FUNC-PKG-012, R-FUNC-PKG-013 | `distributions/servemi-package-python/tests/test_generate.py` (`ruff check` and `ruff format --check` over every rendered file), `test_cli_python.py` (the runtime runs with every `servemi*` module blocked; `pytest --pyargs <mod>.tests` runs the generated example tests; `<pkg> test`); the clean-environment install is in the feature 7 table | passing |
 | R-FUNC-INF-013 | `test_cli_python.py` (CUDA builds warn, naming the package and the CPU index command; CPU builds don't) | passing (part: the warning from `fetch` and the constructor is not tested) |
 | R-REL-002 | `test_artifacts.py` (missing and corrupted artifacts), `test_cli_python.py` (a missing dependency) | passing |
 | R-FUNC-SPEC-016, R-FUNC-SPEC-017 (the adapters' part) | `test_schema_equality.py` (each tensor and table adapter's schema equals `servemi_spec.export_json_schema`, single and batch) | passing |
@@ -443,6 +443,14 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-FUNC-INF-010 | `test_misc.py` (the CLI reaches the wrapper's `predict`); every value-setting option is a settings field (inspection of `_cli.py`) | passing |
 | R-BUILD-002 | `test_misc.py` (`_servemi/` holds the spec, package config and sidecars; `--version` reports the hashes) | passing |
 | R-COMP-002 | `distributions/servemi-package-python/tests/test_generate.py` (`pyproject.toml` carries `metadata.license`) | passing (part: the deb is feature 10) |
+
+The tests of feature 7 are in `distributions/servemi/tests/package/test_package_test.py` (the command around a packager's test, with a fake packager), `distributions/servemi-package-python/tests/test_testing.py` and `tests/e2e/test_package_test.py` (the real commands).
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-PKG-016 | `tests/e2e/test_package_test.py` (a new environment from the lock and the wheel, `fetch` and `test`, `test-result.yaml` with the hash, status, reason, environment and examples; a failing example gives `failed` and exit 3; a file the packager can't test gives `not-tested` and exit 4; a new test replaces the entry for the same file; an edited package config is refused with exit 2), `package/test_package_test.py` (exit codes 0, 3, 4 and never 0 for `not-tested`; other files' results are kept; the cache directory is passed) | passing (part: debs and REST debs are features 10 and 11) |
+| R-FUNC-PKG-018 | `tests/e2e/test_package_test.py` (the spec, the run's source, config and lock and the test result of `import-and-package` equal those of the three commands one after another, apart from timestamps and sidecars) | passing |
+| R-FUNC-PKG-002 | `tests/e2e/test_package_test.py` (the package passes `test` in an environment made from the lock and the wheel alone, and the lock has no `servemi` distribution) | passing |
 
 ## 5. Appendixes
 

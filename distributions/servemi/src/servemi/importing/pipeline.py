@@ -77,6 +77,7 @@ class ImportRequest:
     environ: Mapping[str, str]
     command: str = "import"
     stdout: Any = field(default_factory=lambda: sys.stdout)
+    outcome: dict[str, Any] = field(default_factory=dict)  # filled in: ``workspace``
 
 
 def _merge(levels: Sequence[Level]) -> Merged:
@@ -324,6 +325,7 @@ def run_import(request: ImportRequest) -> int:
 
     shown = _display(workspace)
     if ok:
+        request.outcome["workspace"] = workspace
         request.stdout.write(f"imported {name} into {shown}\n")
         request.stdout.write(
             f"suggested config: {_display(workspace / SUGGESTED)} "
