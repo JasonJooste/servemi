@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 18, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion` and `mvp-example-suggestion`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 19, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion` and `mvp-authors-suggestion`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1154,6 +1154,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) suggest a request with synthetic values inline; (b) write the tensors as `.npy` files beside the suggestion and reference them with `{file, sha256}`, in `/tmp`, in the model directory or in the failed workspace; (c) suggest only what the code supplies.
 - **Outcome:** (b), in the failed workspace's `examples/`: those files are import's own output, and a failed workspace is never an artifact of a spec, so a suggestion can't be bundled by accident (a successful import copies only the files its spec names). The request has zero-filled tensors at each dimension's minimum and the smallest value a python input's schema allows (a table, a parameter without a default, or a python input whose schema has a constraint the suggestion can't meet (anything but `type`, `enum`, `const`, `minimum`, `exclusiveMinimum` and `minLength`) makes no suggestion), and no response: it only shows that the model runs. It is written only when the IO has no gaps. To make the suggestion usable as written, a config file's example `file` may be an absolute path inside the specs directory (nowhere else, so a config can't make import read arbitrary files); import copies the file into the new workspace as `examples/<name>` and the spec records that relative path.
 - **Revisit:** when a table's rows or a schema's constraints can be made up (P3); absolute paths elsewhere are not planned.
+
+#### MVP-D-045 A missing `metadata.authors` suggests the shape of the list
+- **Implements:** R-FUNC-IMP-006, R-FUNC-IMP-007
+- **Context:** `authors` is always a gap on first import, and the missing line shows only `authors:`, not that it is a list of `{name, email}`.
+- **Options:** (a) the shape with an empty name; (b) the name and email from `git config`; (c) nothing.
+- **Outcome:** (a). `# authors: [{name: '', email: null}]` is written as a suggestion: it shows the list and its keys, and uncommented unchanged it fails validation naming `metadata.authors[0].name`, so no placeholder is published by accident. (b) was rejected because it makes the file depend on the machine's git setup and could put someone else's identity in a spec.
+- **Revisit:** if a source gives the real authors (a registry, a model card), that value replaces it.
 
 ### Versioning
 

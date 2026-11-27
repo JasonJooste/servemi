@@ -302,6 +302,8 @@ def run_import(request: ImportRequest) -> int:
     generated_at = _generated_at(previous, integrity, now)
 
     suggestions = {p: v for p, v in extraction.suggestions.items() if not ok and p in outcome.gaps}
+    if ("metadata", "authors") in outcome.gaps and ("metadata", "authors") not in suggestions:
+        suggestions[("metadata", "authors")] = [{"name": "", "email": None}]  # the shape: a list of authors
     if (
         not ok
         and ("examples",) in outcome.gaps
