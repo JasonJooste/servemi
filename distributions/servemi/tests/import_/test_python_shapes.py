@@ -657,3 +657,61 @@ def test_a_python_input_with_a_constraint_the_suggestion_cant_meet_gets_no_examp
     assert minimal_value({"type": "string", "minLength": 2}) == (True, "xx")
     assert minimal_value({"type": "string", "pattern": "^a+$"}) == (False, None)
     assert minimal_value({"type": "integer", "maximum": 3}) == (False, None)
+
+
+def _fake_venv(root):
+    """A virtual environment holding numpy (with a local version) and an unused package."""
+    (root / "pyvenv.cfg").parent.mkdir(parents=True, exist_ok=True)
+    (root / "pyvenv.cfg").write_text("home = /usr/bin\nversion = 3.12.3\n")
+    site = root / "lib" / "python3.12" / "site-packages"
+    for name, release, top in (("numpy", "2.0.1+cpu", "numpy"), ("unused-thing", "1.0", "unused_thing")):
+        info = site / f"{name.replace('-', '_')}-{release}.dist-info"
+        info.mkdir(parents=True)
+        (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {release}\n")
+        (info / "top_level.txt").write_text(top + "\n")
+
+
+def test_a_venv_suggests_the_python_range_and_the_imported_packages(work, capsys, run, write_files, latest):
+    """MVP-D-046: `importer.venv` is read from its files, and only suggests."""
+    model = write_files(
+        work / "model",
+        {
+            "m.py": IMPORTS
+            + """
+import numpy as np
+
+
+class M:
+    def predict(self, x: NDArray[Shape["3"], Float32]) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+    )
+    _fake_venv(work / "env")
+    config = work / "c.yaml"
+    config.write_text(
+        "metadata: {name: shape-model, version: 1.0.0, description: d, authors: [{name: A}], license: MIT, source: https://e.org}\n"
+    )
+    code, _, err = run(
+        ["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys
+    )
+    assert code == 2
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert "# python: '>=3.12,<3.13'" in text or ">=3.12,<3.13" in text
+    assert "numpy==2.0.1" in text and "unused" not in text and "+cpu" not in text
+
+
+def test_a_path_that_is_not_a_venv_fails_naming_the_setting(work, capsys, run, write_files):
+    model = write_files(
+        work / "model",
+        {
+            "m.py": IMPORTS
+            + '\nclass M:\n    def predict(self, x: NDArray[Shape["3"], Float32]) -> NDArray[Shape["3"], Float32]: ...\n'
+        },
+    )
+    (work / "plain").mkdir()
+    config = work / "c.yaml"
+    config.write_text("metadata: {name: shape-model}\n")
+    code, _, err = run(
+        ["import", "python", model, "--config", config, "--importer.venv", work / "plain"], capsys
+    )
+    assert code == 2 and "importer.venv" in err and "is not a virtual environment" in err
