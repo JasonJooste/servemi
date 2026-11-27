@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`) and 8 (`mvp-archive`). Remaining: features 9–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`) and 9 (`mvp-mlflow`). Remaining: features 10–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -146,7 +146,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-FUNC-PKG-002 (no `servemi*` import; the clean-install check is feature 7), R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-002–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001, R-COMP-002 | done (R-INT-026, R-FUNC-PKG-005's `[pinned]` markers, R-ML-001, R-COMP-003 and MVP-OPEN-004 moved to feature 12, MVP-D-032) |
 | 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-PKG-002 (the clean-environment install) | done (the deb and REST parts of R-FUNC-PKG-016 are features 10 and 11) |
 | 8 | `mvp-archive` | 7 | R-FUNC-REPO-005 (wheels and `serve`), R-FUNC-REPO-006, R-INST-002 | done (publishing debs is feature 10) |
-| 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | not started |
+| 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | done |
 | 10 | `mvp-deb` | 7 | R-FUNC-PKG-016 (testing debs), R-FUNC-REPO-005 (publishing debs), R-FUNC-PKG-004 (deb extends python), R-FUNC-PKG-007, R-FUNC-PKG-017, R-COMP-002 (deb copyright file) | not started |
 | 11 | `mvp-rest` | 10 | R-FUNC-PKG-016 (testing REST debs), R-FUNC-PKG-004 (rest extends deb), R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002 (REST parts), R-REL-001, R-FUNC-PKG-009, R-INT-024, R-INT-023 (the wire-format conformance test), R-SEC-003 | not started |
 | 12 | `mvp-release` | 8–11 | R-INT-026 (docstrings), R-INT-023 (the wire-format page), R-FUNC-PKG-005 (`[pinned]` markers), R-ML-001 and R-COMP-003 (the model card), MVP-OPEN-004 (pickles), R-FUNC-CFG-001 (the generated settings page), R-INST-001, R-BUILD-001, R-MAINT-001–003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | not started |
@@ -349,7 +349,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/` (CLI, API, sessions, fetch, offline, exit codes, performance, SPDX headers) | passing |
 | 7 `mvp-test` | `distributions/servemi/tests/package/test_package_test.py`, `distributions/servemi-package-python/tests/test_testing.py`, `tests/e2e/test_package_test.py` (the real install, `fetch` and `test`; needs `uv` and the package index) | passing |
 | 8 `mvp-archive` | `distributions/servemi-archive/tests/`, `tests/e2e/test_archive.py` (real packages, `uv`, and the package index) | passing |
-| 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` | planned |
+| 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` (the reference models through import, package and test; needs `uv` and the package index) | passing |
 | 10 `mvp-deb` | `tests/e2e/test_deb.py` (noble container) | planned |
 | 11 `mvp-rest` | `tests/e2e/test_rest.py` (noble container) | planned |
 | 12 `mvp-release` | CI workflow, docs build with Sybil | planned |
@@ -403,8 +403,8 @@ The tests of feature 4 are in `distributions/servemi/tests/import_/` (`test_pipe
 | Requirement | Test | Status |
 |-------------|------|--------|
 | R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent), `package/test_package_test.py` (`--help` lists the five commands); `package` is tested in `package/test_package_run.py`; `package test` and `import-and-package` in `tests/e2e/test_package_test.py` | passing |
-| R-FUNC-IMP-001 | `test_pipeline.py` (`servemi import python`, an unknown source, `mlflow` without its distribution, with the install hints); the `mlflow` source is in feature 9 | passing (part) |
-| R-FUNC-IMP-002 | `test_pipeline.py` (a re-import that changes an artifact prints its old and new checksum and continues); downloads and the cache are in feature 9 | passing (part) |
+| R-FUNC-IMP-001 | `test_pipeline.py` (`servemi import python`, an unknown source, `mlflow` without its distribution, with the install hints), `servemi-import-mlflow/tests/test_import.py` (the `mlflow` source: a directory, `runs:/`, `models:/`) | passing |
+| R-FUNC-IMP-002 | `test_pipeline.py` (a re-import that changes an artifact prints its old and new checksum and continues), `servemi-import-mlflow/tests/test_import.py` (files downloaded from a tracking server are in the cache by sha256; the spec's checksums equal those of the same files as a directory) | passing |
 | R-FUNC-IMP-003 | `test_pipeline.py` (`*.py` and `py.typed` copied with their layout, a warning per skipped file, the steps module, a module that raises on import is never imported), `test_python_shapes.py` (the steps module of each shape) | passing |
 | R-FUNC-IMP-004 | `test_python_shapes.py` (a type alias, a re-exported class, an inherited field and a module-level constant as a bound; a signature and an example that disagree), `test_pipeline.py` (the same, naming both) | passing |
 | R-FUNC-IMP-005 | `test_pipeline.py` (each default logged as `default: <path> = <value> (<reason>)` and explicit in the spec; the index default) | passing |
@@ -459,6 +459,12 @@ The tests of feature 8 are in `distributions/servemi-archive/tests/` (publishing
 | R-FUNC-REPO-005 | `test_publish.py` (PEP 503 pages with `#sha256=` and `data-requires-python`; a wheel with no result, a failed or not-tested one, one changed after its test, one whose package config was edited, and one with a development source are refused and nothing is written; one bad wheel in a list publishes none; `serve` writes a read-only compose file with dotfiles denied), `test_cli.py` (exit codes and messages), `tests/e2e/test_archive.py` (an untested package is not published) | passing (part: debs and the apt repository are feature 10) |
 | R-FUNC-REPO-006 | `test_publish.py` (each upstream artifact is copied once, a second package sharing it adds nothing and downloads nothing, the checksum is verified first, ServeMI's cache is used before the network, an unreachable or wrong upstream fails before any write), `tests/e2e/test_archive.py` (a package whose upstream host is unreachable fetches from the mirror) | passing |
 | R-INST-002 | `tests/e2e/test_archive.py` (`uv tool install "sized[pinned]" --extra-index-url <archive>/simple`, then `sized fetch`; and `uv pip install` into a project environment). The MLflow reference packages are refused by the archive (MVP-D-008) and need no install test | passing |
+
+The tests of feature 9 are in `distributions/servemi-import-mlflow/tests/` (`test_signature.py`, `test_import.py` with a fake tracking server on loopback, `test_steps.py`) and `tests/e2e/test_mlflow.py` (the reference models in `tests/reference/mlflow/`).
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-IMP-020 | `test_signature.py` (named and unnamed TensorSpec, named ColSpec as a table, unnamed single-column ColSpec as a python list, `params`, free dimensions as gaps with suggestions, and every unsupported case as an error naming the field), `test_steps.py` (each output form is converted for each kind of output; a pinned form that doesn't match fails naming both; an unknown form is logged once per process), `test_import.py` (a model directory, `runs:/` and `models:/` against a tracking server), `tests/e2e/test_mlflow.py` (both reference models pass their examples in a package; a wrong pinned form fails the example; the archive refuses a package whose sources are local files) | passing |
 
 ## 5. Appendixes
 

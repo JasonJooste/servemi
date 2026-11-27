@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 8, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test` and `mvp-archive`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 9, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive` and `mvp-mlflow`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -113,7 +113,7 @@ servemi/
 │   │   └── src/servemi_spec/_runtime/yamlconf.py        # MIT-0 runtime file: strict YAML, merge rule, scope table
 │   ├── servemi-codecs/               # servemi_codecs/_runtime/codec_json.py (MIT-0)
 │   ├── servemi/                      # servemi: CLI, import machinery, pure-Python importer (griffe) and its steps-module templates/, package machinery
-│   ├── servemi-import-mlflow/        # servemi_import_mlflow, with its steps-module templates/ (MIT-0)
+│   ├── servemi-import-mlflow/        # servemi_import_mlflow: signature, sources, and the steps module `_steps_body.py` (MIT-0)
 │   ├── servemi-package-python/       # servemi_package_python: templates/, _runtime/ (MIT-0)
 │   ├── servemi-package-deb/          # servemi_package_deb: templates/ (maintainer scripts)
 │   ├── servemi-package-rest/         # servemi_package_rest: templates/, _runtime/session.py
@@ -1054,6 +1054,18 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Scope.** Only wheels are published; a `.deb` is refused until feature 10 adds `apt/`. `Packages` is written without `dpkg-dev`, as MVP-V-016 says.
   - **Fix found by its e2e.** The generated `_servemi_steps.load` unpacked `artifact_paths` and `inference_args` with `**`, but the wrapper passes the typed models (MVP-D-032); it now uses `**vars(...)`.
 - **Revisit:** when `servemi` itself must write derived artifacts into the mirror (vision D-049), the layout code (`servemi_archive.layout`) has to move out of the publish checks, since `servemi-archive` depends on `servemi`; and when a second host serves the archive (a signed apt repository, vision OPEN-002).
+
+#### MVP-D-035 Details settled while building the MLflow importer
+- **Implements:** R-FUNC-IMP-001, R-FUNC-IMP-002, R-FUNC-IMP-020
+- **Context:** MVP-D-011 gives the output forms and names; building the importer left open how a signature maps to the spec, where a run's files come from, what the steps module is, and what the reference tests need.
+- **Options:** for the **steps module**: (a) a Jinja template rendered per model; (b) one static module whose `CONFIG` line the importer replaces with a literal. For **runs**: (i) `import mlflow`'s client; (ii) the tracking server's REST API with `urllib`. For **dependencies**: (x) `requirements.txt` as it is; (y) plus the libraries the steps module itself needs.
+- **Outcome:** (b), (ii) and (y).
+  - **Signature.** The leading `-1` of a tensor is the batch, so `io.batched` is true and the spec's `shape` drops it; any other `-1` is a gap with a suggestion of resizable dimensions to fill in. Tensors are named by the signature, or `data` when unnamed (`predictions` for a bare output); all named columns become one table input `data`, an unnamed single column a python input `data` of its scalar type; an unnamed output column is the python list `predictions`, and each named output column is an output (a tensor of its dtype with shape `[]`, a string a python string). `integer`, `long`, `float`, `double` map to `int32`, `int64`, `float32`, `float64`; `boolean` to `bool`; `datetime` is a table column of type `datetime` (a python string when an output). A name that isn't a ServeMI name, mixed tensor and column specs, several unnamed specs, an unsupported dtype or column type, a parameter type other than boolean, integer, long, float, double or string, and a signature that doesn't start with `-1` are errors that name the field. A missing signature leaves `io.inputs` and `io.outputs` as gaps. `params` become `io.parameters` JSON schemas with their defaults (an array when the parameter has a shape).
+  - **Sources.** A directory gives `file://` sources (development sources, MVP-D-008), the revision `mlflow-run:<run_id>` when `MLmodel` has a `run_id`. `runs:/<run_id>/<path>` and `models:/<name>/<version>` (whose version's source must be a `runs:/` URI, and whose number is `metadata.version` when no level sets it) use the server in `MLFLOW_TRACKING_URI`: the run's files are listed through `/api/2.0/mlflow/artifacts/list`, downloaded from `/get-artifact?run_id=…&path=…` (which is the source URL in the spec, a development source on loopback), stored in the cache by sha256 (MVP-D-014) and staged under `<cache>/mlflow/` to be read like a directory. An unreachable server is an environment failure (exit 4); a bad reference exits 2.
+  - **Steps module.** `_steps_body.py` is MIT-0 and holds the code for every model: `load` calls `mlflow.pyfunc.load_model` on the group's directory, `preprocess` builds the argument pyfunc takes (an array, a dict of arrays, a DataFrame or a Series) and `params`, `postprocess` converts the returned value by the rules of MVP-D-011. The importer writes it into `code/_servemi_steps.py` with its `CONFIG` line replaced by a literal built from the merged spec (input names, parameter names, each output's kind, dtype and signature name) and the signature's input form, so the file is plain Python for the generated package and has no template language.
+  - **Dependencies.** `requirements.txt` with local versions removed (MVP-D-011), and `pandas>=2.1` when it isn't listed, as the steps module and pyfunc convert through pandas. The Python range is a gap with the suggestion `>=3.<minor>` of the model's `python_env.yaml`, never below 3.11 (MVP-D-007).
+  - **Tests.** The reference models are `tests/reference/mlflow/ref-mlflow-tensor` and `ref-mlflow-sklearn`, written by `make.py` with MLflow 3.1.4 and committed (about 12 KB). The tracking server is a loopback HTTP server inside the test, not the HTTPS server of MVP-D-023, since a run's artifacts are development sources. The e2e tests replace the models' `mlflow` requirement with `mlflow-skinny` and cap Python at 3.12, as MLflow 3.1.4 fails on a 3.15 pre-release.
+- **Revisit:** when a model needs a signature feature left out here (arrays, objects, maps, binary columns), or when the output forms need another source than the returned value.
 
 ### Versioning
 
