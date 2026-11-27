@@ -100,7 +100,9 @@ def _io_attributes(model: str, fields: dict[str, Any], batch: bool, aliases: lis
                     *(["*"] if batch else []),
                     *("*" if isinstance(d, Dimension) else str(d) for d in field.shape),
                 ]
-                aliases.append(f"{alias}Shape = Shape[{lit(', '.join(shape))}]")
+                # numpydantic has no zero-dimension shape: a scalar tensor is any array here, and
+                # ``WireTensor`` checks its rank
+                aliases.append(f"{alias}Shape = " + (f"Shape[{lit(', '.join(shape))}]" if shape else "Any"))
                 node = _tensor(field, batch, f"{alias}Shape")
             else:
                 node = _table(field, batch)

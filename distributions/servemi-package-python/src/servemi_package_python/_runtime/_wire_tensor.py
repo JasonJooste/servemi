@@ -98,6 +98,8 @@ class WireTensor:
             array = self._from_wire(value)
         elif isinstance(value, (np.ndarray, list, tuple)):
             array = self._from_memory(value)
+        elif isinstance(value, (np.generic, int, float)) and not isinstance(value, bool) and not self.dims:
+            array = self._from_memory(np.asarray(value))  # one number is a zero-dimension tensor
         else:
             raise _fail("expected an object with dtype, shape and data, or an array")
         self._check_shape(array.shape, subpath=False)

@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`) and 13 (`mvp-mlflow-config`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`) and 14 (`mvp-scalar-tensor`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -151,6 +151,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 11 | `mvp-rest` | 10 | R-FUNC-PKG-016 (testing REST debs), R-FUNC-PKG-004 (rest extends deb), R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002 (REST parts), R-REL-001, R-FUNC-PKG-009, R-INT-024, R-INT-023 (the wire-format conformance test), R-SEC-003 | done |
 | 12 | `mvp-release` | 8–11 | R-INT-026 (docstrings), R-INT-023 (the wire-format page), R-FUNC-PKG-005 (`[pinned]` markers), R-ML-001 and R-COMP-003 (the model card), MVP-OPEN-004 (pickles), R-FUNC-CFG-001 (the generated settings page), R-INST-001, R-BUILD-001, R-MAINT-001–003, R-FUNC-PKG-003, R-REL-003 and R-COMP-001 (the CI parts), R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | done |
 | 13 | `mvp-mlflow-config` | 12 | R-FUNC-IMP-020 (a model without a signature, found by the §2.4 test on a public server) | done |
+| 14 | `mvp-scalar-tensor` | 13 | R-FUNC-SPEC-014, R-FUNC-IMP-020 (a scalar output, found by the §2.4 test on a public model) | done |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -353,6 +354,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` (the reference models through import, package and test; needs `uv` and the package index) | passing |
 | 10 `mvp-deb` | `distributions/servemi-package-deb/tests/`, `distributions/servemi-archive/tests/test_publish.py` (debs), `tests/e2e/test_deb.py` (a noble container with docker or podman, `uv` and the network) | passing |
 | 11 `mvp-rest` | `distributions/servemi-package-rest/tests/` (session client, app over a stand-in session, tree), `tests/e2e/test_rest.py` (a noble container with docker or podman, `uv` and the network) | passing |
+| 14 `mvp-scalar-tensor` | `distributions/servemi-package-python/tests/test_generate.py` (a scalar tensor's schema), `tests/runtime/test_tensor.py` (a number is a zero-dimension tensor) | passing |
 | 13 `mvp-mlflow-config` | `distributions/servemi-import-mlflow/tests/test_import.py` | passing |
 | 12 `mvp-release` | `distributions/servemi-package-python/tests/runtime/test_docstrings.py`, `distributions/servemi/tests/test_release.py`, `docs/guide/` (Sybil), `.github/workflows/` | passing (the workflows run on GitHub only) |
 
