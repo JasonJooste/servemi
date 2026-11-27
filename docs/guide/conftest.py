@@ -151,6 +151,17 @@ def wire_block(form: str, side: str):
     return evaluate
 
 
+def shown_file(path: str):
+    """A block that shows a file of the examples' scratch directory: it must be that file."""
+
+    def evaluate(example) -> None:
+        shown = example.parsed
+        actual = (example.namespace["root"] / path).read_text(encoding="utf-8")
+        assert shown.strip() == actual.strip(), f"the page shows {path} differently from the examples' copy"
+
+    return evaluate
+
+
 def error_block(example) -> None:
     document = json.loads(example.parsed)["error"]
     assert document["code"] in {"invalid_input", "model_error", "environment_error", "internal_error"}
@@ -172,6 +183,8 @@ pytest_collect_file = Sybil(
         SkipParser(),
         PythonCodeBlockParser(),
         Block("console", console),
+        Block('python title="knn/knn.py"', shown_file("knn/knn.py")),
+        Block('yaml title="knn.yaml"', shown_file("knn.yaml")),
         Block("yaml spec", spec_block),
         Block("json wire-request", wire_block("single", "request")),
         Block("json wire-response", wire_block("single", "response")),

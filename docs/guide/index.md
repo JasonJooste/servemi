@@ -19,15 +19,41 @@ distributions with the same version: `servemi-import-mlflow`, `servemi-package-p
 The model is a class with a `predict` method; its annotations give the spec its inputs, parameters
 and outputs.
 
-```python
-print((root / "knn" / "knn.py").read_text())
+```python title="knn/knn.py"
+from pydantic import BaseModel
+
+
+class Reply(BaseModel):
+    echo: str
+
+
+class Params(BaseModel):
+    top_k: int = 1
+
+
+class Knn:
+    def predict(self, text: str, parameters: Params) -> Reply:
+        return Reply(echo=text.upper() * parameters.top_k)
 ```
 
 Its description, authors, licence and one example are in a config file, because ServeMI never guesses
 them:
 
-```python
-print((root / "knn.yaml").read_text())
+```yaml title="knn.yaml"
+metadata:
+  name: knn-model
+  version: 1.0.0
+  description: Shouts the text it is given.
+  authors: [{name: Ada}]
+  license: MIT
+  source: https://example.org/knn
+environment:
+  python: ">=3.11"
+  dependencies: []
+artifacts: {}
+examples:
+  - request: {inputs: {text: hi}, parameters: {}}
+    response: {outputs: {echo: HI}}
 ```
 
 ## Import
