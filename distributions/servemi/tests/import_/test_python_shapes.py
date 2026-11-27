@@ -568,3 +568,82 @@ class M:
     )
     assert code == 2
     assert "file://" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_a_several_dimension_string_shape_is_read(work, capsys, do_import):
+    """`Shape["3, 4"]` reaches the importer as a tuple of strings, split at its comma."""
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + """
+class M:
+    def predict(self, x: NDArray[Shape["3, 4"], Float32]) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        capsys=capsys,
+    )
+    # read as shape [3, 4]: the only complaint is that the one-dimension example file disagrees
+    assert "the code says rank 2 (shape [3, 4])" in err and "isn't a fixed size" not in err
+
+
+def test_a_complete_io_without_examples_suggests_one_with_files_in_the_workspace(
+    work, capsys, do_import, latest, run
+):
+    """MVP-D-044: zero-filled tensors and the smallest python values, as a reference to files import wrote."""
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + """
+class M:
+    def predict(self, x: NDArray[Shape["3, 4"], Float32], label: str) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+        "",
+        capsys=capsys,
+        example=False,
+    )
+    assert code == 2 and "examples" in err
+    workspace = latest(work, "shape-model")
+    text = (workspace / "suggested-config.yaml").read_text()
+    assert "# examples:" in text and "# suggested" in text and "label: ''" in text
+    written = workspace / "examples" / "x.npy"
+    assert written.read_bytes()[:6] == b"\x93NUMPY" and len(written.read_bytes()) == 128 + 3 * 4 * 4
+    # passing the suggestion back: the file is copied in and the spec holds a relative path
+    config = work / "again.yaml"
+    config.write_text(
+        f"examples:\n  - request: {{inputs: {{x: {{file: {written}}}, label: ''}}, parameters: {{}}}}\n"
+    )
+    code, _, err = run(
+        ["import", "python", work / "model", "--config", work / "config.yaml", "--config", config], capsys
+    )
+    assert code == 0, err
+    spec = to_plain(load_yaml_file(latest(work, "shape-model") / "spec.yaml"))
+    assert spec["examples"][0]["request"]["inputs"]["x"]["file"] == "examples/x.npy"
+    assert (latest(work, "shape-model") / "examples" / "x.npy").is_file()
+
+
+def test_an_absolute_example_path_outside_the_specs_directory_is_refused(work, capsys, do_import, tmp_path):
+    outside = tmp_path / "x.npy"
+    outside.write_bytes(b"x")
+    config = work / "outside.yaml"
+    config.write_text(f"examples:\n  - request: {{inputs: {{x: {{file: {outside}}}}}, parameters: {{}}}}\n")
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f'\nclass M:\n    def predict(self, {TENSOR_X}) -> NDArray[Shape["3"], Float32]: ...\n'
+        },
+        "",
+        "--config",
+        config,
+        capsys=capsys,
+        example=False,
+    )
+    assert code == 2 and "is outside the model directory and the specs directory" in err

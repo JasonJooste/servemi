@@ -27,6 +27,7 @@ from servemi.config.documents import check_assignments, env_level, importer_docu
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.importers import load_importer
 from servemi.importing.defaults import field_defaults, late_defaults, user_defaults_level
+from servemi.importing.example_suggestion import suggest_examples
 from servemi.importing.files import copy_files, resolve_files
 from servemi.importing.suggested import is_suggested_config, render
 from servemi.importing.workspace import (
@@ -259,7 +260,7 @@ def run_import(request: ImportRequest) -> int:
     _report_environment(merged)
     _report_defaults(merged, applied)
 
-    copies, file_errors = resolve_files(merged.data, source.root)
+    copies, file_errors = resolve_files(merged.data, source.root, (settings.specs_dir,))
     spec, outcome = _validate(merged, extraction, importer, file_errors)
     importer_gaps = _importer_gaps(extraction, importer_merged)
     for path in importer_gaps:
@@ -278,7 +279,11 @@ def run_import(request: ImportRequest) -> int:
     if ok:
         assert spec is not None
         try:
-            declared = frozenset(c.source.relative_to(source.root).as_posix() for c in copies)
+            declared = frozenset(
+                c.source.relative_to(source.root).as_posix()
+                for c in copies
+                if c.source.is_relative_to(source.root)
+            )
             source = dataclasses.replace(source, declared=declared)
             code = workspace / spec.model.code.dir
             importer.canonicalise(source, importer_settings, spec, code, extraction)
@@ -297,6 +302,15 @@ def run_import(request: ImportRequest) -> int:
     generated_at = _generated_at(previous, integrity, now)
 
     suggestions = {p: v for p, v in extraction.suggestions.items() if not ok and p in outcome.gaps}
+    if (
+        not ok
+        and ("examples",) in outcome.gaps
+        and ("examples",) not in suggestions
+        and not any(g[0] == "io" for g in outcome.gaps)
+    ):
+        made = suggest_examples(merged.data.get("io"), workspace)
+        if made:
+            suggestions[("examples",)] = made
     suggested = render(
         command=f"{request.command} {request.source}",
         written_at=generated_at,
