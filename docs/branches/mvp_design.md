@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 20, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion` and `mvp-venv`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 21, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv` and `mvp-suggested-alignment`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -410,7 +410,7 @@ meta:
   generated_at: 2026-11-26T10:02:11Z          # kept from the previous successful run when its integrity block (spec and code) is the same
 ```
 
-**The suggested config** `suggested-config.yaml`, plain block YAML, every leaf on one line (lists in flow style), so that every value is uncommented one line at a time:
+**The suggested config** `suggested-config.yaml`, plain block YAML, every leaf on one line (lists in flow style), so that every value is uncommented one line at a time. A commented line always has its `#` in column 0, followed by a space and then the line's own indentation, so deleting the `# ` puts the line exactly where it belongs (MVP-D-047):
 
 ```yaml
 # Suggested config written by `servemi import python` at 2026-11-26T10:02:11Z.
@@ -422,13 +422,13 @@ importer:
   entry: knn.model:KnnModel
 metadata:
   name: knn-model
-  # version: 1.0.0                     # env
-  # description: k-nearest-…           # user default
+#   version: 1.0.0                     # env
+#   description: k-nearest-…           # user default
   license:                             # missing
 environment:
   python:                              # missing
-  # python: ">=3.11"                   # suggested
-  # devices: [cpu]                     # default
+#   python: ">=3.11"                   # suggested
+#   devices: [cpu]                     # default
 # io:
 #   inputs:
 #     features:
@@ -1168,6 +1168,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) a setting naming a virtual environment, read from its files; (b) run the environment's Python (`pip freeze`); (c) wait for the import scan and detection (P3).
 - **Outcome:** (a), setting **`importer.venv`** (`--importer.venv ./venv`; a path, `~` expanded, relative to where `servemi import` runs). Import never runs anything in it (the vision's rule that import doesn't run user code, R-SEC-002): it reads `pyvenv.cfg` for the interpreter's minor version, and the `*.dist-info` directories for the installed packages. The suggestions are `environment.python` as that minor version's range (when it is 3.11 or later) and `environment.dependencies` as `name==version` for the installed packages that provide a module the code imports (found with `ast`, read from each package's `top_level.txt` or `RECORD`), with local versions (`+cpu`) left off. Packages those need in turn are not listed, since the installer resolves them. Only suggestions: nothing is applied until the suggested config is passed back, and a path that isn't a virtual environment fails naming `importer.venv`. (b) was rejected: it runs code. (c) is R-FUNC-IMP-027, for P3.
 - **Revisit:** with R-FUNC-IMP-027, when import finds a venv without being told; and with the import scan (R-FUNC-IMP-017), which the module-to-package step shares.
+
+#### MVP-D-047 Commented lines of the suggested config start in column 0
+- **Implements:** R-FUNC-IMP-007
+- **Context:** a commented line under a live key had its `#` at that key's indentation (`  # version: 1.0.0`), while the commented sections began in column 0 (`#   code:`). Both uncommented by deleting `# `, but the two forms looked unlike, and an editor's "uncomment" command removes a `#` in the first column the same way for every line.
+- **Options:** (a) keep both forms; (b) the `#` always in column 0, then a space, then the line's indentation.
+- **Outcome:** (b). Every commented line reads `# ` + its real indentation + the line, so the indentation can be read through the comment and deleting the first two characters gives the exact YAML line. Live lines are unchanged.
+- **Revisit:** none expected.
 
 ### Versioning
 
