@@ -377,6 +377,18 @@ def check_defs(defs: Mapping[str, Any]) -> list[SchemaProblem]:
 
 
 def _lit(value: Any) -> str:
+    """A Python literal in the form ``ruff format`` writes: double quotes unless the text has some."""
+    if isinstance(value, str):
+        text = repr(value)
+        if text[0] == "'" and '"' not in value:
+            return '"' + text[1:-1].replace("\\'", "'") + '"'
+        return text
+    if isinstance(value, list):
+        return "[" + ", ".join(_lit(item) for item in value) + "]"
+    if isinstance(value, tuple):
+        return "(" + ", ".join(_lit(item) for item in value) + ("," if len(value) == 1 else "") + ")"
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_lit(k)}: {_lit(v)}" for k, v in value.items()) + "}"
     return repr(value)
 
 
@@ -494,6 +506,8 @@ def defs_source(defs: Mapping[str, Mapping[str, Any]], *, base: str = "_Closed")
         if "description" in schema:
             text = schema["description"].replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'    """{text}"""')
+            if schema["properties"]:
+                lines.append("")  # ruff format puts a blank line between a class docstring and its body
         for prop, prop_schema in schema["properties"].items():
             lines.append("    " + field_source(prop, prop_schema))
         if not schema["properties"] and "description" not in schema:

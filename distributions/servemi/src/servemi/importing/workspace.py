@@ -5,12 +5,21 @@ from __future__ import annotations
 import os
 import re
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from servemi_spec.workspace import SPEC_FILE
 
-__all__ = ["create_workspace", "is_successful", "previous_successful", "prune_failed", "set_latest"]
+__all__ = [
+    "create_run",
+    "create_workspace",
+    "is_successful",
+    "previous_successful",
+    "prune_failed",
+    "runs",
+    "set_latest",
+]
 
 _NAME = re.compile(r"^(\d{8}T\d{6}Z)(?:-(\d+))?$")
 LATEST = "latest"
@@ -38,12 +47,18 @@ def is_successful(workspace: Path) -> bool:
 def create_workspace(specs_dir: Path, spec_name: str, now: datetime | None = None) -> Path:
     """Make ``specs/<spec name>/<UTC timestamp>/`` (``-2``, ``-3``… when the second is taken) and
     ``specs/.gitignore``."""
-    specs_dir.mkdir(parents=True, exist_ok=True)
-    ignore = specs_dir / ".gitignore"
+    return create_run(specs_dir, spec_name, now=now)
+
+
+def create_run(root: Path, *parts: str, now: datetime | None = None) -> Path:
+    """Make ``<root>/<parts…>/<UTC timestamp>/`` and ``<root>/.gitignore``: a spec workspace
+    (``parts`` is the spec name) or a package run (the spec name and the packager)."""
+    root.mkdir(parents=True, exist_ok=True)
+    ignore = root / ".gitignore"
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
-    parent = specs_dir / spec_name
+    parent = root.joinpath(*parts)
     parent.mkdir(parents=True, exist_ok=True)
     # one past the highest suffix of this second, so that a pruned name is never reused (and a new
     # run never sorts before an older one)
@@ -76,11 +91,11 @@ def previous_successful(spec_dir: Path, before: Path) -> Path | None:
     return None
 
 
-def prune_failed(spec_dir: Path, keep: int) -> list[Path]:
-    """Delete the oldest failed workspaces beyond ``keep``; never the one ``latest`` points to, and
-    never a successful one."""
+def prune_failed(spec_dir: Path, keep: int, successful: Callable[[Path], bool] = is_successful) -> list[Path]:
+    """Delete the oldest failed workspaces (or runs) beyond ``keep``; never the one ``latest`` points
+    to, and never a successful one."""
     target = (spec_dir / LATEST).resolve() if (spec_dir / LATEST).is_symlink() else None
-    failed = [p for p in runs(spec_dir) if not is_successful(p)]
+    failed = [p for p in runs(spec_dir) if not successful(p)]
     removed: list[Path] = []
     excess = len(failed) - keep
     for path in failed:

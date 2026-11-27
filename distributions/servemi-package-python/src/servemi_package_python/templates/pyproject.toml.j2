@@ -1,0 +1,40 @@
+{# SPDX-License-Identifier: MIT-0 #}
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = {{ package | tojson }}
+version = {{ version | tojson }}
+description = {{ description | tojson }}
+readme = "README.md"
+license = {{ license | tojson }}
+requires-python = {{ requires_python | tojson }}
+authors = [
+{% for author in authors %}
+    {{ author }},
+{% endfor %}
+]
+keywords = {{ tags | tojson }}
+dependencies = [
+{% for dependency in dependencies %}
+    {{ dependency | tojson }},
+{% endfor %}
+]
+
+[project.urls]
+Source = {{ source | tojson }}
+
+[project.optional-dependencies]
+pinned = [
+{% for pin in pinned %}
+    {{ pin | tojson }},
+{% endfor %}
+]
+test = ["pytest"]
+
+[project.scripts]
+{{ package }} = "{{ module }}._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ module }}"]

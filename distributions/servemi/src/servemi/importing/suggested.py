@@ -23,6 +23,12 @@ COLUMN = 38  # where the origin marker starts
 #: The order keys are written in; keys no list names follow in the order they were set.
 ORDER: dict[tuple[str, ...], list[str]] = {
     (): [
+        "packager",
+        "package",
+        "target",
+        "archive",
+        "deb",
+        "rest",
         "importer",
         "servemi_spec",
         "metadata",
@@ -33,6 +39,9 @@ ORDER: dict[tuple[str, ...], list[str]] = {
         "io",
         "examples",
     ],
+    ("package",): ["name", "version", "env_prefix"],
+    ("deb",): ["release", "arch", "install_root", "maintainer", "package_source"],
+    ("rest",): ["name", "env_prefix"],
     ("metadata",): ["name", "version", "description", "authors", "license", "source", "citation", "tags"],
     ("environment",): ["name", "python", "dependencies", "index", "devices", "system"],
     ("model",): ["code", "inference_args"],
@@ -211,6 +220,8 @@ def render(
     suggested_files: Collection[str],
     config_files: Sequence[str],
     importer_missing: Sequence[FieldPath] = (),
+    flag: str = "--config",
+    purpose: str = "re-import",
 ) -> SuggestedConfig:
     """The text of ``suggested-config.yaml`` and how many ``# suggested`` leaves it holds."""
     root = Branch()
@@ -228,7 +239,7 @@ def render(
     _sorted(root)
     header = [
         f"{HEADER_PREFIX} `servemi {command}` at {written_at}.",
-        "# Pass it back with --config to re-import, or copy it out as your own file.",
+        f"# Pass it back with {flag} to {purpose}, or copy it out as your own file.",
         "# Commented lines are values from other levels, with their origin; uncomment one to pin it.",
     ]
     if count:

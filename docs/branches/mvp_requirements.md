@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`) and 4 (`mvp-import`). Remaining: features 5–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`) and 5 (`mvp-package`). Remaining: features 6–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -127,7 +127,7 @@ The vision's user classes apply. In the MVP the author is the porter, the reposi
 
 | # | Assumption / dependency | Impact if false |
 |---|------------------------|-----------------|
-| MVP-A1 | uv can resolve a dependency set for one target Python and platform into a `pylock.toml` (`uv pip compile -o pylock.toml`, design MVP-D-019), and install from it (`uv pip install`/`sync` with a pylock, experimental at the time of writing). | No fallback is kept ready (design MVP-D-019): feature 5 stops and the install format is decided again. |
+| MVP-A1 | uv can resolve a dependency set for one target Python and platform into a `pylock.toml` (`uv pip compile -o pylock.toml`, design MVP-D-019), and install from it (`uv pip install`/`sync` with a pylock, experimental at the time of writing). Resolution is confirmed (feature 5); installing is confirmed in feature 6. | No fallback is kept ready (design MVP-D-019): feature 5 stops and the install format is decided again. |
 | MVP-A2 | Pandera's `DataFrame[Schema]` works as a field type in pydantic v2 models and validates on construction, and its JSON Schema can be produced (D-015). | No fallback is kept ready (design MVP-D-015): feature 2 stops and the table kind is decided again. |
 | MVP-A3 | MLflow 2.20–3.x pyfunc models load with `mlflow.pyfunc.load_model` from a local directory, and their `MLmodel` signature can be read without loading the model. | Import of that MLflow version is unsupported and fails clearly. |
 | MVP-A4 | The reference models (design MVP-D-023) are small enough to keep in the repository or fetch from pinned URLs in CI (under 50 MB in total). | CI fetches them once and caches them. |
@@ -142,7 +142,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | done |
 | 3 | `mvp-config` | 2 | R-FUNC-PKG-004 (the config subclasses), R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | done |
 | 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-IMP-010 (the user-defaults level), R-FUNC-IMP-012 (the `env:` lines import prints), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | done |
-| 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | not started |
+| 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | done |
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-INT-026, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-001–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001–003, R-ML-001 | not started |
 | 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018 | not started |
 | 8 | `mvp-archive` | 7 | R-FUNC-REPO-005, R-FUNC-REPO-006, R-INST-002 | not started |
@@ -345,7 +345,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | passing |
 | 3 `mvp-config` | `distributions/servemi/tests/config/`, `distributions/servemi/tests/test_cli.py`, `distributions/servemi-spec/tests/test_levels.py` (precedence, merge rule, env, flags, errors) | passing |
 | 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | passing |
-| 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, determinism) | planned |
+| 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, config levels, generation, determinism, the wheel) | passing |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/`, `tests/e2e/test_python.py` (CLI, API, sessions, fetch, offline, exit codes, docstrings, performance) | planned |
 | 7 `mvp-test` | `tests/e2e/test_package_test.py` | planned |
 | 8 `mvp-archive` | `distributions/servemi-archive/tests/`, `tests/e2e/test_archive.py` | planned |
@@ -389,14 +389,20 @@ The tests of feature 3 are in `distributions/servemi/tests/` and, for the level 
 | R-FUNC-IMP-012 | `config/test_documents.py` (`SERVEMI__SPEC__METADATA__VERSION=1.10` is the string `"1.10"`, typed and nullable fields), `test_levels.py` (variables to paths), `import_/test_pipeline.py` (the `env:` line import prints, a file beats the environment) | passing |
 | R-INT-002 | `test_cli.py` (`-i` without and with a terminal writes nothing and exits 2; stdin closed) | passing |
 | R-INT-004 | `servemi-spec/tests/test_partial_and_errors.py` (a spec), `config/test_package_config.py` (a package config: a value outside its allowed set stands for out of range, as a package config has no numeric bounds), `config/test_settings.py` (a ServeMI setting: no missing field, as every setting has a default): a wrong type, a missing field, an unknown field, an out-of-range value | passing |
-| R-FUNC-PKG-004 | `config/test_package_config.py` (each config extends the one below: written early, as feature 3 defines the three schemas, MVP-D-029); the packagers calling each other is in features 5, 10 and 11 | passing (part) |
+| R-FUNC-PKG-004 | `config/test_package_config.py` (each config extends the one below: written early, as feature 3 defines the three schemas, MVP-D-029); `servemi/tests/package/test_config_models.py` (the fields of each config are accepted by the one above); the packagers calling each other are in features 10 and 11 | passing (part) |
+| R-FUNC-PKG-001 | `package/test_package_run.py` (a missing spec, a changed spec naming its checksum, changed code naming the file, an incomplete workspace pointing to the suggested config), `package/test_package_config.py` (a hand-edited or malformed integrity block, missing fields listed together; exit 2) | passing |
+| R-FUNC-PKG-003 | `servemi-package-python/tests/test_generate.py` (two generations of each corpus spec are byte-identical, and `source_hash` leaves out the sidecars and `build.json`), `test_package.py` (the wheel is reproducible); the two-runner comparison is in feature 12's CI | passing (part) |
+| R-FUNC-PKG-015 | `package/test_lock.py` (the `[tool.servemi]` table and its hash over the canonical JSON, reuse with the resolver patched to fail, a changed input, `--lock` matching and stale naming the input, a hand-edited table) | passing |
+| R-FUNC-PKG-020 | `package/test_package_run.py` (run layout, `latest`, the sidecar, retention of failed runs, a successful run never pruned), `package/test_package_config.py` (the sidecar's `meta`) | passing |
+| R-FUNC-CFG-004 | `package/test_package_config.py` (the three files are written; a written config is accepted again and a hand edit is refused; an invalid value writes the suggested config only; the missing fields are listed together); `servemi package test` and `servemi-archive publish` refusing an edited file are in features 7 and 8 | passing (part) |
+| R-FUNC-CFG-006 | `package/test_package_config.py` (the deb variable sets its field, precedence of environment, files and flags, a foreign variable is ignored, a flag for another packager's field is refused naming it) | passing |
 | R-INT-005 | `test_cli.py` (field flags work and are absent from `--help`, kebab-case to snake_case, snake_case refused naming the kebab form); the page is `docs/guide/reference/flags.md` | passing |
 
 The tests of feature 4 are in `distributions/servemi/tests/import_/` (`test_pipeline.py`, `test_python_shapes.py`, `test_workspaces.py`).
 
 | Requirement | Test | Status |
 |-------------|------|--------|
-| R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent); `package`, `package test` and `import-and-package` are in features 5 and 7 | passing (part) |
+| R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent); `package` is tested in `package/test_package_run.py` (feature 5); `package test` and `import-and-package` are in feature 7 | passing (part) |
 | R-FUNC-IMP-001 | `test_pipeline.py` (`servemi import python`, an unknown source, `mlflow` without its distribution, with the install hints); the `mlflow` source is in feature 9 | passing (part) |
 | R-FUNC-IMP-002 | `test_pipeline.py` (a re-import that changes an artifact prints its old and new checksum and continues); downloads and the cache are in feature 9 | passing (part) |
 | R-FUNC-IMP-003 | `test_pipeline.py` (`*.py` and `py.typed` copied with their layout, a warning per skipped file, the steps module, a module that raises on import is never imported), `test_python_shapes.py` (the steps module of each shape) | passing |
