@@ -45,7 +45,10 @@ def create_workspace(specs_dir: Path, spec_name: str, now: datetime | None = Non
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     parent = specs_dir / spec_name
     parent.mkdir(parents=True, exist_ok=True)
-    number = 1
+    # one past the highest suffix of this second, so that a pruned name is never reused (and a new
+    # run never sorts before an older one)
+    taken = [_order(p)[1] for p in runs(parent) if _order(p)[0] == stamp]
+    number = max(taken) + 1 if taken else 1
     while True:
         path = parent / (stamp if number == 1 else f"{stamp}-{number}")
         try:

@@ -462,3 +462,36 @@ def test_help_lists_import_and_spec_validate(capsys):
     assert main(["--help"]) == 0
     out = capsys.readouterr().out
     assert "import" in out and "spec validate" in out and "migrate" not in out
+
+
+def test_an_environment_value_is_a_commented_line_marked_env(
+    knn, capsys, monkeypatch, knn_config_text, run, latest
+):
+    monkeypatch.setenv("SERVEMI__SPEC__METADATA__VERSION", "3.1.4")
+    config = knn["work"] / "no-version.yaml"
+    config.write_text(knn_config_text.replace("  version: 1.0.0\n", ""))
+    run(["import", "python", knn["model"], "--config", config], capsys)
+    text = (latest(knn["work"]) / "suggested-config.yaml").read_text()
+    assert "#   version: 3.1.4" in text and "# env" in text
+
+
+def test_failed_workspaces_are_pruned_to_the_setting_and_successful_ones_are_kept(
+    knn, capsys, knn_config_text, run, latest
+):
+    """R-FUNC-IMP-014 through the command."""
+    run(["import", "python", knn["model"], "--config", knn["config"]], capsys)  # a successful run
+    broken = knn["work"] / "broken.yaml"
+    broken.write_text(knn_config_text.replace("  license: MIT\n", ""))
+    for _ in range(4):
+        code, _, _ = run(
+            ["import", "python", knn["model"], "--config", broken, "--import.keep-failed-workspaces", "2"],
+            capsys,
+        )
+        assert code == 2
+    runs = sorted(
+        p for p in (knn["work"] / "specs" / "knn-model").iterdir() if p.is_dir() and not p.is_symlink()
+    )
+    failed = [p for p in runs if not (p / "spec.yaml").exists()]
+    assert len(runs) == 3 and len(failed) == 2
+    assert latest(knn["work"]) == failed[-1]
+    assert sum((p / "spec.yaml").exists() for p in runs) == 1

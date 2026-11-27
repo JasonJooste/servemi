@@ -1,0 +1,72 @@
+# `servemi import`
+
+`servemi import <source> <ref>` turns a model into a **spec workspace**: its code, its example and
+bundled files, a complete `spec.yaml`, and the files that explain how it was made. The MVP has two
+importers, `python` (a directory of Python code) and `mlflow`; any other source fails with
+`no importer '<x>'; available: python, mlflow`.
+
+```text
+servemi import python ./knn --config knn.yaml
+```
+
+Import is automatic: it never prompts, takes every value from the levels below, and fails listing
+every field still missing. `-i`/`--interactive` is not available yet.
+
+## Levels
+
+The spec is built from these levels, lowest first; each overrides the one below:
+
+1. field defaults (each is logged: `default: <path> = <value> (<reason>)`)
+2. user defaults, `~/.config/servemi/defaults.yaml` (spec fields only)
+3. values extracted from the model's code and examples
+4. environment variables, `SERVEMI__SPEC__<PATH>`; import prints each one it used as
+   `env: <path> = <value> (<variable>)`
+5. `--config <file>`, repeatable, later files win
+6. field flags, `--metadata.version 1.2.0` (see [Field flags](flags.md))
+
+Only the merged result is validated, so a level may be incomplete.
+
+## What the code and the files give
+
+For the pure-Python importer the model is a class with `predict`, found as the only class with a
+`predict` method or named by `--importer.entry module:Class`. Its `__init__(artifact_paths,
+inference_args)`, its `predict` arguments and its return annotation give the IO, the parameters and
+the inference arguments; the artifact names must equal the `artifact_paths` fields. The model's
+`*.py` and `py.typed` files are copied into `code/`; any other file is skipped with a warning.
+
+A bundled artifact's `path` and an example's `file` name files **in the model directory**
+(`weights.bin`, `examples/first.npy`). Import copies them into the workspace and fills in the
+`sha256` (and a bundled artifact's `size`); a checksum you state that disagrees with the file fails.
+An example file over 10 MiB fails with a hint to use a smaller input.
+
+## The workspace
+
+```text
+specs/<spec name>/<UTC timestamp>/
+    spec.yaml               the spec, with its integrity block (only when the import succeeded)
+    code/                   your code and _servemi_steps.py
+    bundled/  examples/     the files the spec points at
+    spec-provenance.yaml    what produced it: versions, importer settings, revision, generated_at
+    suggested-config.yaml   what shaped it, as a file to feed back with --config
+specs/<spec name>/latest    a symlink to the newest run, successful or not
+```
+
+A failed run holds only the last two files; at most `import.keep_failed_workspaces` (default 5) are
+kept per spec name. If the spec name isn't known, nothing is written.
+
+## The suggested config
+
+`suggested-config.yaml` has one line per value. Lines from flags (and from a suggested config you
+passed back) are live; every other value is a commented line with its origin (`# default`,
+`# user default`, `# extracted`, `# env`), and other `--config` files are named by a `# config:`
+line. A failed import adds every missing field as an empty key, with a `# suggested` line beside
+it when ServeMI can offer one. Uncomment a line to pin its value; a mapping whose lines are all
+commented is commented too, so uncomment its ancestors as well.
+
+Pass it back with `--config` (and the other config files) to reproduce the same spec, or copy it out
+as your own config.
+
+## `servemi spec validate`
+
+`servemi spec validate <spec.yaml>` checks the spec, its integrity block and every file it points
+at. It exits 0 for a valid spec and 2 otherwise, naming what changed since import.

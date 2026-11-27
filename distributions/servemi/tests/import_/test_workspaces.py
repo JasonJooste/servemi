@@ -57,3 +57,11 @@ def test_the_workspace_latest_points_to_is_never_pruned(tmp_path):
     prune_failed(made[0].parent, keep=1)
     left = [p.name for p in runs(made[0].parent)]
     assert made[0].name in left
+
+
+def test_a_pruned_name_is_not_reused_within_the_second(tmp_path):
+    made = [create_workspace(tmp_path / "specs", "knn", at(5)) for _ in range(4)]
+    prune_failed(made[0].parent, keep=1)
+    again = create_workspace(tmp_path / "specs", "knn", at(5))
+    assert again.name == "20261127T100205Z-5"
+    assert runs(again.parent)[-1] == again
