@@ -504,3 +504,67 @@ class M:
     assert code == 2
     assert "doesn't take `artifact_paths`" in err
     assert "__init__(self, artifact_paths, inference_args)" in err
+
+
+@pytest.mark.parametrize(
+    "default",
+    [
+        'Path("weights.bin")',
+        'Field(Path("weights.bin"), description="W")',
+        'Field(default=Path("weights.bin"))',
+    ],
+)
+def test_a_relative_path_default_suggests_the_artifact(work, capsys, do_import, latest, default):
+    """MVP-D-043: the default of an `artifact_paths` field is a suggestion, never a fact."""
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+from pathlib import Path
+
+
+class Paths(BaseModel):
+    weights: Path = {default}
+
+
+class M:
+    def __init__(self, artifact_paths: Paths): ...
+
+    def predict(self, {TENSOR_X}) -> NDArray[Shape["3"], Float32]: ...
+""",
+            "weights.bin": "abc",
+        },
+        EXAMPLES,
+        capsys=capsys,
+    )
+    assert code == 2 and "artifacts.weights" in err
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert "weights:" in text and "file://" in text and "weights.bin" in text
+    assert "size: 3" in text and "sha256: ba7816bf" in text and text.count("# suggested") >= 3
+
+
+def test_a_default_that_is_not_in_the_model_directory_is_not_suggested(work, capsys, do_import, latest):
+    code, err, _ = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+from pathlib import Path
+
+
+class Paths(BaseModel):
+    weights: Path = Path("../elsewhere.bin")
+
+
+class M:
+    def __init__(self, artifact_paths: Paths): ...
+
+    def predict(self, {TENSOR_X}) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+        EXAMPLES,
+        capsys=capsys,
+    )
+    assert code == 2
+    assert "file://" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()

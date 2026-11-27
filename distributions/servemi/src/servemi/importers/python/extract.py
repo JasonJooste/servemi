@@ -18,6 +18,7 @@ from servemi.importing.example_facts import Fact, PythonFact, TensorFact, observ
 from servemi.importing.example_facts import Unreadable as UnreadableFact
 from servemi.interfaces import Extraction
 from servemi_spec._runtime.yamlconf import Assignment, FieldPath, assignments_from_mapping
+from servemi_spec.integrity import sha256_file
 from servemi_spec.names import ENTRY as ENTRY_PATTERN
 
 __all__ = ["CallShape", "extract", "griffe_version"]
@@ -345,7 +346,41 @@ class _Extractor:
                     )
                 if name not in names:
                     names.append(name)
+                    self._suggest_artifact(name, member)
         return names
+
+    def _suggest_artifact(self, name: str, member: Any) -> None:
+        """A relative ``Path("weights.bin")`` default is where the author kept the file: if it is in
+        the model directory, the artifact's source, checksum and size are suggested (MVP-D-043)."""
+        text = self._path_default(member.value)
+        if text is None or Path(text).is_absolute():
+            return
+        file = (self.root / text).resolve()
+        if not file.is_file() or not file.is_relative_to(self.root.resolve()):
+            return
+        self.out.suggestions[("artifacts", name)] = {
+            "source": file.as_uri(),
+            "sha256": sha256_file(file),
+            "size": file.stat().st_size,
+        }
+
+    @staticmethod
+    def _path_default(value: Any) -> str | None:
+        """The string in ``Path("x")`` or ``Field(Path("x"), …)`` / ``Field(default=Path("x"))``."""
+        if isinstance(value, griffe.ExprCall) and str(value.function).endswith("Field"):
+            args = [a for a in value.arguments if not isinstance(a, griffe.ExprKeyword)]
+            keyword = [
+                a.value for a in value.arguments if isinstance(a, griffe.ExprKeyword) and a.name == "default"
+            ]
+            value = keyword[0] if keyword else (args[0] if args else None)
+        if (
+            isinstance(value, griffe.ExprCall)
+            and str(value.function).endswith("Path")
+            and len(value.arguments) == 1
+        ):
+            text = str(value.arguments[0]).strip("'\"")
+            return text or None
+        return None
 
     def _class_of(self, annotation: Any, what: str, *, allow_dataclass: bool = False) -> Any:
         """The class in the code directory an annotation names (a pydantic model, or a dataclass)."""
