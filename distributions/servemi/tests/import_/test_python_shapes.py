@@ -659,44 +659,57 @@ def test_a_python_input_with_a_constraint_the_suggestion_cant_meet_gets_no_examp
     assert minimal_value({"type": "integer", "maximum": 3}) == (False, None)
 
 
-def _fake_venv(root):
-    """A virtual environment holding numpy (with a local version) and an unused package."""
-    (root / "pyvenv.cfg").parent.mkdir(parents=True, exist_ok=True)
-    (root / "pyvenv.cfg").write_text("home = /usr/bin\nversion = 3.12.3\n")
-    site = root / "lib" / "python3.12" / "site-packages"
-    for name, release, top in (("numpy", "2.0.1+cpu", "numpy"), ("unused-thing", "1.0", "unused_thing")):
+def _fake_venv(
+    root,
+    version="3.12.3",
+    packages=(("numpy", "2.0.1+cpu", "numpy"), ("unused-thing", "1.0", "unused_thing")),
+):
+    """A virtual environment holding ``packages``: (name, version, top-level module, or None for a
+    package that lists its files in RECORD only)."""
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "pyvenv.cfg").write_text(f"home = /usr/bin\nversion = {version}\n")
+    site = root / "lib" / f"python{version.rsplit('.', 1)[0]}" / "site-packages"
+    for name, release, top in packages:
         info = site / f"{name.replace('-', '_')}-{release}.dist-info"
         info.mkdir(parents=True)
         (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {release}\n")
-        (info / "top_level.txt").write_text(top + "\n")
+        if top is None:
+            module = name.replace("-", "_")
+            (info / "RECORD").write_text(f"{module}/__init__.py,sha256=x,1\n{info.name}/METADATA,,\n")
+        else:
+            (info / "top_level.txt").write_text(top + "\n")
 
 
-def test_a_venv_suggests_the_python_range_and_the_imported_packages(work, capsys, run, write_files, latest):
-    """MVP-D-046: `importer.venv` is read from its files, and only suggests."""
-    model = write_files(
-        work / "model",
-        {
-            "m.py": IMPORTS
-            + """
+def _venv_import(work, run, write_files, venv, *, model_files=None):
+    """Import a model that imports numpy with ``--importer.venv``; the failed run's suggested config."""
+    files = {
+        "m.py": IMPORTS
+        + """
 import numpy as np
 
 
 class M:
     def predict(self, x: NDArray[Shape["3"], Float32]) -> NDArray[Shape["3"], Float32]: ...
 """
-        },
-    )
-    _fake_venv(work / "env")
+    }
+    model = write_files(work / "model", {**files, **(model_files or {})})
     config = work / "c.yaml"
     config.write_text(
         "metadata: {name: shape-model, version: 1.0.0, description: d, authors: [{name: A}], license: MIT, source: https://e.org}\n"
     )
+    return model, config
+
+
+def test_a_venv_suggests_the_python_range_and_the_imported_packages(work, capsys, run, write_files, latest):
+    """MVP-D-046: `importer.venv` is read from its files, and only suggests."""
+    _fake_venv(work / "env")
+    model, config = _venv_import(work, run, write_files, work / "env")
     code, _, err = run(
         ["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys
     )
     assert code == 2
     text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
-    assert "# python: '>=3.12,<3.13'" in text or ">=3.12,<3.13" in text
+    assert ">=3.12,<3.13" in text
     assert "numpy==2.0.1" in text and "unused" not in text and "+cpu" not in text
 
 
@@ -715,3 +728,49 @@ def test_a_path_that_is_not_a_venv_fails_naming_the_setting(work, capsys, run, w
         ["import", "python", model, "--config", config, "--importer.venv", work / "plain"], capsys
     )
     assert code == 2 and "importer.venv" in err and "is not a virtual environment" in err
+
+
+def test_a_package_that_lists_its_files_in_record_only_is_found(work, capsys, run, write_files, latest):
+    _fake_venv(work / "env", packages=(("numpy", "2.0.1", None),))
+    model, config = _venv_import(work, run, write_files, work / "env")
+    code, _, _ = run(["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys)
+    assert code == 2
+    assert "numpy==2.0.1" in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_a_venv_inside_the_model_directory_is_read_but_not_copied_or_scanned(
+    work, capsys, run, write_files, latest
+):
+    model, config = _venv_import(work, run, write_files, None)
+    _fake_venv(model / "venv")
+    (model / "venv" / "lib" / "python3.12" / "site-packages" / "numpy.py").write_text("import unused_thing\n")
+    code, _, _ = run(
+        ["import", "python", model, "--config", config, "--importer.venv", model / "venv"], capsys
+    )
+    assert code == 2
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert "numpy==2.0.1" in text and "unused" not in text  # the venv's own files aren't the model's imports
+
+
+def test_a_venv_below_python_3_11_warns_and_suggests_no_range(work, capsys, run, write_files, latest):
+    _fake_venv(work / "env", version="3.10.4")
+    model, config = _venv_import(work, run, write_files, work / "env")
+    code, _, err = run(
+        ["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys
+    )
+    assert code == 2
+    assert "below ServeMI's 3.11" in err
+    assert ">=3.10" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_a_venv_with_nothing_the_code_imports_warns_and_suggests_no_dependencies(
+    work, capsys, run, write_files, latest
+):
+    _fake_venv(work / "env", packages=(("unused-thing", "1.0", "unused_thing"),))
+    model, config = _venv_import(work, run, write_files, work / "env")
+    code, _, err = run(
+        ["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys
+    )
+    assert code == 2
+    assert "has no installed package that the code imports" in err
+    assert "dependencies: []" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()

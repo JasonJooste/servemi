@@ -28,6 +28,8 @@ STEPS_MODULE = "_servemi_steps"
 EXTRACTED = "extracted"
 _IGNORED_FOR_DETECTION = re.compile(r"^(tests?|conftest|test_.*)$")
 
+log = logging.getLogger("servemi")
+
 
 @dataclass
 class ClassRef:
@@ -374,9 +376,21 @@ class _Extractor:
         except ValueError as error:
             self.errors.append(f"importer.venv: {error}")
             return
-        if facts.python and tuple(int(n) for n in facts.python[2:].split(",")[0].split(".")) >= (3, 11):
+        if facts.python is None:
+            log.warning(
+                f"importer.venv: {venv} gives no Python version, so environment.python isn't suggested"
+            )
+        elif tuple(int(n) for n in facts.python[2:].split(",")[0].split(".")) < (3, 11):
+            log.warning(
+                f"importer.venv: its Python is {facts.python[2:].split(',')[0]}, below ServeMI's 3.11, "
+                "so environment.python isn't suggested from it"
+            )
+        else:
             self.out.suggestions[("environment", "python")] = facts.python
-        self.out.suggestions[("environment", "dependencies")] = facts.dependencies
+        if facts.dependencies:
+            self.out.suggestions[("environment", "dependencies")] = facts.dependencies
+        else:
+            log.warning(f"importer.venv: {venv} has no installed package that the code imports")
 
     def _suggest_artifact(self, name: str, member: Any) -> None:
         """A relative ``Path("weights.bin")`` default is where the author kept the file: if it is in
