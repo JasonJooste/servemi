@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -9,7 +10,8 @@ from typing import Any
 from pydantic import BaseModel, Field
 from pydantic_settings import CliPositionalArg, SettingsConfigDict
 
-from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
+from servemi.errors import EXIT_INVALID, ServemiError
+from servemi_spec._runtime.yamlconf import Level
 
 NEEDS_TERMINAL = "--interactive needs a terminal; run without -i for an automatic import"
 ARRIVES_IN_P3 = "interactive import arrives in P3"
@@ -73,4 +75,19 @@ def importer_help(source: str | None) -> str:
 
 
 def run(options: ImportOptions, levels: Any) -> int:
-    raise ServemiError("the import pipeline is not built yet (feature 4)", exit_code=EXIT_INTERNAL)
+    from servemi.importing.pipeline import ImportRequest, run_import
+
+    assert levels.settings is not None
+    return run_import(
+        ImportRequest(
+            source=options.source,
+            ref=options.ref,
+            config=options.config,
+            spec_flags=levels.flags.get("spec", Level("flags")),
+            importer_flags=levels.flags.get("importer", Level("flags")),
+            spec_files=levels.files.get("spec", []),
+            importer_files=levels.files.get("importer", []),
+            settings=levels.settings,
+            environ=os.environ,
+        )
+    )

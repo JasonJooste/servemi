@@ -1,0 +1,426 @@
+"""The pure-Python importer's signatures: R-FUNC-IMP-004 and R-FUNC-IMP-019."""
+
+from __future__ import annotations
+
+import textwrap
+
+import pytest
+
+from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+
+BASE = """
+metadata:
+  name: shape-model
+  version: 1.0.0
+  description: A model.
+  authors: [{name: Ada}]
+  license: MIT
+  source: https://example.org/m
+environment:
+  python: ">=3.11"
+  dependencies: []
+artifacts: {}
+"""
+
+
+def write_config(work, extra="", name="config.yaml"):
+    path = work / name
+    path.write_text(BASE + textwrap.dedent(extra))
+    return path
+
+
+@pytest.fixture
+def do_import(run, latest, write_files, write_npy):
+    def do_import(work, files, extra="", *args, capsys, example=True):
+        """Import a model made of ``files``; returns (exit code, stderr, spec or None)."""
+        model = write_files(work / "model", files)
+        if example:
+            write_npy(model / "examples" / "x.npy", "float32", (3,))
+        config = write_config(work, extra)
+        code, _, err = run(["import", "python", model, "--config", config, *args], capsys)
+        spec = None
+        if code == 0:
+            spec = to_plain(load_yaml_file(latest(work, "shape-model") / "spec.yaml"))
+        return code, err, spec
+
+    return do_import
+
+
+EXAMPLES = """
+examples:
+  - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+    response: {outputs: {y: {file: examples/x.npy}}}
+"""
+
+TENSOR_X = 'x: NDArray[Shape["3"], Float32]'
+IMPORTS = """
+from numpydantic import NDArray, Shape
+from numpydantic.dtype import Float32
+from pydantic import BaseModel, Field
+"""
+
+
+def test_an_inputs_field_with_a_default_is_rejected(work, capsys, do_import):
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+class Inputs(BaseModel):
+    {TENSOR_X}
+    note: str = ""
+
+class Outputs(BaseModel):
+    y: NDArray[Shape["3"], Float32]
+
+class M:
+    def predict(self, inputs: Inputs) -> Outputs: ...
+"""
+        },
+        EXAMPLES,
+        capsys=capsys,
+    )
+    assert code == 2 and "inputs and outputs have none" in err  # `note` has a default
+
+
+def test_an_inputs_class_and_a_pydantic_return_import(work, capsys, do_import, latest):
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+class Inputs(BaseModel):
+    {TENSOR_X}
+
+class Outputs(BaseModel):
+    y: NDArray[Shape["3"], Float32] = Field(description="The result.")
+
+class M:
+    def predict(self, inputs: Inputs) -> Outputs: ...
+"""
+        },
+        EXAMPLES,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["inputs"] == {"x": {"kind": "tensor", "dtype": "float32", "shape": [3]}}
+    assert spec["io"]["outputs"] == {
+        "y": {"kind": "tensor", "dtype": "float32", "shape": [3], "description": "The result."}
+    }
+    steps = (latest(work, "shape-model") / "code" / "_servemi_steps.py").read_text()
+    assert "Inputs.model_validate(inputs, from_attributes=True)" in steps
+    assert "getattr(raw, name) for name in ('y',)" in steps
+
+
+def test_named_arguments_and_one_annotated_value(work, capsys, do_import, latest):
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + f"""
+class M:
+    def predict(self, {TENSOR_X}, label: str) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}, label: hi}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert set(spec["io"]["inputs"]) == {"x", "label"}
+    assert spec["io"]["inputs"]["label"] == {"kind": "python", "schema": {"type": "string"}}
+    assert list(spec["io"]["outputs"]) == ["predictions"]  # a bare output is named predictions
+    steps = (latest(work, "shape-model") / "code" / "_servemi_steps.py").read_text()
+    assert 'return {"predictions": raw}' in steps and '"x": inputs.x' in steps
+
+
+def test_a_dict_return_takes_names_and_tensor_facts_from_the_example(work, capsys, do_import, latest):
+    code, err, spec = do_import(
+        work,
+        {"m.py": IMPORTS + f"class M:\n    def predict(self, {TENSOR_X}) -> dict: ...\n"},
+        EXAMPLES,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["outputs"] == {"y": {"kind": "tensor", "dtype": "float32", "shape": [3]}}
+    assert "dict(raw)" in (latest(work, "shape-model") / "code" / "_servemi_steps.py").read_text()
+
+
+def test_a_python_value_in_a_dict_return_is_a_gap_with_a_suggestion(work, capsys, do_import, latest):
+    code, err, _ = do_import(
+        work,
+        {"m.py": IMPORTS + f"class M:\n    def predict(self, {TENSOR_X}) -> dict: ...\n"},
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {tags: [a, b]}}
+        """,
+        capsys=capsys,
+    )
+    assert code == 2 and "io.outputs.tags" in err
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert (
+        "# suggested" in text and "type: array" in text.replace("[", "").replace("]", "") or "array" in text
+    )
+
+
+def test_every_io_kind(work, capsys, do_import):
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": """
+import datetime
+from typing import Literal, Optional
+import pandera.pandas as pa
+from pandera.typing import DataFrame, Series
+from pydantic import BaseModel, Field
+
+class Rows(pa.DataFrameModel):
+    age: Series[int] = pa.Field(ge=0)
+    city: Series[str] = pa.Field(isin=["a", "b"], nullable=True)
+    score: Series[float]
+
+class Point(BaseModel):
+    x: float
+    y: float = 0.0
+
+class M:
+    def predict(self, rows: DataFrame[Rows], point: Point, when: datetime.datetime, tag: Literal["a", "b"], maybe: Optional[int]) -> list[Point]: ...
+"""
+        },
+        """
+        examples:
+          - request:
+              inputs:
+                rows: {age: 3, city: a, score: 1.5}
+                point: {x: 1.0, y: 2.0}
+                when: "2026-01-01T00:00:00+00:00"
+                tag: a
+                maybe: null
+              parameters: {}
+            response:
+              outputs: {predictions: [{x: 1.0, y: 2.0}]}
+        """,
+        capsys=capsys,
+        example=False,
+    )
+    assert code == 0, err
+    inputs = spec["io"]["inputs"]
+    assert inputs["rows"]["kind"] == "table"
+    assert inputs["rows"]["columns"]["age"] == {"type": "int", "nullable": False, "minimum": 0}
+    assert inputs["rows"]["columns"]["city"] == {"type": "str", "nullable": True, "enum": ["a", "b"]}
+    assert inputs["point"]["schema"] == {"$ref": "#/$defs/Point"}
+    assert inputs["when"]["schema"] == {"type": "string", "format": "date-time"}
+    assert inputs["tag"]["schema"] == {"const": "a", "type": "string"} or inputs["tag"]["schema"]["enum"] == [
+        "a",
+        "b",
+    ]
+    assert inputs["maybe"]["schema"] == {"anyOf": [{"type": "integer"}, {"type": "null"}]}
+    assert spec["$defs"]["Point"]["required"] == ["x"]
+    assert spec["$defs"]["Point"]["properties"]["y"] == {"type": "number", "default": 0.0}
+
+
+def test_a_type_alias_a_reexported_class_an_inherited_field_and_a_constant_bound(work, capsys, do_import):
+    """R-FUNC-IMP-004: static analysis resolves what it has to."""
+    code, err, spec = do_import(
+        work,
+        {
+            "pkg/__init__.py": "from .records import Neighbour as Neighbour\n",
+            "pkg/records.py": """
+from typing import Annotated
+from pydantic import BaseModel, Field
+
+MAX_K = 10
+Score = Annotated[float, Field(ge=0, le=1)]
+
+class Base(BaseModel):
+    label: str
+
+class Neighbour(Base):
+    distance: Score
+""",
+            "pkg/model.py": """
+from typing import Annotated
+from pydantic import BaseModel, Field
+from pkg import Neighbour
+from pkg.records import MAX_K
+
+class Params(BaseModel):
+    top_k: Annotated[int, Field(ge=1, le=MAX_K)] = 3
+
+class M:
+    def predict(self, text: str, parameters: Params) -> list[Neighbour]: ...
+""",
+        },
+        """
+        examples:
+          - request: {inputs: {text: hi}, parameters: {}}
+            response: {outputs: {predictions: [{label: a, distance: 0.5}]}}
+        """,
+        capsys=capsys,
+        example=False,
+    )
+    assert code == 0, err
+    assert spec["io"]["parameters"]["top_k"] == {"type": "integer", "minimum": 1, "maximum": 10, "default": 3}
+    record = spec["$defs"]["Neighbour"]
+    assert list(record["properties"]) == ["label", "distance"]  # inherited field first
+    assert record["properties"]["distance"] == {"type": "number", "minimum": 0, "maximum": 1}
+
+
+# --- what is rejected, and what is a gap -------------------------------------------------------
+
+
+@pytest.fixture
+def rejected(do_import):
+    def rejected(work, capsys, source, expected, *, extra="", example=False):
+        code, err, _ = do_import(work, {"m.py": source}, extra, capsys=capsys, example=example)
+        assert code == 2, err
+        assert expected in err, err
+        return err
+
+    return rejected
+
+
+def test_a_dict_parameters_annotation_is_rejected(work, capsys, rejected):
+    rejected(
+        work,
+        capsys,
+        "class M:\n    def predict(self, x: str, parameters: dict) -> str: ...\n",
+        "a plain dict can't be a spec's parameters",
+    )
+
+
+def test_a_custom_validator_is_rejected_with_its_file_and_line(work, capsys, rejected):
+    source = """
+from pydantic import BaseModel, field_validator
+
+class P(BaseModel):
+    k: int = 1
+
+    @field_validator("k")
+    @classmethod
+    def positive(cls, value):
+        return value
+
+class M:
+    def predict(self, x: str, parameters: P) -> str: ...
+"""
+    err = rejected(work, capsys, source, "`@field_validator` on `P.positive`")
+    assert "m.py:" in err
+
+
+def test_a_type_outside_the_subset_is_rejected(work, capsys, rejected):
+    rejected(
+        work,
+        capsys,
+        "class M:\n    def predict(self, x: complex) -> str: ...\n",
+        "isn't one a spec can express",
+    )
+
+
+def test_an_arbitrary_class_annotation_is_rejected(work, capsys, rejected):
+    source = """
+class Thing:
+    pass
+
+class M:
+    def predict(self, x: Thing) -> str: ...
+"""
+    rejected(work, capsys, source, "`Thing` is a class that isn't a pydantic model")
+
+
+def test_an_unreadable_annotation_is_a_gap_and_a_config_file_completes_the_import(work, capsys, do_import):
+    source = "class M:\n    def predict(self, x: ImageT) -> str: ...\n"
+    code, err, _ = do_import(work, {"m.py": source}, capsys=capsys, example=False)
+    assert code == 2 and "io.inputs.x" in err and "can't be read" in err
+    fixed = """
+        io:
+          inputs:
+            x: {kind: python, schema: {type: string}}
+        examples:
+          - request: {inputs: {x: hi}, parameters: {}}
+            response: {outputs: {predictions: ok}}
+        """
+    code, err, spec = do_import(work, {"m.py": source}, fixed, capsys=capsys, example=False)
+    assert code == 0, err
+    assert spec["io"]["inputs"]["x"]["schema"] == {"type": "string"}
+
+
+def test_a_missing_annotation_is_a_gap_filled_from_the_example_when_it_is_a_tensor(work, capsys, do_import):
+    source = "class M:\n    def predict(self, x) -> str: ...\n"
+    code, err, spec = do_import(
+        work,
+        {"m.py": source},
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: ok}}
+        """,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["inputs"]["x"] == {"kind": "tensor", "dtype": "float32", "shape": [3]}
+
+
+def test_extract_io_false_imports_from_config_and_examples_alone(work, capsys, do_import, latest):
+    """The return shape is given by `return_form`; nothing in the annotations is read."""
+    source = """
+from numpydantic import NDArray, Shape
+class M:
+    def predict(self, x: ImageT, parameters) -> Whatever: ...
+"""
+    config = """
+        io:
+          parameters: {}
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {y: {file: examples/x.npy}}}
+        """
+    code, err, _ = do_import(work, {"m.py": source}, config, "--importer.extract-io", "false", capsys=capsys)
+    assert code == 2 and "importer.return_form" in err
+    code, err, spec = do_import(
+        work,
+        {"m.py": source},
+        config,
+        "--importer.extract-io",
+        "false",
+        "--importer.return-form",
+        "dict",
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["inputs"]["x"]["dtype"] == "float32" and list(spec["io"]["outputs"]) == ["y"]
+    assert spec["model"]["inference_args"] == {}
+    suggested = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert "\n  extract_io: false\n  return_form: dict\n" in suggested
+
+
+def test_several_candidate_classes_need_an_entry(work, capsys, do_import):
+    files = {
+        "a.py": "class A:\n    def predict(self, x: str) -> str: ...\n",
+        "b.py": "class B:\n    def predict(self, x: str) -> str: ...\n",
+    }
+    config = """
+        examples:
+          - request: {inputs: {x: hi}, parameters: {}}
+            response: {outputs: {predictions: ok}}
+        """
+    code, err, _ = do_import(work, files, config, capsys=capsys, example=False)
+    assert code == 2 and "several classes have a `predict` method (a:A, b:B)" in err
+    code, err, spec = do_import(work, files, config, "--importer.entry", "b:B", capsys=capsys, example=False)
+    assert code == 0, err and spec["model"]["code"]["entry"] == "b:B"
+
+
+def test_an_entry_that_names_nothing_fails(work, capsys, do_import):
+    files = {"a.py": "class A:\n    def predict(self, x: str) -> str: ...\n"}
+    code, err, _ = do_import(work, files, "", "--importer.entry", "a:Missing", capsys=capsys, example=False)
+    assert code == 2 and "module `a` has no class `Missing`" in err
+
+
+def test_the_return_form_must_agree_with_the_annotation(work, capsys, do_import):
+    files = {"a.py": "class A:\n    def predict(self, x: str) -> str: ...\n"}
+    code, err, _ = do_import(work, files, "", "--importer.return-form", "dict", capsys=capsys, example=False)
+    assert code == 2 and "importer.return_form: 'dict' but `predict` is annotated `str`" in err

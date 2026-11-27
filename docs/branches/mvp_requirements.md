@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`) and 3 (`mvp-config`). Remaining: features 4–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`) and 4 (`mvp-import`). Remaining: features 5–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -141,7 +141,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 1 | `mvp-poc` | — | R-POC-001, R-POC-002 | done |
 | 2 | `mvp-spec` | 1 | R-INT-010 (spec validation), R-FUNC-SPEC-001–012, R-FUNC-SPEC-014–020, R-REUSE-001 | done |
 | 3 | `mvp-config` | 2 | R-FUNC-PKG-004 (the config subclasses), R-FUNC-CFG-001–003, R-FUNC-CFG-005, R-FUNC-CFG-008, R-FUNC-IMP-010–012, R-INT-002, R-INT-004, R-INT-005 | done |
-| 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-IMP-010 (the user-defaults level), R-FUNC-IMP-012 (the `env:` lines import prints), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | not started |
+| 4 | `mvp-import` | 3 | R-FUNC-SPEC-010 (`entry`, `artifact_paths`), R-FUNC-IMP-010 (the user-defaults level), R-FUNC-IMP-012 (the `env:` lines import prints), R-FUNC-SPEC-012 (example files at import), R-INT-001 (import, `spec validate`), R-FUNC-IMP-001–007, R-FUNC-IMP-009, R-FUNC-IMP-013, R-FUNC-IMP-014, R-FUNC-IMP-019, R-SEC-002 | done |
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | not started |
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-INT-026, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-001–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001–003, R-ML-001 | not started |
 | 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018 | not started |
@@ -344,7 +344,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 1 `mvp-poc` | `poc/serve-session/run.sh`, `poc/codegen/run.sh` (demonstrations) | passing |
 | 2 `mvp-spec` | `distributions/servemi-spec/tests/` (valid and invalid spec corpus, round trips, JSON Schema subset, integrity) | passing |
 | 3 `mvp-config` | `distributions/servemi/tests/config/`, `distributions/servemi/tests/test_cli.py`, `distributions/servemi-spec/tests/test_levels.py` (precedence, merge rule, env, flags, errors) | passing |
-| 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | planned |
+| 4 `mvp-import` | `distributions/servemi/tests/import_/` (pure-Python shapes, workspaces, suggested config, sidecar) | passing |
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, determinism) | planned |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/`, `tests/e2e/test_python.py` (CLI, API, sessions, fetch, offline, exit codes, docstrings, performance) | planned |
 | 7 `mvp-test` | `tests/e2e/test_package_test.py` | planned |
@@ -365,9 +365,9 @@ Each feature adds the per-requirement rows to the table below as its tests land:
 | R-FUNC-SPEC-007 | `test_export.py` (the batch form of every kind); the generated pipeline's loops are in feature 6 | passing (part) |
 | R-FUNC-SPEC-008, R-INT-010 | `test_spec_invalid.py` (`python-*`, `dependency-*`, `index-*`, `device-*`, `system-*`), `test_rules.py` | passing |
 | R-FUNC-SPEC-009 | `test_spec_invalid.py` (`artifact-*`, `bundled-*`, `group-*`), `test_integrity.py` (bundled files, the caps), `test_rules.py` (development sources) | passing |
-| R-FUNC-SPEC-010 | `test_spec_invalid.py` (`code-*`); `artifact_paths` is checked at import in feature 4 | passing (part) |
+| R-FUNC-SPEC-010 | `test_spec_invalid.py` (`code-*`), `import_/test_pipeline.py` (`artifact_paths` names against the artifacts: a missing one is a gap, an extra one fails naming it) | passing |
 | R-FUNC-SPEC-011, -020 | `test_spec_invalid.py` (`metadata-*`, `environment-name-*`, `description-too-long`), `test_rules.py` | passing |
-| R-FUNC-SPEC-012 | `test_spec_invalid.py` (`example-*`), `test_integrity.py` (an example file over the cap); the import side is in feature 4 | passing (part) |
+| R-FUNC-SPEC-012 | `test_spec_invalid.py` (`example-*`), `test_integrity.py` (an example file over the cap), `import_/test_pipeline.py` (an example file over the cap fails import with the hint; checksums filled in, and a stated one that disagrees fails) | passing |
 | R-FUNC-SPEC-014, -015 | `test_spec_invalid.py` (`tensor-*`, `table-*`, `example-tensor-*`, `example-table-*`); bounds at request time are in feature 6 | passing (part) |
 | R-FUNC-SPEC-016 | `test_pykind.py` (every keyword outside the list is rejected; the round trip of every python-kind schema in the corpus and of each form) | passing |
 | R-FUNC-SPEC-017 | `test_export.py` (draft 2020-12 validity, the reference examples validate with `jsonschema`, the bad documents don't, `jsonvalid` agrees with `jsonschema`) | passing |
@@ -384,13 +384,31 @@ The tests of feature 3 are in `distributions/servemi/tests/` and, for the level 
 | R-FUNC-CFG-003 | `config/test_documents.py` (a field of each other scope in the spec, the package config and ServeMI's settings, each naming the right scope), `test_cli.py` (a flag of another scope); runtime config (`install_root` in it) is in feature 6 | passing (part) |
 | R-FUNC-CFG-005 | `config/test_package_config.py` (`target.python` inside the spec's range, no package-config path is a spec path over the three configs) | passing |
 | R-FUNC-CFG-008 | `config/test_settings.py`, `test_cli.py` (unknown `SERVEMI__X`, `SERVEMI__SPEC__X`, `SERVEMI__PACKAGE__X`; `env.reject_unknown: false` from the environment or a file); generated packages are in feature 6 | passing (part) |
-| R-FUNC-IMP-010 | `test_levels.py` (leaf merge, lists whole, `!replace`, indexes, overlaps within a level), `config/test_documents.py` (the six import levels in order); reading the user-defaults file is in feature 4 | passing (part) |
+| R-FUNC-IMP-010 | `test_levels.py` (leaf merge, lists whole, `!replace`, indexes, overlaps within a level), `config/test_documents.py` (the six import levels in order), `import_/test_pipeline.py` (the user-defaults file is the level above the field defaults and below extracted values, and holds spec fields only) | passing |
 | R-FUNC-IMP-011 | `config/test_documents.py` (two incomplete files merge into a valid spec; every error at once) | passing |
-| R-FUNC-IMP-012 | `config/test_documents.py` (`SERVEMI__SPEC__METADATA__VERSION=1.10` is the string `"1.10"`, typed and nullable fields), `test_levels.py` (variables to paths); the `env:` line import prints is in feature 4 | passing (part) |
+| R-FUNC-IMP-012 | `config/test_documents.py` (`SERVEMI__SPEC__METADATA__VERSION=1.10` is the string `"1.10"`, typed and nullable fields), `test_levels.py` (variables to paths), `import_/test_pipeline.py` (the `env:` line import prints, a file beats the environment) | passing |
 | R-INT-002 | `test_cli.py` (`-i` without and with a terminal writes nothing and exits 2; stdin closed) | passing |
 | R-INT-004 | `servemi-spec/tests/test_partial_and_errors.py` (a spec), `config/test_package_config.py` (a package config: a value outside its allowed set stands for out of range, as a package config has no numeric bounds), `config/test_settings.py` (a ServeMI setting: no missing field, as every setting has a default): a wrong type, a missing field, an unknown field, an out-of-range value | passing |
 | R-FUNC-PKG-004 | `config/test_package_config.py` (each config extends the one below: written early, as feature 3 defines the three schemas, MVP-D-029); the packagers calling each other is in features 5, 10 and 11 | passing (part) |
 | R-INT-005 | `test_cli.py` (field flags work and are absent from `--help`, kebab-case to snake_case, snake_case refused naming the kebab form); the page is `docs/guide/reference/flags.md` | passing |
+
+The tests of feature 4 are in `distributions/servemi/tests/import_/` (`test_pipeline.py`, `test_python_shapes.py`, `test_workspaces.py`).
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-INT-001 | `test_pipeline.py` (`--help` lists `import` and `spec validate`; `migrate` is absent); `package`, `package test` and `import-and-package` are in features 5 and 7 | passing (part) |
+| R-FUNC-IMP-001 | `test_pipeline.py` (`servemi import python`, an unknown source, `mlflow` without its distribution, with the install hints); the `mlflow` source is in feature 9 | passing (part) |
+| R-FUNC-IMP-002 | `test_pipeline.py` (a re-import that changes an artifact prints its old and new checksum and continues); downloads and the cache are in feature 9 | passing (part) |
+| R-FUNC-IMP-003 | `test_pipeline.py` (`*.py` and `py.typed` copied with their layout, a warning per skipped file, the steps module, a module that raises on import is never imported), `test_python_shapes.py` (the steps module of each shape) | passing |
+| R-FUNC-IMP-004 | `test_python_shapes.py` (a type alias, a re-exported class, an inherited field and a module-level constant as a bound; a signature and an example that disagree), `test_pipeline.py` (the same, naming both) | passing |
+| R-FUNC-IMP-005 | `test_pipeline.py` (each default logged as `default: <path> = <value> (<reason>)` and explicit in the spec; the index default) | passing |
+| R-FUNC-IMP-006 | `test_pipeline.py` (gaps exit 2 in one error with the incomplete suggested config; without `metadata.name` nothing is written; filling a gap completes the import) | passing |
+| R-FUNC-IMP-007 | `test_pipeline.py` (header, live flag values, `# config:` lines, origin markers, empty missing fields, suggestions beside them, the `importer:` section, a mapping whose leaves are all commented is commented too; passing it back reproduces `integrity.spec` and `integrity.code`; uncommenting an extracted line overrides it) | passing |
+| R-FUNC-IMP-009 | `test_pipeline.py` (every `meta` field, importer settings, `generated_at` kept for an identical spec, the git revision) | passing |
+| R-FUNC-IMP-013 | `test_pipeline.py` (the header line; `spec validate` exits 0 for a valid spec and 2 for a mismatched or missing integrity block, naming the spec checksum or each changed code file); `servemi package` rejecting the same specs is in feature 5 | passing (part) |
+| R-FUNC-IMP-014 | `test_workspaces.py` (names, `-N` suffixes, relative `latest`, `.gitignore`, pruning), `test_pipeline.py` (a failed workspace holds only the sidecar and the suggested config; pruning through the command) | passing |
+| R-FUNC-IMP-019 | `test_python_shapes.py` (named arguments, an `inputs` class, a pydantic return, one annotated value, a `dict` with names from examples; tensor, table and python kinds; a `dict` parameters annotation, a custom validator, a type outside the subset and an arbitrary class are rejected; unreadable annotations are gaps a config file fills; `extract_io: false` with `return_form`) | passing |
+| R-SEC-002 | `test_pipeline.py` (import and `spec validate` with a code module that raises on import); the page is `docs/guide/security.md` | passing |
 
 ## 5. Appendixes
 

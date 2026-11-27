@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 3, `mvp-poc`, `mvp-spec` and `mvp-config`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 4, `mvp-poc`, `mvp-spec`, `mvp-config` and `mvp-import`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -130,7 +130,7 @@ servemi/
 
 Dependencies between distributions are exact pins of the shared version (`servemi-spec==0.1.0`): `servemi` → `servemi-spec`; `servemi-import-mlflow` → `servemi`; `servemi-package-python` → `servemi`, `servemi-codecs`; `servemi-package-deb` → `servemi-package-python`; `servemi-package-rest` → `servemi-package-deb`; `servemi-archive` → `servemi-spec`. `servemi` finds importers and packagers in a fixed table of names → `(distribution, module)` and, when one isn't installed, fails with "no packager 'deb' installed; install servemi-package-deb (`uv tool install servemi --with servemi-package-deb`, or `pip install servemi-package-deb`)" (vision D-006), and likewise for importers.
 
-- **Inside `servemi`:** `servemi.cli` (the command table and `main`), `servemi.commands.<command>` (one module per command: its options model and `run`), `servemi.config` (`documents`, the checks per level; `builders`, the spec builder; `source`, the one pydantic-settings source; `flags`, field-flag parsing; `paths`, field-path lookups; `startup`, settings, variables and logging), `servemi.settings`, `servemi.package_config`, `servemi.importer_settings` and `servemi.errors`. Every error line on stderr is `servemi <command>: <message>`, except an unknown command's, which is `servemi: unknown command '<x>'` followed by the command list; log lines are `LEVEL: message`, or with `log.format: json` one object `{"level", "logger", "message"}` per line. `servemi --version` prints `servemi <version>`. `servemi` with no arguments prints the command list and exits 2, as does an unknown command, while `servemi --help` exits 0; `-i` is checked before anything else is read (R-INT-002); an unexpected exception is one `internal error` line and exit 1.
+- **Inside `servemi`:** `servemi.cli` (the command table and `main`), `servemi.commands.<command>` (one module per command: its options model and `run`), `servemi.config` (`documents`, the checks per level; `builders`, the spec builder; `source`, the one pydantic-settings source; `flags`, field-flag parsing; `paths`, field-path lookups; `startup`, settings, variables and logging), `servemi.settings`, `servemi.package_config`, `servemi.importer_settings`, `servemi.errors`, `servemi.interfaces` (MVP-V-004), `servemi.importers` (the importer table; `importers.python` is the pure-Python importer: `extract` reads the code, `typemap` maps annotations, `steps` writes the steps module, `code` copies the code) and `servemi.importing` (the import run: `pipeline`, `workspace`, `defaults`, `files`, `example_facts`, `suggested`). Every error line on stderr is `servemi <command>: <message>`, except an unknown command's, which is `servemi: unknown command '<x>'` followed by the command list; log lines are `LEVEL: message`, or with `log.format: json` one object `{"level", "logger", "message"}` per line. `servemi --version` prints `servemi <version>`. `servemi` with no arguments prints the command list and exits 2, as does an unknown command, while `servemi --help` exits 0; `-i` is checked before anything else is read (R-INT-002); an unexpected exception is one `internal error` line and exit 1.
 - **More information:** test suites per feature are in SRS §4. Unit tests live beside each distribution; `tests/e2e/` needs Docker (deb, REST) and is marked `e2e`.
 
 ### MVP-V-002 Spec schema
@@ -305,13 +305,18 @@ The three classes are `servemi.package_config.PythonConfig`, `DebConfig` and `Re
 ```python
 class Importer(Protocol):
     name: ClassVar[str]                              # "python", "mlflow"
+    distribution: ClassVar[str]                      # "servemi", "servemi-import-mlflow"
     settings_model: ClassVar[type[BaseModel]]         # importer settings (MVP-D-012)
     def download(self, ref: str, settings: BaseModel, cache: ArtifactCache) -> Source: ...
         # resolve ref and revision; download remote files into the cache; never runs model code
-    def extract(self, source: Source, settings: BaseModel) -> Extraction: ...
-        # Extraction(extracted, defaults, suggestions: dict[FieldPath, Value],
-        #            notes: dict[FieldPath, str], meta: dict, license_evidence: LicenseEvidence | None)
-    def canonicalise(self, source: Source, settings: BaseModel, spec: Spec, code: Path) -> None: ...
+    def extract(self, source: Source, settings: BaseModel, given: dict) -> Extraction: ...
+        # given = the examples the other levels give; Extraction(extracted, defaults, importer,
+        #   suggestions: dict[FieldPath, Value], notes: dict[FieldPath, str], errors, meta,
+        #   license_evidence, state)
+    def check(self, spec_data: dict, extraction: Extraction) -> list[str]: ...
+        # what the merged data must satisfy that only the source knows (artifact_paths names)
+    def canonicalise(self, source: Source, settings: BaseModel, spec: Spec, code: Path,
+                     extraction: Extraction) -> None: ...
         # after a successful merge: copy user code into code/ and write code/_servemi_steps.py
 
 class Packager(Protocol):
@@ -331,7 +336,7 @@ class Codec(Protocol):                               # servemi_codecs; the JSON 
     def encode(self, value: BaseModel) -> bytes: ...
 ```
 
-`Spec` and `PartialSpec` are separate types, so `generate` can't receive an incomplete spec. The JSON codec is `model.model_validate_json` and `value.model_dump_json(by_alias=True)`, because the generated models carry the wire form themselves (MVP-D-015).
+`Source` holds the model's directory (`root`), the reference as given, the resolved revision, the directories to skip when copying code (the spec and package workspaces) and the non-code files the spec declares. `Extraction.notes` give the reason a field is a gap, `errors` are problems no level can fill (an annotation the spec can't express), and `state` is what `canonicalise` needs from `extract`. An importer is found through `servemi.importers.IMPORTERS`, a fixed table of names to `(distribution, module)`; the module's `IMPORTER` is its class. `Spec` and `PartialSpec` are separate types, so `generate` can't receive an incomplete spec. The JSON codec is `model.model_validate_json` and `value.model_dump_json(by_alias=True)`, because the generated models carry the wire form themselves (MVP-D-015).
 
 ### MVP-V-005 Import run
 - **Viewpoint:** Interaction + Information + Algorithm
@@ -340,14 +345,17 @@ class Codec(Protocol):                               # servemi_codecs; the JSON 
 - **Representation:** the stages of `servemi import <source> <ref>`, in order.
 
 ```
-1 settings   ServeMI settings and importer settings (MVP-D-012); reject unknown SERVEMI__ vars
+1 settings   ServeMI settings (at start-up) and the importer's settings (MVP-D-012); reject unknown SERVEMI__ vars
 2 download   importer.download → Source (files in ~/.cache/servemi/artifacts/sha256/<hash>, MVP-D-014)
-3 extract    importer.extract → extracted level, defaults, suggestions, meta
+3 extract    importer.extract(source, settings, given) → extracted, defaults, suggestions, notes, meta;
+             `given` is the examples the levels other than the extracted one give (MVP-D-030)
 4 levels     field defaults · user defaults · extracted · env · --config files · flags   (MVP-V-006)
-5 merge      merge_levels → data + origin per leaf; no spec name → exit 2, write nothing
+5 merge      merge_levels → data + origin per leaf; late defaults; bundled and example files read,
+             checksummed and size-checked (MVP-D-030); no spec name → exit 2, write nothing
 6 workspace  specs/<spec name>/<UTC timestamp>/ ; specs/.gitignore
-7 validate   Spec.model_validate(data) without `integrity` (written in 9); errors → suggested config with
-             empty gaps, sidecar, latest → this run, prune, exit 2
+7 validate   Spec.model_validate(data) without `integrity` (written in 9), the extraction's notes that no
+             level filled, importer.check; any problem → suggested config with empty gaps, sidecar,
+             latest → this run, prune, exit 2
 8 canonicalise (success only) importer.canonicalise → code/; copy bundled/ and examples/
 9 integrity  integrity.spec and integrity.code (MVP-D-006); write spec.yaml
 10 finish    sidecar, suggested config, latest → this run, prune failed runs, report
@@ -361,18 +369,25 @@ class Codec(Protocol):                               # servemi_codecs; the JSON 
 | `metadata.citation` | `null` | all |
 | `environment.name` | `null` | all |
 | `environment.devices` | `[cpu]` | all (the only MVP value) |
-| `environment.system` | `{apt: [], conda: []}` | all |
+| `servemi_spec` | `"0"`, the spec version of this ServeMI | all |
+| `environment.system.apt`, `environment.system.conda` | `[]` | all |
 | `environment.index` | from the index table: `https://download.pytorch.org/whl/cpu` if a dependency is `torch`, `torchvision` or `torchaudio`; otherwise `null` | all |
 | `io.batched` | `false` | pure Python (for MLflow it is extracted: pyfunc always takes batches) |
 | `io.outputs.predictions` | the name of a bare output | pure Python single annotated value; MLflow bare output |
 | `io.inputs.data` | the name of an unnamed MLflow input (TensorSpec or ColSpec) | MLflow |
+| `metadata.authors[i].email` | `null` | all |
 | `examples[i].name` | `example-<i+1>` | all |
 | `examples[i].tolerance` | `{atol: 0.0, rtol: 0.0}` | all |
+| `examples[i].response`, `examples[i].request.parameters` | `null`, `{}` | all |
+| `$defs` | `{}` | pure Python with `extract_io: false` (otherwise extracted: the records the annotations use) |
+| `io.parameters`, `model.inference_args` | `{}` | pure Python with `extract_io: false` whose code has no `parameters` (`inference_args`) argument; if it has one, a gap |
 | table `nullable` | `false` | all |
 
-Fields with **no default** (gaps until a level sets them): `metadata.name`, `version`, `description`, `authors`, `license` (unless extracted, vision D-051), `source`; `environment.python`; `environment.dependencies` for pure Python; tensor bounds of resizable dimensions; a real example. Suggestions written for them: `environment.python: ">=3.11"`, or the MLflow model's `python_env.yaml` version's minor upwards, floored at 3.11; tensor bounds `{min: <example size>, max: <example size>}`; python-kind types read from example values.
+Fields with **no default** (gaps until a level sets them): `metadata.name`, `version`, `description`, `authors`, `license` (unless extracted, vision D-051), `source`; `environment.python`; `environment.dependencies` for pure Python; tensor bounds of resizable dimensions; a real example. Suggestions written for them (only when the field is still missing, so only in a failed import's suggested config): `environment.python: ">=3.11"`, or the MLflow model's `python_env.yaml` version's minor upwards, floored at 3.11; tensor bounds `{name: dim<i>, min: <example size>, max: <example size>}` for each dimension the code leaves open; python-kind types read from example values.
 
-**Pure-Python extraction** reads the user code directory statically, with griffe and ServeMI's annotation whitelist (MVP-D-010), never importing it. It finds the class named by `importer.entry` (`--importer.entry module:Class` on the command line, MVP-D-029; if the directory has exactly one class with a `predict` method, that class is the default), its `__init__(self, artifact_paths: A, inference_args: I)` and `predict`, and maps them per R-FUNC-IMP-019: named arguments or one `inputs: <pydantic class>`; an optional `parameters: <pydantic class>`; a return of a pydantic class, one annotated value, or `dict` (names, kinds, tensor dtypes and ranks are facts read from the first example with a response; python-kind value types are suggestions, vision D-020). Unreadable annotations are gaps and unrepresentable ones fail; `extract_io: false` skips annotations entirely and `return_form` then gives the return shape (MVP-D-010). The importer's settings are `entry`, `extract_io` and `return_form`.
+**Gaps.** A field is a gap when validation says it is missing, or when the importer's `notes` give a reason for a path that no level filled (an annotation it can't read, an entry class it can't choose, an artifact the code names). Import lists every gap in one error (`<n> fields missing: <paths>`), then one line per reason, then the problems that are not gaps, and ends with the suggested config's path. A problem that is not a gap fails the same way: a validation error, an annotation the spec can't express, a signature and an example that disagree, a file that is missing, over the cap or whose stated checksum differs from its content.
+
+**Pure-Python extraction** reads the user code directory statically, with griffe and ServeMI's annotation whitelist (MVP-D-010), never importing it. It finds the class named by `importer.entry` (`--importer.entry module:Class` on the command line, MVP-D-029; if the directory has exactly one class with a `predict` method, that class is the default; `tests` directories and `test_*` and `conftest` modules are not searched), its `__init__(self, artifact_paths: A, inference_args: I)` and `predict`, and maps them per R-FUNC-IMP-019: named arguments or one `inputs: <pydantic class>`; an optional `parameters: <pydantic class>`; a return of a pydantic class, one annotated value, or `dict` (names, kinds, tensor dtypes and ranks are facts read from the first example with a response; python-kind value types are suggestions, vision D-020). Unreadable annotations are gaps and unrepresentable ones fail; `extract_io: false` skips annotations entirely and `return_form` then gives the return shape (MVP-D-010). The importer's settings are `entry`, `extract_io` and `return_form`.
 
 **MLflow extraction** reads `MLmodel`, `requirements.txt` and `python_env.yaml` (YAML and text, never `import mlflow` on the model), per R-FUNC-IMP-020 and MVP-D-011. Dependencies are `requirements.txt` with local versions stripped; a `+cpu` suffix also sets the CPU index default, and a `+cu…` suffix is stripped like any local version (the MVP is `cpu` only, so the index table decides). `metadata.version` is extracted from a `models:/<name>/<version>` reference, and `io.batched: true` always (pyfunc takes batches).
 
@@ -390,7 +405,7 @@ meta:
   libraries: {mlflow: 2.20.3, pyyaml: 6.0.2}  # versions extraction read
   license_evidence: null                      # or {source, file, revision, text, license_files: [...]}
   spec_hash: 5e8f…                            # integrity.spec; null for a failed run
-  generated_at: 2026-11-26T10:02:11Z          # kept from the previous run when spec_hash is unchanged
+  generated_at: 2026-11-26T10:02:11Z          # kept from the previous successful run when its integrity block (spec and code) is the same
 ```
 
 **The suggested config** `suggested-config.yaml`, plain block YAML, every leaf on one line (lists in flow style), so that every value is uncommented one line at a time:
@@ -849,6 +864,21 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 - **Context:** Import downloads into a cache to extract and checksum (R-FUNC-IMP-002), and `servemi package test` must run `fetch` against a fresh directory without downloading large files again.
 - **Options:** (a) `~/.cache/servemi/downloads/<sha256>`; (b) the archive mirror's layout, `~/.cache/servemi/artifacts/sha256/<hash>`, usable as an `artifact_sources` prefix.
 - **Outcome:** (b). `servemi package test` passes `file://<cache_dir>/artifacts` (an absolute URL built from the `cache_dir` setting) as the first artifact source, so the test still downloads through `fetch` and verifies, but locally.
+
+#### MVP-D-030 Details settled while building the import pipeline
+- **Implements:** R-FUNC-IMP-002–007, R-FUNC-IMP-009, R-FUNC-IMP-010, R-FUNC-IMP-012–014, R-FUNC-IMP-019, R-FUNC-SPEC-010, R-FUNC-SPEC-012
+- **Context:** MVP-V-005 fixes the stages. Building them left open where bundled and example files come from, how extraction can read the examples before the levels are merged, what the importer does with dimensions and python values an example shows but the code doesn't, how gaps are reported, how run names behave when old runs are pruned, and where import's messages go.
+- **Options:** for the files: (a) next to the config file that names them; (b) in the model directory, at the path the spec gives; (c) a `--files` option. For the examples extraction reads: (i) every level but the extracted one, merged; (ii) only their `examples`. For a dimension an example shows and the code leaves open: a fixed size from the example; a gap with the example's size as a suggestion. For run names: the first free suffix; one past the highest in that second.
+- **Outcome:**
+  - **Files.** (b): a bundled artifact's `path` and an example's `file` name files in the model directory (`weights.bin`, `examples/first.npy`); import copies them to `bundled/<path>` and to the same `examples/…` path of the workspace. The `sha256` of an example reference and the `sha256` and `size` of a bundled artifact are facts about the file, so a level may leave them out and import fills them in; a stated value that disagrees with the file fails. Files that are declared this way are not warned about when code is copied. (a) would make the same example mean different files depending on which config file named it; (c) adds an option for what the spec's own paths already say.
+  - **Examples before the merge.** (ii): extraction gets the `examples` of the other levels, merged on their own, because facts read from an example (names, dtypes, ranks of outputs the code doesn't annotate, vision D-020) can't wait for a merge that needs the extraction. If that partial merge fails, extraction runs without examples and the real merge reports the error.
+  - **Facts and suggestions from examples.** A tensor shown by an example gives `dtype` and `shape` (the example's sizes, fixed) when the code doesn't describe the field (a `dict` return, a missing annotation, `extract_io: false`); a signature and an example that disagree on dtype or shape fail, naming both, even when a level overrides the field. A dimension the code leaves open (`Shape["* n, 4"]`) is a gap on `shape`, with `{name: dim<i>, min: <size>, max: <size>}` for each dimension of the example as the suggestion. A python value shown by an example is a gap with its schema as the suggestion, never a fact (vision D-020); a table or other file the importer can't read without a table library is a gap with the reason.
+  - **Gaps and reasons.** The importer's `notes` give the reason for a path; a note is reported when no level filled its path. Importer settings are gaps the same way (`importer.entry` when no or several classes have a `predict`, `importer.return_form` when the return annotation isn't read). The suggested config shows the importer's settings under `importer:` like any other level.
+  - **Run names.** One past the highest suffix of the second, so a pruned name is never reused and a new run never sorts before an older one.
+  - **Messages.** Defaults go through the logger (`INFO: default: …`), `env:` lines and `artifact <name> changed since <run>` warnings to stderr, and the result (`imported <name> into <workspace>`, the suggested config and its number of suggestions) to stdout. A failed import's errors and the path of its suggested config go to stderr, exit 2.
+  - **`# config:` lines** name each non-suggested `--config` file relative to the workspace. A file is a suggested config when its first line starts `# Suggested config written by`; its live values are re-emitted as live, so passing a suggested config back reproduces its run.
+  - **`spec validate`** takes a `spec.yaml` or its workspace directory and runs `servemi_spec.check_workspace`, the check `servemi package` will run.
+- **Revisit:** if example files are more naturally kept apart from the model's code (feature 9 meets MLflow models with their own example inputs).
 
 ### Generated code
 

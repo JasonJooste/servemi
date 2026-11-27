@@ -33,7 +33,7 @@ from servemi.config.flags import split_field_flags
 from servemi.config.startup import configure_logging, load_settings, log
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
 from servemi.importer_settings import importer_of
-from servemi.settings import help_text
+from servemi.settings import ServemiSettings, help_text
 from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, format_path, parse_path
 
 
@@ -49,7 +49,7 @@ class Command:
 
 
 def _commands() -> dict[str, Command]:
-    from servemi.commands import import_
+    from servemi.commands import import_, spec_validate
 
     found = [
         Command(
@@ -60,6 +60,13 @@ def _commands() -> dict[str, Command]:
             ("spec", "importer"),
             precheck=import_.check_interactive_args,
             help_extra=import_.importer_help,
+        ),
+        Command(
+            "spec validate",
+            "Check a spec: its fields, its integrity block and its files.",
+            spec_validate.SpecValidateOptions,
+            spec_validate.run,
+            (),
         ),
     ]
     return {command.name: command for command in found}
@@ -87,6 +94,7 @@ class CommandLevels:
 
     flags: dict[str, Level]
     files: dict[str, list[Level]]
+    settings: ServemiSettings | None = None
 
 
 def _scopes(command: Command) -> dict[str, frozenset[str]]:
@@ -163,7 +171,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         configure_logging(startup.settings)
         for warning in startup.warnings:
             log.warning(warning)
-        return command.run(options, CommandLevels(levels, files))
+        return command.run(options, CommandLevels(levels, files, startup.settings))
     except ServemiError as error:
         for message in error.messages:
             sys.stderr.write(f"servemi {name}: {message}\n")
