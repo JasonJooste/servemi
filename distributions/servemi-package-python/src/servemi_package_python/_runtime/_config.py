@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic.fields import FieldInfo
@@ -103,6 +103,10 @@ class PackageSettings(BaseSettings):
     ``inference_args``."""
 
     model_config = SettingsConfigDict(extra="forbid", protected_namespaces=(), validate_assignment=True)
+
+    #: The first segments of the names a level can set; a class that adds settings (the REST
+    #: server's) names its own.
+    settable: ClassVar[frozenset[str]] = SETTABLE
 
     @classmethod
     def from_env(cls, **fields: Any) -> Self:
@@ -210,7 +214,7 @@ def _problem(cls: type[BaseModel], item: Assignment) -> str | None:
     first = path[0] if isinstance(path[0], str) else None
     if first == "inference_args" and len(path) > 1 and path[1] == "device":
         text = "no field `inference_args.device`; set `device` (R-INT-011)"
-    elif first in SETTABLE and _walk(cls, path) is not None:
+    elif first in cls.settable and _walk(cls, path) is not None:
         return None
     else:
         hint = explain_unknown(path, "runtime")

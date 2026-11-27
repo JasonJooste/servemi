@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "servemi-package-rest"
+version = "0.1.0"
+description = "ServeMI's REST packager: a model's Debian package plus a FastAPI server in its own deb."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "servemi==0.1.0",
+    "servemi-spec==0.1.0",
+    "servemi-package-python==0.1.0",
+    "servemi-package-deb==0.1.0",
+    "jinja2>=3.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/servemi_package_rest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.uv.sources]
+servemi = { workspace = true }
+servemi-spec = { workspace = true }
+servemi-package-python = { workspace = true }
+servemi-package-deb = { workspace = true }

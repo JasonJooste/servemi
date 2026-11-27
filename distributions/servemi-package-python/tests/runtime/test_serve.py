@@ -19,7 +19,9 @@ def request(text, times=1):
 def test_ready_then_answers_in_order_and_exits_0_when_stdin_closes(echo, session):
     s = session(echo)
     kind, body = s.recv()
+    metadata = body.pop("metadata")
     assert kind == "ready" and body == {"wire_format": "1", "package": "rt-echo", "version": "1.0.0"}
+    assert metadata["package"] == "rt-echo" and metadata["version"] == "1.0.0" and "spec_sha256" in metadata
     for i in range(1000):
         if i % 2:
             s.send("predict", request(f"m{i}", 2))

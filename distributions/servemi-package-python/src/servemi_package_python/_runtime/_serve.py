@@ -91,7 +91,7 @@ def serve_stdio(make_wrapper: Callable[[], Any], stdin: BinaryIO | None = None) 
         failure = InternalFailure(f"{type(error).__name__}: {error}")
         _error_frame(frames_out, failure)
         return failure.exit_code
-    ready = {"wire_format": "1", "package": PACKAGE, "version": VERSION}
+    ready = {"wire_format": "1", "package": PACKAGE, "version": VERSION, "metadata": type(wrapper).metadata()}
     write_frame(frames_out, "ready", dumps(ready).encode("utf-8"))
     while True:
         try:
