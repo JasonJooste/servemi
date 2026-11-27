@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 from ._schema import Inputs, InputsBatch, Outputs, OutputsBatch, Params
 from ._settings import {{ wrapper }}Config
 from ._wrapper import Wrapper
@@ -20,6 +22,23 @@ __all__ = [
 
 
 class {{ wrapper }}(Wrapper[{{ wrapper }}Config]):
-    {{ class_docstring }}
+    """{{ docs["wrapper"] | docstring }}
+    """
 
     config_class = {{ wrapper }}Config
+
+    @classmethod
+    def from_env(cls, **fields: Any) -> {{ wrapper }}:
+        """{{ docs["from_env"] | docstring(8) }}
+        """
+        return cast("{{ wrapper }}", super().from_env(**fields))
+
+    def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs:
+        """{{ docs["predict"] | docstring(8) }}
+        """
+        return cast(Outputs, super().predict(inputs, parameters))
+
+    def predict_batch(self, inputs: InputsBatch, parameters: Params | None = None) -> OutputsBatch:
+        """{{ docs["predict_batch"] | docstring(8) }}
+        """
+        return cast(OutputsBatch, super().predict_batch(inputs, parameters))

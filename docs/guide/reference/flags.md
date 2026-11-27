@@ -4,8 +4,14 @@ Every field of the spec and of the package config, and every ServeMI setting, ca
 command line with a *field flag*: two dashes, the field's path, then its value.
 
 ```console
-$ servemi import python ./knn --metadata.version 1.2.0 --io.parameters.top-k.default 3
-$ servemi import python ./knn --metadata.version=1.2.0
+$ servemi import python ./knn --config knn.yaml --metadata.version 1.2.0 --io.parameters.top-k.default 3
+...
+imported knn-model into specs/knn-model/...
+...
+$ servemi import python ./knn --config knn.yaml --metadata.version=1.3.0
+...
+imported knn-model into specs/knn-model/...
+...
 ```
 
 The flags of the spec and the package config are not in `--help`; ServeMI's own settings are listed
@@ -33,7 +39,7 @@ element but can't add one.
 A snake_case flag is refused with the spelling to use:
 
 ```console
-$ servemi import python ./knn --io.parameters.top_k.default 3
+$ servemi import python ./knn --config knn.yaml --io.parameters.top_k.default 3
 servemi import: unknown flag --io.parameters.top_k.default: use --io.parameters.top-k.default
 ```
 

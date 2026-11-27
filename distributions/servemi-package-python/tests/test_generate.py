@@ -176,7 +176,11 @@ def test_pyproject(workspaces, generate):
         "numpydantic>=1.6,<2" in project["dependencies"] and "pandera>=0.24,<1" not in project["dependencies"]
     )
     assert project["scripts"] == {"knn-model": "knn_model._cli:main"}
-    assert project["optional-dependencies"]["pinned"] == ["numpy==2.5.5", "Pydantic==2.14.4"]
+    marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
+    assert project["optional-dependencies"]["pinned"] == [
+        f"numpy==2.5.5; {marker}",
+        f"Pydantic==2.14.4; {marker}",
+    ]
     assert project["optional-dependencies"]["test"] == ["pytest"]
     assert project["authors"] == [{"name": "Ada Example", "email": "ada@example.org"}]
     assert data["build-system"]["requires"] == ["hatchling>=1.27"]
@@ -267,3 +271,38 @@ def test_existing_output_is_replaced(workspaces, generate, tmp_path):
     (out / "stale.txt").write_text("old")
     generate(workspace)
     assert not (out / "stale.txt").exists()
+
+
+def test_pins_carry_the_python_the_lock_was_resolved_for_and_no_local_version(tmp_path):
+    from servemi_package_python.generate import _pins
+
+    lock = tmp_path / "pylock.toml"
+    lock.write_text(
+        'lock-version = "1.0"\n\n[[packages]]\nname = "torch"\nversion = "2.4.0+cpu"\n\n'
+        '[[packages]]\nname = "numpy"\nversion = "2.1.0"\n\n'
+        '[tool.servemi.inputs]\npython = "3.12.7"\n'
+    )
+    marker = 'python_full_version >= "3.12.7" and python_full_version < "3.13"'
+    assert _pins(lock, "3.12") == [f"numpy==2.1.0; {marker}", f"torch==2.4.0; {marker}"]
+
+
+def test_the_readme_has_both_install_commands_the_tested_combination_and_the_model_card(workspaces, generate):
+    spec, config, out = generate(workspaces("knn-model"))
+    text = (out / "README.md").read_text()
+    assert "```\npip install knn-model\n```" in text
+    assert "```\npip install 'knn-model[pinned]'\n```" in text
+    assert f"Tested with Python {config.target.python} on Linux x86_64" in text
+    card = text[text.index("## Model card") :]
+    assert f"- License: {spec.metadata.license}" in card and f"- Source: {spec.metadata.source}" in card
+    assert "- Author: Ada Example" in card and spec.metadata.description in card
+    assert "--extra-index-url" not in text
+
+
+def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces, generate):
+    _, _, out = generate(workspaces("table-model"))
+    text = (out / "README.md").read_text()
+    assert "pip install table-model-cpu --extra-index-url https://download.pytorch.org/whl/cpu\n" in text
+    assert (
+        "pip install 'table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu\n"
+        in text
+    )

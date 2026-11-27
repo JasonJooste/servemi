@@ -1,0 +1,41 @@
+# The whole test suite, end-to-end included, on ubuntu-24.04 and CPython 3.11 to 3.15 (R-PORT-001,
+# R-PORT-002, R-MAINT-001). GitHub's free tier is all it needs (R-COST-001).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --all-packages
+      - name: Checks
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run python scripts/check_spdx.py
+          uv run python scripts/check_versions.py
+          uv run python scripts/gen_docs.py --check
+      - name: Unit tests, one distribution at a time
+        run: |
+          for d in distributions/*/; do
+            uv run python -m pytest "$d" -q
+          done
+      - name: End-to-end (packages every reference model with every packager; debs run in containers)
+        run: uv run python -m pytest tests/e2e -q
+      - name: The documentation's examples
+        run: uv run python -m pytest docs/guide -q -p no:cacheprovider
+      - name: The documentation builds
+        if: matrix.python == '3.12'
+        run: uv run mkdocs build --strict

@@ -26,6 +26,9 @@ class RestConfig(PackageSettings):
     package: str = PACKAGE
     version: str = VERSION
     env_prefix: str = ENV_PREFIX
-    host: str = "127.0.0.1"
-    port: int = Field(default=8000, ge=1, le=65535)
-    model_command: list[str] = Field(default_factory=lambda: list(MODEL_COMMAND))
+    host: str = Field(default="127.0.0.1", description="The address the server listens on.")
+    port: int = Field(default=8000, ge=1, le=65535, description="The port the server listens on.")
+    model_command: list[str] = Field(
+        default_factory=lambda: list(MODEL_COMMAND),
+        description="The command that starts the model's serve session.",
+    )

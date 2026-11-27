@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`) and 11 (`mvp-rest`). Remaining: feature 12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`) and 12 (`mvp-release`). Remaining: none; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -149,7 +149,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | done |
 | 10 | `mvp-deb` | 7 | R-FUNC-PKG-016 (testing debs), R-FUNC-REPO-005 (publishing debs), R-FUNC-PKG-004 (deb extends python), R-FUNC-PKG-007, R-FUNC-PKG-017, R-COMP-002 (deb copyright file) | done |
 | 11 | `mvp-rest` | 10 | R-FUNC-PKG-016 (testing REST debs), R-FUNC-PKG-004 (rest extends deb), R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002 (REST parts), R-REL-001, R-FUNC-PKG-009, R-INT-024, R-INT-023 (the wire-format conformance test), R-SEC-003 | done |
-| 12 | `mvp-release` | 8–11 | R-INT-026 (docstrings), R-INT-023 (the wire-format page), R-FUNC-PKG-005 (`[pinned]` markers), R-ML-001 and R-COMP-003 (the model card), MVP-OPEN-004 (pickles), R-FUNC-CFG-001 (the generated settings page), R-INST-001, R-BUILD-001, R-MAINT-001–003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | not started |
+| 12 | `mvp-release` | 8–11 | R-INT-026 (docstrings), R-INT-023 (the wire-format page), R-FUNC-PKG-005 (`[pinned]` markers), R-ML-001 and R-COMP-003 (the model card), MVP-OPEN-004 (pickles), R-FUNC-CFG-001 (the generated settings page), R-INST-001, R-BUILD-001, R-MAINT-001–003, R-PORT-001, R-PORT-002, R-COST-001, R-CM-001, R-CM-003 | done |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -352,7 +352,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` (the reference models through import, package and test; needs `uv` and the package index) | passing |
 | 10 `mvp-deb` | `distributions/servemi-package-deb/tests/`, `distributions/servemi-archive/tests/test_publish.py` (debs), `tests/e2e/test_deb.py` (a noble container with docker or podman, `uv` and the network) | passing |
 | 11 `mvp-rest` | `distributions/servemi-package-rest/tests/` (session client, app over a stand-in session, tree), `tests/e2e/test_rest.py` (a noble container with docker or podman, `uv` and the network) | passing |
-| 12 `mvp-release` | CI workflow, docs build with Sybil | planned |
+| 12 `mvp-release` | `distributions/servemi-package-python/tests/runtime/test_docstrings.py`, `distributions/servemi/tests/test_release.py`, `docs/guide/` (Sybil), `.github/workflows/` | passing (the workflows run on GitHub only) |
 
 Each feature adds the per-requirement rows to the table below as its tests land: requirement ID, test, status. The tests of feature 2 are in `distributions/servemi-spec/tests/`.
 
@@ -471,6 +471,21 @@ The tests of feature 9 are in `distributions/servemi-import-mlflow/tests/` (`tes
 |-------------|------|--------|
 | R-FUNC-IMP-020 | `test_signature.py` (named and unnamed TensorSpec, named ColSpec as a table, unnamed single-column ColSpec as a python list, `params`, free dimensions as gaps with suggestions, and every unsupported case as an error naming the field), `test_steps.py` (each output form is converted for each kind of output; a pinned form that doesn't match fails naming both; an unknown form is logged once per process), `test_import.py` (a model directory, `runs:/` and `models:/` against a tracking server), `tests/e2e/test_mlflow.py` (both reference models pass their examples in a package; a wrong pinned form fails the example; the archive refuses a package whose sources are local files) | passing |
 
+The tests of feature 12 are in `distributions/servemi-package-python/tests/` (`runtime/test_docstrings.py`, `test_generate.py`, `runtime/test_misc.py`), `distributions/servemi/tests/test_release.py` and `docs/guide/` (Sybil: `python -m pytest docs/guide`). The CI workflows (`.github/workflows/ci.yml`, `release.yml`) run on GitHub and are inspected, not run here.
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-INT-026 | `runtime/test_docstrings.py` (`inspect.getdoc` of the wrapper, `predict`, `predict_batch`, `from_env`, `Inputs`, `InputsBatch`, `Params`, `Outputs` and `OutputsBatch` of the reference models: description, model-card pointer, kind, type, shape, bounds, defaults, field descriptions, batching note, call example; the call examples run as doctests against the tensor and table models) | passing |
+| R-FUNC-PKG-005 | `test_generate.py` (`[pinned]` entries carry `python_full_version >= "<the lock's Python>" and python_full_version < "<its next minor>"`, no URLs or local versions; the README's two install commands, the index when `environment.index` is set, the tested combination), `tests/e2e/test_archive.py` (both install paths of the published package) | passing |
+| R-ML-001, R-COMP-003 | `test_generate.py` (the README's "Model card" with description and intended use, licence, authors, source and citation) | passing |
+| MVP-OPEN-004 | `runtime/test_misc.py` (a pickle that names a user class by its original module loads, and the alias is gone afterwards) | passing |
+| R-INT-023 | `docs/guide/reference/wire-format.md` (every example is validated against the schema exported for the spec on the page, and the error document), with the conformance tests of features 6 and 11 | passing |
+| R-FUNC-CFG-001 | `test_release.py` (`docs/guide/reference/settings.md` equals what `scripts/gen_docs.py` generates from the settings modules; CI also runs `gen_docs.py --check`) | passing |
+| R-MAINT-002, R-MAINT-003 | `docs/guide/` under Sybil: python blocks run, console blocks run their commands in a scratch directory and compare the output, `yaml spec` blocks are validated as specs, `json wire-*` blocks against the exported JSON Schema; `mkdocs build --strict` builds the site | passing |
+| R-CM-001, R-CM-003, R-INST-001 | `test_release.py` (one version, siblings pinned with `==`, a tag matches the version and has a `CHANGELOG.md` entry); `CHANGELOG.md` | passing |
+| R-BUILD-001, R-MAINT-001, R-PORT-001, R-PORT-002, R-COST-001 | `.github/workflows/ci.yml` (ubuntu-24.04, CPython 3.11 to 3.15, checks, unit, e2e and docs) and `release.yml` (a `v*` tag builds every distribution and publishes with trusted publishing) | inspected (runs on GitHub) |
+| R-COMP-001 | `scripts/check_spdx.py` runs in `ci.yml` | passing |
+
 ## 5. Appendixes
 
 ### Appendix A: Open Questions
@@ -480,4 +495,4 @@ The tests of feature 9 are in `distributions/servemi-import-mlflow/tests/` (`tes
 | ~~MVP-OPEN-001~~ | Resolved by design MVP-D-019: install from `pylock.toml` only, with no `requirements.txt` fallback. | R-FUNC-PKG-015, R-FUNC-PKG-016, R-FUNC-PKG-007 |
 | ~~MVP-OPEN-002~~ | Resolved by design MVP-D-015: tables use Pandera, with no fallback. | R-FUNC-SPEC-015, R-FUNC-IMP-019 |
 | ~~MVP-OPEN-003~~ | Resolved by design MVP-D-027: the 50 ms test runs as written, with no CI-specific margin. | R-PERF-001 |
-| MVP-OPEN-004 | **Feature 12:** copied user code is imported as `<mod>._model.<module>` (design MVP-D-017), so a pickle that names a user class by its original module (`knn.features.Scaler`) doesn't load. Options: document it; alias the user's top-level names in `sys.modules` while `load` runs; reject pickled artifacts whose class references are user modules (read with `pickletools`, without loading). | R-FUNC-PKG-013, R-FUNC-IMP-019 |
+| ~~MVP-OPEN-004~~ | Resolved by design MVP-D-038: the user's top-level module names are aliased in `sys.modules` while `load` runs. Was: copied user code is imported as `<mod>._model.<module>` (design MVP-D-017), so a pickle that names a user class by its original module (`knn.features.Scaler`) doesn't load. Options: document it; alias the user's top-level names in `sys.modules` while `load` runs; reject pickled artifacts whose class references are user modules (read with `pickletools`, without loading). | R-FUNC-PKG-013, R-FUNC-IMP-019 |

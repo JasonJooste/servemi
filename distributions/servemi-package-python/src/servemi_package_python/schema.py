@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from servemi_package_python import fmt
+from servemi_package_python.docs import io_docs
 from servemi_spec import Spec, pykind
 from servemi_spec.models import Dimension, PythonField, TableField, TensorField
 
@@ -45,6 +46,7 @@ class SchemaContext:
     has_table: bool
     has_python: bool
     imports: list[str]  # the import lines, sorted the way ruff's isort sorts them
+    docs: dict[str, str]  # the docstring bodies of the IO models (``docs.describe_docs``)
 
 
 def _attribute(name: str, annotation: str, arguments: dict[str, Any]) -> str:
@@ -202,6 +204,7 @@ def schema_context(spec: Spec) -> SchemaContext:
         outputs_batch = [wired(x) for x in outputs_batch]
     return SchemaContext(
         imports=_imports(body, tensor, table, wire_bytes),
+        docs=dict(io_docs(spec)),
         defs=defs,
         aliases=aliases,
         inputs=inputs,

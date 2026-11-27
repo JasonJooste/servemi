@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 11, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb` and `mvp-rest`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 12, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest` and `mvp-release`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -723,10 +723,10 @@ Settings (`<REST_PREFIX>__…`, `rest.env_prefix`, `/etc/<rest>/config.yaml`): `
 
 | Workflow | Trigger | Jobs |
 |----------|---------|------|
-| `ci.yml` | push, pull request | `unit` (matrix CPython 3.11–3.15: every distribution's tests); `e2e` (3.12, Docker: `tests/e2e`, generated-code ruff check, determinism across two jobs by comparing the two `src/` trees file by file, apart from the provenance sidecars); `docs` (`mkdocs build --strict`, Sybil over `docs/guide/`); `checks` (ruff over ServeMI, `scripts/check_spdx.py`, every distribution at one version) |
-| `release.yml` | tag `v*` | build every distribution with `uv build`, publish to PyPI with trusted publishing |
+| `ci.yml` | push to `main`, pull request | one job per CPython 3.11–3.15: the checks (ruff, `scripts/check_spdx.py`, `scripts/check_versions.py`, `scripts/gen_docs.py --check`), every distribution's tests one at a time, `tests/e2e` (with its generated-code ruff check), Sybil over `docs/guide/`, and on 3.12 `mkdocs build --strict` |
+| `release.yml` | tag `v*` | `build` (`scripts/check_versions.py --tag`, then `uv build` of every distribution) and `publish` (PyPI trusted publishing, environment `pypi`) |
 
-Versions: each distribution's `pyproject.toml` holds the same static version, set by `scripts/set_version.py`; `CHANGELOG.md` follows Keep a Changelog.
+Versions: each distribution's `pyproject.toml` holds the same static version and pins its siblings with `==`; `scripts/check_versions.py` checks that, and with `--tag` that the tag and the top `CHANGELOG.md` entry agree; `CHANGELOG.md` follows Keep a Changelog.
 
 ## 4. Decisions
 
@@ -900,7 +900,7 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 - **Implements:** R-FUNC-PKG-013
 - **Context:** Copied user code imports its own modules by top-level name (`from knn.util import f`), which doesn't exist in the installed package.
 - **Options:** (a) put `_model/` on `sys.path` at import; (b) a meta-path finder that aliases the user's top-level names; (c) rewrite to relative imports; (d) rewrite to absolute imports under `<mod>._model`, on the same line, from `ast` positions; (e) libcst.
-- **Outcome:** (d). (a) and (b) leak the user's module names into every process that imports the package, where they can shadow real packages; (c) can't express `import knn.util`, which binds `knn`; (e) adds a dependency to do what `ast` positions do. Known gap: a pickle that names a user class by its original module (`knn.features.Scaler`) won't load (❓ MVP-OPEN-004).
+- **Outcome:** (d). (a) and (b) leak the user's module names into every process that imports the package, where they can shadow real packages; (c) can't express `import knn.util`, which binds `knn`; (e) adds a dependency to do what `ast` positions do. A pickle that names a user class by its original module (`knn.features.Scaler`) is handled by MVP-D-038 (MVP-OPEN-004).
 
 #### MVP-D-018 Copied runtime files keep their SPDX header; rendered files carry none
 - **Implements:** R-COMP-001, R-COMP-002
@@ -915,7 +915,7 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 - **Context:** Vision D-035 wants one `pylock.toml` per target environment, keyed by its resolution inputs, and MVP-A1 relies on uv.
 - **Options:** for resolving: `uv lock` on a generated project, then `uv export` (resolves for every platform); `uv pip compile` for one Python and platform. For the hash: a comment header; `[tool.servemi]` (PEP 751's tool table). For the platform: `x86_64-manylinux_2_39` (noble's glibc); `x86_64-manylinux_2_28`. For installing: from `pylock.toml` only; from `pylock.toml`, with a hashed `requirements.txt` exported from the same lock ready as a fallback; always from the exported `requirements.txt`.
 - **Outcome:** `uv pip compile` for the target, `[tool.servemi] inputs`, and `manylinux_2_28`, so the locked versions also install on older glibcs through the `[pinned]` extra. A comment header would be lost by any tool that rewrites the file. The uv version is not an input: a newer uv doesn't make a lock stale. Every install step (`servemi package test`, the deb's postinst) installs from `pylock.toml` only, with no `requirements.txt` fallback: one lock format, used as written, and the strict path shows early whether uv's pylock support holds (MVP-A1).
-- **Revisit:** if installing from `pylock.toml` with uv fails in feature 5; the install format is then decided again.
+- **Revisit:** if installing from `pylock.toml` with uv fails; the install format is then decided again. (It worked: features 5 to 12 install from the lock.)
 
 #### MVP-D-020 The deb bootstraps a pinned uv and a private Python
 - **Implements:** R-FUNC-PKG-007
@@ -1096,6 +1096,18 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Command line and unit.** `<rest>` takes `--version` and `--config FILE` (a settings file, before the environment, as the model package's); `/docs` is served beside `/openapi.json`; the unit has `Restart=on-failure`; the README says `host` should change only on a trusted network. The generated tree is ruff-checked with the model package's (`tests/e2e/ruff-generated.toml`) like the rest of the generated output; OpenAPI equality is with the generated models' exported schemas, which equal ServeMI's by MVP-D-015.
   - **Development dependencies.** `fastapi`, `uvicorn` and `httpx` join the workspace's dev group for the app's tests.
 - **Revisit:** when the server must run several requests at once (a pool of sessions), serve TLS or authenticate (vision P3), or stream results.
+
+#### MVP-D-038 Docstrings, `[pinned]` markers, pickles and the generated settings page
+- **Implements:** R-INT-026, R-FUNC-PKG-005, R-ML-001, R-COMP-003, R-FUNC-CFG-001, R-INT-023, R-MAINT-003
+- **Context:** Feature 12 settles what R-INT-026 means for each object, how the `[pinned]` markers are written, what MVP-OPEN-004 does, and how the settings reference is generated.
+- **Options:** for **docstrings**: (a) static text in the templates; (b) text computed from the spec in one module and placed by the templates. For the **marker**: (i) the lock's exact Python; (ii) the lock's Python up to the next minor. For **pickles**: (x) document the limit; (y) alias the user's top-level module names in `sys.modules` while `load` runs; (z) reject pickles by reading their class references. For the **settings page**: (p) written by hand; (q) generated by a script from the settings modules, with a check.
+- **Outcome:** (b), (ii), (y) and (q).
+  - **Docstrings.** `servemi_package_python.docs` computes every body from the spec (wrapped to 92 columns so rendered files pass the generated-code ruff check); the templates only place them through the `docstring` filter. The wrapper, `predict`, `predict_batch` and `from_env` carry the description, the model-card pointer, inputs, parameters, outputs, the batching note and, except for `from_env`, a call example; `Inputs`, `InputsBatch`, `Params`, `Outputs` and `OutputsBatch` carry their fields and the batching note (a class does not repeat a model description or a call). A call example is a doctest of the first spec example when it has no file reference, checked by its output keys, and a skipped template otherwise. The overrides in `__init__.py` are typed with `cast` so the docstrings are the ones `help()` shows.
+  - **Markers.** Each `[pinned]` entry is `name==version; python_full_version >= "X.Y.Z" and python_full_version < "X.(Y+1)"`, where X.Y.Z is the Python the lock was resolved for (the lock's `python` input, else the target). The lower bound is what was resolved and tested; the upper bound is the next minor, so other patches of the same minor are not refused.
+  - **Pickles.** While `steps.load` runs, the user's top-level module names are bound in `sys.modules` to their copies under `<mod>._model`, then removed again, so a pickle naming `knn.features.Scaler` loads and the user's names never stay in the process (MVP-OPEN-004 resolved; MVP-D-017 is unchanged).
+  - **Settings page.** `scripts/gen_docs.py` writes `docs/guide/reference/settings.md` from the settings modules (ServeMI's, the importers', a generated package's and the REST server's: field, type, default, environment variable, description), and `--check` fails when the file differs. The `description` of each `Field` is the text of the reference.
+  - **Docs checks.** `docs/guide/conftest.py` runs Sybil: `python` blocks, `console` blocks in a scratch directory with `...` matching anything, `yaml spec` blocks validated as specs, and `json wire-*` blocks validated against the schema exported for the page's last spec.
+- **Revisit:** when a model's example is too large to put in a docstring, or when a pickle's class references need rejecting instead of aliasing (a spec change to say which modules are the model's).
 
 ### Versioning
 

@@ -77,14 +77,19 @@ class _LevelSource(PydanticBaseSettingsSource):
 class LogSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
-    level: Literal["debug", "info", "warning", "error"] = "info"
-    format: Literal["text", "json"] = "text"
+    level: Literal["debug", "info", "warning", "error"] = Field(
+        default="info", description="The lowest level that is logged."
+    )
+    format: Literal["text", "json"] = Field(default="text", description="Log lines as text or as JSON.")
 
 
 class EnvSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
-    reject_unknown: bool = True
+    reject_unknown: bool = Field(
+        default=True,
+        description="A package variable that names no setting is an error (false: a warning).",
+    )
 
 
 def default_artifacts_dir(package: str, version: str, environ: Mapping[str, str] | None = None) -> Path:
@@ -121,10 +126,17 @@ class PackageSettings(BaseSettings):
     version: str = ""
     env_prefix: str = ""
 
-    device: str = "cpu"
-    codec: Literal["json"] = "json"
-    artifacts_dir: Path = Path()
-    artifact_sources: list[str] = Field(default_factory=list)
+    device: str = Field(default="cpu", description="The device the model runs on (cpu in the MVP).")
+    codec: Literal["json"] = Field(default="json", description="The wire codec of the text forms.")
+    artifacts_dir: Path = Field(
+        default=Path(),
+        description="Where the artifacts are.",
+        json_schema_extra={"default_text": "$XDG_CACHE_HOME/<package>/<version>"},
+    )
+    artifact_sources: list[str] = Field(
+        default_factory=list,
+        description="URL prefixes tried before an artifact's own source when it is fetched.",
+    )
     log: LogSettings = Field(default_factory=LogSettings)
     env: EnvSettings = Field(default_factory=EnvSettings)
 

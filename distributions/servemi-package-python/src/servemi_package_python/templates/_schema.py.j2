@@ -45,7 +45,8 @@ class _Closed(BaseModel):
 
 {% endif %}
 class Inputs(_Closed):
-    """The inputs of one item."""
+    """{{ ctx.docs["Inputs"] | docstring }}
+    """
 
 {% for line in ctx.inputs %}
 {{ line }}
@@ -55,7 +56,8 @@ class Inputs(_Closed):
 
 
 class InputsBatch(_Closed):
-    """The inputs of a batch: every field has the batch size n first."""
+    """{{ ctx.docs["InputsBatch"] | docstring }}
+    """
 
 {% for line in ctx.inputs_batch %}
 {{ line }}
@@ -65,7 +67,8 @@ class InputsBatch(_Closed):
 
 
 class Params(_Closed):
-    """The parameters of a request; every one has a default."""
+    """{{ ctx.docs["Params"] | docstring }}
+    """
 
 {% for line in ctx.parameters %}
 {{ line }}
@@ -75,7 +78,8 @@ class Params(_Closed):
 
 
 class Outputs(_Closed):
-    """The outputs of one item."""
+    """{{ ctx.docs["Outputs"] | docstring }}
+    """
 
 {% for line in ctx.outputs %}
 {{ line }}
@@ -85,7 +89,8 @@ class Outputs(_Closed):
 
 
 class OutputsBatch(_Closed):
-    """The outputs of a batch."""
+    """{{ ctx.docs["OutputsBatch"] | docstring }}
+    """
 
 {% for line in ctx.outputs_batch %}
 {{ line }}
