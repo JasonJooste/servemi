@@ -12,6 +12,7 @@ from typing import Any
 
 import griffe
 
+from servemi.importers.python.code import skip_directory
 from servemi.importers.python.typemap import FieldInfo, TypeMapper, Unreadable, Unrepresentable
 from servemi.importing.example_facts import Fact, PythonFact, TensorFact, observe, schema_from_value
 from servemi.importing.example_facts import Unreadable as UnreadableFact
@@ -23,7 +24,6 @@ __all__ = ["CallShape", "extract", "griffe_version"]
 
 STEPS_MODULE = "_servemi_steps"
 EXTRACTED = "extracted"
-_SKIP_TOP = re.compile(r"^(\.|__pycache__$)")
 _IGNORED_FOR_DETECTION = re.compile(r"^(tests?|conftest|test_.*)$")
 
 
@@ -61,11 +61,14 @@ def griffe_version() -> str:
 def top_level_names(root: Path, skip: tuple[Path, ...]) -> list[str]:
     names: list[str] = []
     for path in sorted(root.iterdir()):
-        if _SKIP_TOP.match(path.name) or path.resolve() in skip:
-            continue
         if path.is_file() and path.suffix == ".py" and path.stem.isidentifier():
             names.append(path.stem)
-        elif path.is_dir() and path.name.isidentifier() and any(path.rglob("*.py")):
+        elif (
+            path.is_dir()
+            and path.name.isidentifier()
+            and not skip_directory(path, skip)
+            and any(path.rglob("*.py"))
+        ):
             names.append(path.name)
     return names
 
@@ -236,6 +239,7 @@ class _Extractor:
         out.defaults.append(
             (Assignment(("io", "batched"), False, "default"), "a pure-Python model takes one item at a time")
         )
+        out.suggestions[("environment", "python")] = ">=3.11"
 
         try:
             mapper.chain(cls)

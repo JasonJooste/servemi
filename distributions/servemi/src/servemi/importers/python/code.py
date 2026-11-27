@@ -16,6 +16,17 @@ __all__ = ["copy_code"]
 CODE_FILES = ("py.typed",)
 
 
+def skip_directory(path: Path, skipped: Collection[Path]) -> bool:
+    """Directories that aren't the model's code: hidden ones, caches, virtual environments and the
+    spec and package workspaces (which may sit inside the model's directory)."""
+    return (
+        path.name.startswith(".")
+        or path.name == "__pycache__"
+        or (path / "pyvenv.cfg").exists()
+        or path.resolve() in skipped
+    )
+
+
 def copy_code(
     root: Path, code: Path, *, skip: Collection[Path], declared: Collection[str], reserved: str
 ) -> list[str]:
@@ -26,11 +37,7 @@ def copy_code(
     code.mkdir(parents=True, exist_ok=True)
     for directory, subdirs, files in os.walk(root):
         here = Path(directory)
-        subdirs[:] = sorted(
-            d
-            for d in subdirs
-            if not d.startswith(".") and d != "__pycache__" and (here / d).resolve() not in skipped
-        )
+        subdirs[:] = sorted(d for d in subdirs if not skip_directory(here / d, skipped))
         for name in sorted(files):
             path = here / name
             relative = path.relative_to(root).as_posix()

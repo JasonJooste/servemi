@@ -209,7 +209,7 @@ def _validate(
     return spec, outcome
 
 
-def _importer_gaps(extraction: Extraction, merged: Merged, outcome: _Outcome) -> list[FieldPath]:
+def _importer_gaps(extraction: Extraction, merged: Merged) -> list[FieldPath]:
     return [path for path in extraction.notes if path[0] == "importer" and _gap(merged.data, path)]
 
 
@@ -224,7 +224,7 @@ def run_import(request: ImportRequest) -> int:
     # 2 download
     source = importer.download(request.ref, importer_settings, cache)
     source = dataclasses.replace(
-        source, skip=tuple(p.resolve() for p in (settings.specs_dir, settings.packages_dir) if p.exists())
+        source, skip=tuple(p.resolve() for p in (settings.specs_dir, settings.packages_dir))
     )
 
     # 3 extract: the examples the other levels give are what it reads besides the code
@@ -260,13 +260,13 @@ def run_import(request: ImportRequest) -> int:
 
     copies, file_errors = resolve_files(merged.data, source.root)
     spec, outcome = _validate(merged, extraction, importer, file_errors)
-    importer_gaps = _importer_gaps(extraction, importer_merged, outcome)
+    importer_gaps = _importer_gaps(extraction, importer_merged)
     for path in importer_gaps:
         outcome.gap(path)
 
     name = _spec_name(merged.data)
     if name is None:  # nothing is written: the error lists what is missing
-        raise ServemiError(_failure_lines(outcome, extraction, None, 0, 0), exit_code=EXIT_INVALID)
+        raise ServemiError(_failure_lines(outcome, extraction, None, 0), exit_code=EXIT_INVALID)
 
     now = datetime.now(UTC)
     workspace = create_workspace(settings.specs_dir, name, now)
@@ -277,7 +277,7 @@ def run_import(request: ImportRequest) -> int:
     if ok:
         assert spec is not None
         try:
-            declared = frozenset(c.destination.removeprefix("bundled/") for c in copies)
+            declared = frozenset(c.source.relative_to(source.root).as_posix() for c in copies)
             source = dataclasses.replace(source, declared=declared)
             code = workspace / spec.model.code.dir
             importer.canonicalise(source, importer_settings, spec, code, extraction)
@@ -331,7 +331,7 @@ def run_import(request: ImportRequest) -> int:
         )
         return 0
     raise ServemiError(
-        _failure_lines(outcome, extraction, workspace, suggested.suggestions, len(outcome.gaps)),
+        _failure_lines(outcome, extraction, workspace, suggested.suggestions),
         exit_code=EXIT_INVALID,
     )
 
@@ -353,7 +353,7 @@ def _spec_text(data: dict[str, Any]) -> str:
 
 
 def _failure_lines(
-    outcome: _Outcome, extraction: Extraction, workspace: Path | None, suggestions: int, missing: int
+    outcome: _Outcome, extraction: Extraction, workspace: Path | None, suggestions: int
 ) -> list[str]:
     lines: list[str] = []
     if outcome.gaps:

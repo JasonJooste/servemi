@@ -495,3 +495,37 @@ def test_failed_workspaces_are_pruned_to_the_setting_and_successful_ones_are_kep
     assert len(runs) == 3 and len(failed) == 2
     assert latest(knn["work"]) == failed[-1]
     assert sum((p / "spec.yaml").exists() for p in runs) == 1
+
+
+def test_importing_from_inside_the_model_directory_does_not_copy_the_workspaces(
+    knn, capsys, monkeypatch, run, latest
+):
+    """`specs/` lands inside the directory being imported: it is never part of the code."""
+    model = knn["model"]
+    monkeypatch.chdir(model)
+    for _ in range(2):
+        code, _, err = run(["import", "python", ".", "--config", knn["config"]], capsys)
+        assert code == 0, err
+    workspace = (model / "specs" / "knn-model" / "latest").resolve()
+    copied = sorted(p.relative_to(workspace / "code").as_posix() for p in (workspace / "code").rglob("*.py"))
+    assert copied == ["_servemi_steps.py", "knn/__init__.py", "knn/model.py"]
+
+
+def test_a_virtual_environment_in_the_model_directory_is_not_code(knn, capsys, run, latest):
+    env = knn["model"] / "venv"
+    (env / "lib").mkdir(parents=True)
+    (env / "pyvenv.cfg").write_text("home = /usr\n")
+    (env / "lib" / "site.py").write_text("raise RuntimeError('not code')\n")
+    code, _, err = run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
+    assert code == 0, err
+    assert not (latest(knn["work"]) / "code" / "venv").exists()
+
+
+def test_a_failed_import_suggests_the_python_range(knn, capsys, run, latest, knn_config_text):
+    config = knn["work"] / "no-python.yaml"
+    config.write_text(knn_config_text.replace('  python: ">=3.11"\n', ""))
+    code, _, _ = run(["import", "python", knn["model"], "--config", config], capsys)
+    assert code == 2
+    text = (latest(knn["work"]) / "suggested-config.yaml").read_text()
+    assert "  python:   " in text and '# python: ">=3.11"' in text.replace("'", '"')
+    assert "# missing" in text and "# suggested" in text
