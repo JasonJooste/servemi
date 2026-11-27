@@ -1,8 +1,8 @@
 """Checks the code blocks of the user documentation with Sybil (R-MAINT-003, MVP-D-038).
 
 ``python`` blocks run, ``console`` blocks run their ``$`` commands in a scratch directory and compare
-the output (``...`` matches anything), ``yaml spec`` blocks are validated as specs, and the
-``json wire-…`` blocks are validated against the JSON Schema ServeMI exports for the page's last
+the output (``...`` matches anything), ``{.yaml .spec}`` blocks are validated as specs, and the
+``{.json .wire-…}`` blocks are validated against the JSON Schema ServeMI exports for the page's last
 spec. ``<!-- invisible-code-block: python -->`` blocks are the hidden setup.
 
 Run it from the repository root: ``python -m pytest docs/guide``. It needs ``uv`` and the network (the
@@ -144,7 +144,7 @@ def spec_block(example) -> None:
 def wire_block(form: str, side: str):
     def evaluate(example) -> None:
         spec = example.namespace.get("spec")
-        assert spec is not None, "a wire example comes after the `yaml spec` block it is for"
+        assert spec is not None, "a wire example comes after the `{.yaml .spec}` block it is for"
         schema = export_json_schema(spec, form=form)[side]
         jsonschema.validate(json.loads(example.parsed), schema)
 
@@ -169,7 +169,7 @@ def error_block(example) -> None:
 
 
 class Block(AbstractCodeBlockParser):
-    """A fenced block whose whole info string is ``language`` (``yaml spec``, ``json wire-request``)."""
+    """A fenced block whose whole info string is ``language`` (``{.yaml .spec}``, which MkDocs reads as a language and a class)."""
 
     def __init__(self, language: str, evaluator) -> None:
         lexer = FencedCodeBlockLexer(
@@ -185,12 +185,12 @@ pytest_collect_file = Sybil(
         Block("console", console),
         Block('python title="knn/knn.py"', shown_file("knn/knn.py")),
         Block('yaml title="knn.yaml"', shown_file("knn.yaml")),
-        Block("yaml spec", spec_block),
-        Block("json wire-request", wire_block("single", "request")),
-        Block("json wire-response", wire_block("single", "response")),
-        Block("json wire-batch-request", wire_block("batch", "request")),
-        Block("json wire-batch-response", wire_block("batch", "response")),
-        Block("json wire-error", error_block),
+        Block("{.yaml .spec}", spec_block),
+        Block("{.json .wire-request}", wire_block("single", "request")),
+        Block("{.json .wire-response}", wire_block("single", "response")),
+        Block("{.json .wire-batch-request}", wire_block("batch", "request")),
+        Block("{.json .wire-batch-response}", wire_block("batch", "response")),
+        Block("{.json .wire-error}", error_block),
     ],
     patterns=["*.md"],
     setup=setup,

@@ -4,7 +4,7 @@ Every interface of a generated package speaks one format, version `"1"`: the com
 (`predict --input-json`), serve sessions, the Python API's JSON form and the REST server. A request
 and its response are JSON documents. This page uses the spec below.
 
-```yaml spec
+```{.yaml .spec}
 servemi_spec: "0"
 metadata:
   name: scorer
@@ -79,7 +79,7 @@ A request has `inputs` and `parameters` (and may state `wire_format`). A tensor 
 `{"dtype", "shape", "data"}` with `data` the elements in row-major order; a python-kind value is its
 JSON value.
 
-```json wire-request
+```{.json .wire-request}
 {
   "wire_format": "1",
   "inputs": {
@@ -92,7 +92,7 @@ JSON value.
 
 The response has the `outputs`:
 
-```json wire-response
+```{.json .wire-response}
 {
   "outputs": {
     "scores": {"dtype": "float32", "shape": [2], "data": [0.25, 0.75]},
@@ -106,7 +106,7 @@ The response has the `outputs`:
 A batch request has the same shape with every field one dimension longer: the batch size `n` comes
 first. A python-kind field is a list with one value per item.
 
-```json wire-batch-request
+```{.json .wire-batch-request}
 {
   "inputs": {
     "features": {"dtype": "float32", "shape": [2, 1, 2], "data": [1.0, 2.0, 3.0, 4.0]},
@@ -116,7 +116,7 @@ first. A python-kind field is a list with one value per item.
 }
 ```
 
-```json wire-batch-response
+```{.json .wire-batch-response}
 {
   "outputs": {
     "scores": {"dtype": "float32", "shape": [2, 1], "data": [0.25, 0.75]},
@@ -132,7 +132,7 @@ A table is a list of row objects, `[{"column": value, …}, …]`, and bytes are
 A request that is not valid never reaches the model. The answer is an error document, with the code,
 a message and one entry per failing field:
 
-```json wire-error
+```{.json .wire-error}
 {
   "error": {
     "code": "invalid_input",

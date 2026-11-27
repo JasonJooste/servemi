@@ -22,7 +22,7 @@ edited spec fails its integrity check).
 This is the smallest valid spec: one integer in, one integer out. (`integrity` is left out; ServeMI
 adds it.)
 
-```yaml spec
+```{.yaml .spec}
 servemi_spec: "0"
 metadata:
   name: m
