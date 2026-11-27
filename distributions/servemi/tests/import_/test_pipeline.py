@@ -219,6 +219,14 @@ def test_passing_the_suggested_config_back_reproduces_the_spec(knn, capsys, late
     ).read_text()
 
 
+def test_load_accepts_the_typed_models_the_wrapper_passes(knn, capsys, latest, run):
+    # the wrapper hands `load` ArtifactPaths and InferenceArgs instances, not dicts (MVP-V-008)
+    code, _, err = run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
+    assert code == 0, err
+    steps = (latest(knn["work"]) / "code" / "_servemi_steps.py").read_text()
+    assert "Paths(**vars(artifact_paths))" in steps and "Args(**vars(inference_args))" in steps
+
+
 def test_uncommenting_an_extracted_line_overrides_it(knn, capsys, latest, run):
     run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
     suggested = latest(knn["work"]) / "suggested-config.yaml"

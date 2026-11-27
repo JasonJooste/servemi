@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`) and 7 (`mvp-test`). Remaining: features 8–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`) and 8 (`mvp-archive`). Remaining: features 9–12; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -145,7 +145,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 5 | `mvp-package` | 4 | R-INT-001 (`package`), R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-004, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006 | done |
 | 6 | `mvp-runtime` | 5 | R-FUNC-CFG-001, R-FUNC-CFG-002, R-FUNC-CFG-003, R-FUNC-CFG-008 (in generated packages), R-FUNC-SPEC-007 (pipeline batching), R-FUNC-SPEC-014, R-FUNC-SPEC-015 (request checks), R-FUNC-SPEC-018 (`--input-file`), R-INT-010, R-INT-011, R-INT-020–023, R-FUNC-PKG-002 (no `servemi*` import; the clean-install check is feature 7), R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001–011, R-FUNC-INF-013, R-FUNC-INF-014, R-PERF-001, R-SEC-001, R-REL-002–004, R-OBS-001, R-OBS-002, R-BUILD-002, R-COMP-001, R-COMP-002 | done (R-INT-026, R-FUNC-PKG-005's `[pinned]` markers, R-ML-001, R-COMP-003 and MVP-OPEN-004 moved to feature 12, MVP-D-032) |
 | 7 | `mvp-test` | 6 | R-INT-001 (`package test`, `import-and-package`), R-FUNC-PKG-016, R-FUNC-PKG-018, R-FUNC-PKG-002 (the clean-environment install) | done (the deb and REST parts of R-FUNC-PKG-016 are features 10 and 11) |
-| 8 | `mvp-archive` | 7 | R-FUNC-REPO-005, R-FUNC-REPO-006, R-INST-002 | not started |
+| 8 | `mvp-archive` | 7 | R-FUNC-REPO-005 (wheels and `serve`), R-FUNC-REPO-006, R-INST-002 | done (publishing debs is feature 10) |
 | 9 | `mvp-mlflow` | 7 | R-FUNC-IMP-001, R-FUNC-IMP-002 (the `mlflow` source), R-FUNC-IMP-020 | not started |
 | 10 | `mvp-deb` | 7 | R-FUNC-PKG-016 (testing debs), R-FUNC-REPO-005 (publishing debs), R-FUNC-PKG-004 (deb extends python), R-FUNC-PKG-007, R-FUNC-PKG-017, R-COMP-002 (deb copyright file) | not started |
 | 11 | `mvp-rest` | 10 | R-FUNC-PKG-016 (testing REST debs), R-FUNC-PKG-004 (rest extends deb), R-FUNC-INF-004, R-FUNC-INF-005, R-OBS-002 (REST parts), R-REL-001, R-FUNC-PKG-009, R-INT-024, R-INT-023 (the wire-format conformance test), R-SEC-003 | not started |
@@ -348,7 +348,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 5 `mvp-package` | `distributions/servemi/tests/package/`, `distributions/servemi-package-python/tests/` (stages, runs, lock reuse, config levels, generation, determinism, the wheel) | passing |
 | 6 `mvp-runtime` | `distributions/servemi-package-python/tests/runtime/` (CLI, API, sessions, fetch, offline, exit codes, performance, SPDX headers) | passing |
 | 7 `mvp-test` | `distributions/servemi/tests/package/test_package_test.py`, `distributions/servemi-package-python/tests/test_testing.py`, `tests/e2e/test_package_test.py` (the real install, `fetch` and `test`; needs `uv` and the package index) | passing |
-| 8 `mvp-archive` | `distributions/servemi-archive/tests/`, `tests/e2e/test_archive.py` | planned |
+| 8 `mvp-archive` | `distributions/servemi-archive/tests/`, `tests/e2e/test_archive.py` (real packages, `uv`, and the package index) | passing |
 | 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` | planned |
 | 10 `mvp-deb` | `tests/e2e/test_deb.py` (noble container) | planned |
 | 11 `mvp-rest` | `tests/e2e/test_rest.py` (noble container) | planned |
@@ -451,6 +451,14 @@ The tests of feature 7 are in `distributions/servemi/tests/package/test_package_
 | R-FUNC-PKG-016 | `tests/e2e/test_package_test.py` (a new environment from the lock and the wheel, `fetch` and `test`, `test-result.yaml` with the hash, status, reason, environment and examples; a failing example gives `failed` and exit 3; a file the packager can't test gives `not-tested` and exit 4; a new test replaces the entry for the same file; an edited package config is refused with exit 2), `package/test_package_test.py` (exit codes 0, 3, 4 and never 0 for `not-tested`; other files' results are kept; the cache directory is passed) | passing (part: debs and REST debs are features 10 and 11) |
 | R-FUNC-PKG-018 | `tests/e2e/test_package_test.py` (the spec, the run's source, config and lock and the test result of `import-and-package` equal those of the three commands one after another, apart from timestamps and sidecars) | passing |
 | R-FUNC-PKG-002 | `tests/e2e/test_package_test.py` (the package passes `test` in an environment made from the lock and the wheel alone, and the lock has no `servemi` distribution) | passing |
+
+The tests of feature 8 are in `distributions/servemi-archive/tests/` (publishing with a fake download) and `tests/e2e/test_archive.py` (real packages).
+
+| Requirement | Test | Status |
+|-------------|------|--------|
+| R-FUNC-REPO-005 | `test_publish.py` (PEP 503 pages with `#sha256=` and `data-requires-python`; a wheel with no result, a failed or not-tested one, one changed after its test, one whose package config was edited, and one with a development source are refused and nothing is written; one bad wheel in a list publishes none; `serve` writes a read-only compose file with dotfiles denied), `test_cli.py` (exit codes and messages), `tests/e2e/test_archive.py` (an untested package is not published) | passing (part: debs and the apt repository are feature 10) |
+| R-FUNC-REPO-006 | `test_publish.py` (each upstream artifact is copied once, a second package sharing it adds nothing and downloads nothing, the checksum is verified first, ServeMI's cache is used before the network, an unreachable or wrong upstream fails before any write), `tests/e2e/test_archive.py` (a package whose upstream host is unreachable fetches from the mirror) | passing |
+| R-INST-002 | `tests/e2e/test_archive.py` (`uv tool install "sized[pinned]" --extra-index-url <archive>/simple`, then `sized fetch`; and `uv pip install` into a project environment). The MLflow reference packages are refused by the archive (MVP-D-008) and need no install test | passing |
 
 ## 5. Appendixes
 

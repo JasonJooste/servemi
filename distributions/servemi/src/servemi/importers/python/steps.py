@@ -36,7 +36,7 @@ def render_steps(shape: CallShape, spec: Spec) -> str:
     # load
     arguments = []
     for name, ref in shape.init_params.items():
-        arguments.append(f"{name}={ref.name}(**{name})" if ref is not None else f"{name}={name}")
+        arguments.append(f"{name}={ref.name}(**vars({name}))" if ref is not None else f"{name}={name}")
     lines += [
         "",
         "",

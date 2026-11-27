@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 7, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime` and `mvp-test`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 8, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test` and `mvp-archive`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1043,6 +1043,17 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Chaining.** `import-and-package` builds the import and package requests from the same options and levels (`--config` holds the import's settings, `--package-config` the package's and carries the integrity block), runs them and then `package test` on every file the packager built. The requests carry an `outcome` mapping that the stages fill in (the workspace, the run and the files built), so no stage prints for the next to parse.
   - **Statuses.** `failed` is a package whose `test` exits 3 or prints a `FAIL`; `not-tested` is everything that kept the test from running (no environment, a failed `fetch`, another exit code, a file the packager can't test). Only `passed` exits 0 (vision D-036).
 - **Revisit:** if the install must run on a machine without network access to the index (then the lock's wheels need a local source).
+
+#### MVP-D-034 Details settled while building `servemi-archive`
+- **Implements:** R-FUNC-REPO-005, R-FUNC-REPO-006, R-INST-002
+- **Context:** MVP-V-016 gives the layout and the checks; building it left open where the artifact bytes come from, what is written when several files are given, and which package parts the archive depends on.
+- **Options:** for the **bytes**: (a) always download from the upstream sources; (b) ServeMI's cache directory first, then upstream. For **several files**: (i) publish each as it passes; (ii) check and download everything first, then write. For the **dependency**: (x) `servemi-archive` depends on `servemi` and reuses its run checks (`locate_run`, `check_run_config`); (y) a copy of those checks.
+- **Outcome:** (b), (ii) and (x).
+  - **Bytes.** `<cache_dir>/artifacts/sha256/<hash>` (where `package test` and the importer leave files, MVP-D-014) is used when its checksum matches; otherwise each upstream source (`https://`, in order) is tried, and a wrong checksum counts as a failed source. A file that can't be got exits 4 and nothing is written. A mirror source (a URL ending `/artifacts/sha256/<64 hex>`) is never an upstream, so a target archive's own `file://` mirror URL is not a development source.
+  - **Order.** All distributables are checked (run, package config integrity, passing result with a matching hash, no development sources) and their missing artifacts downloaded into a temporary directory; only then the artifacts, wheels, indexes and `results/<file>.test-result.yaml` are written. A file in the mirror with a wrong checksum is replaced.
+  - **Scope.** Only wheels are published; a `.deb` is refused until feature 10 adds `apt/`. `Packages` is written without `dpkg-dev`, as MVP-V-016 says.
+  - **Fix found by its e2e.** The generated `_servemi_steps.load` unpacked `artifact_paths` and `inference_args` with `**`, but the wrapper passes the typed models (MVP-D-032); it now uses `**vars(...)`.
+- **Revisit:** when a second host serves the archive (a signed apt repository, vision OPEN-002).
 
 ### Versioning
 
