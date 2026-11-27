@@ -4,6 +4,9 @@ exclude_docs: |
   conftest.py
 theme:
   name: material
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
 nav:
   - Getting started: index.md
   - Reference:
