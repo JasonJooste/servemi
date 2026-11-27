@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 4, `mvp-poc`, `mvp-spec`, `mvp-config` and `mvp-import`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 5, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import` and `mvp-package`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -993,6 +993,19 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Small rules.** A relative `XDG_*` value is ignored, as the XDG specification says. A malformed variable name (an empty segment, a leading index) or an unreadable value fails even with `env.reject_unknown: false`, which only forgives names that match no field. A trailing `/` on `deb.install_root` is dropped.
   - **Later features.** Feature 5 resolves the lock for the lowest admitted patch; feature 6 gives generated packages the same scope explanations (R-FUNC-CFG-003).
 - **Revisit:** at the P3 CLI review (vision D-030).
+
+#### MVP-D-031 Details settled while building the package pipeline and the Python generator
+- **Implements:** R-INT-001, R-FUNC-PKG-001, R-FUNC-PKG-003, R-FUNC-PKG-015, R-FUNC-PKG-020, R-FUNC-CFG-004, R-FUNC-CFG-006
+- **Context:** MVP-V-007 and MVP-V-008 describe the stages and the generated package; building them left open how a package run reuses the import run's machinery, how generated code is kept `ruff format`-clean without running ruff, and a few corners of the lock and the config stage.
+- **Options:** for the **formatting of generated code** (R-FUNC-PKG-002): (a) run `ruff format` over the output; (b) lay out the few data-driven constructs in the generator by ruff's three rules and keep the templates already formatted; (c) accept unformatted generated code. For the **run machinery**: (i) a second implementation for packages; (ii) the import run's workspace functions, parameterised.
+- **Outcome:** (b) and (ii).
+  - **Formatting.** The templates are written formatted, and the constructs built from data (annotated tensor and table types, `Field(...)` calls, example literals) are laid out by `servemi_package_python.fmt`: one line when it fits in 100 columns; else the contents on one indented line; else one item per line with a trailing comma. Literals are double-quoted (`servemi_spec.pykind._lit`), a class docstring is followed by a blank line, and the import block is composed in isort's order, listing only what the generated text uses. (a) would make generation depend on the ruff version and need ruff at run time; (c) fails R-FUNC-PKG-002. The tests run `ruff check` and `ruff format --check` over every rendered file of the corpus specs, with the settings in `tests/e2e/ruff-generated.toml`. The shape string of a tensor sits in its own alias (`_InputsFeaturesShape = Shape["*, 4"]`), because pyflakes reads a string inside `Annotated[...]` as a forward reference.
+  - **Runs.** `create_run`, `set_latest`, `prune_failed` (taking the success predicate: a package run is successful when `dist/` is not empty) and `runs` are the import workspace's functions; a package run is `packages/<spec name>/<packager>/<UTC>/`. `packages/.gitignore` contains `*`.
+  - **Lock.** A lock whose `[tool.servemi]` table is missing, or whose hash disagrees with its own `inputs`, is stale ("has no consistent [tool.servemi] table"), so a hand edit can't smuggle a lock in. The uv version is not an input. The earlier runs searched for a reusable lock are those of the same spec name, newest first, across packagers.
+  - **Config stage.** `servemi.packaging.config_stage` merges the levels, then validates once against the packager's model with the spec in the validation context. An environment variable for another packager's field is dropped (every command checks all three), while a flag or file key for one fails, saying it is "a field of the deb package config, not of python". The written config holds only what a level set (`exclude_unset`), then the integrity block; the suggested config is always written, even when validation fails.
+  - **Generator.** Runtime files are copied verbatim from their distributions' `_runtime/` directories (`yamlconf.py`, `codec_json.py`; feature 6 adds the others, which the generator copies when present). The user's imports are rewritten by `ast` positions to `<mod>._model.<module>`, keeping line numbers (MVP-D-017). `source_hash` is over sorted `<path>\0<sha256>\n` lines, leaving out `*-provenance.yaml` and `_servemi/build.json`. The wheel is built with `uv build --wheel` and `SOURCE_DATE_EPOCH=315532800`; the `dist/.gitignore` that uv writes is removed.
+  - **Warnings.** `servemi package` warns once per artifact whose source is a development source (R-FUNC-SPEC-009).
+- **Revisit:** if the three formatting rules stop matching ruff's output for a construct a later feature generates; then (a) is reconsidered.
 
 ### Versioning
 

@@ -1,0 +1,25 @@
+{# SPDX-License-Identifier: MIT-0 #}
+{{ docstring }}
+
+from __future__ import annotations
+
+from ._schema import Inputs, InputsBatch, Outputs, OutputsBatch, Params
+from ._settings import {{ wrapper }}Config
+from ._wrapper import Wrapper
+
+__version__ = {{ version | tojson }}
+__all__ = [
+    "Inputs",
+    "InputsBatch",
+    "Outputs",
+    "OutputsBatch",
+    "Params",
+    "{{ wrapper }}",
+    "{{ wrapper }}Config",
+]
+
+
+class {{ wrapper }}(Wrapper[{{ wrapper }}Config]):
+    {{ class_docstring }}
+
+    config_class = {{ wrapper }}Config

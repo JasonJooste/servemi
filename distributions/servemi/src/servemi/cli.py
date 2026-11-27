@@ -22,10 +22,12 @@ from servemi import __version__
 from servemi.config.documents import (
     Document,
     check_assignments,
+    check_package_config_integrity,
     env_level,
     flag_level,
     importer_document,
     load_config_files,
+    package_document,
     settings_document,
     spec_document,
 )
@@ -46,10 +48,12 @@ class Command:
     documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's settings
     precheck: Callable[[list[str]], None] | None = None  # on the raw arguments, before anything is read
     help_extra: Callable[[str | None], str] | None = None  # appended to --help; gets the first positional
+    config_option: str = "config"  # the option that names the config files
+    integrity: bool = False  # config files may carry the integrity block of a generated config
 
 
 def _commands() -> dict[str, Command]:
-    from servemi.commands import import_, spec_validate
+    from servemi.commands import import_, package, spec_validate
 
     found = [
         Command(
@@ -60,6 +64,15 @@ def _commands() -> dict[str, Command]:
             ("spec", "importer"),
             precheck=import_.check_interactive_args,
             help_extra=import_.importer_help,
+        ),
+        Command(
+            "package",
+            "Package a spec: config, lock, generate and assemble into a package run.",
+            package.PackageOptions,
+            package.run,
+            ("package",),
+            config_option="package_config",
+            integrity=True,
         ),
         Command(
             "spec validate",
@@ -84,7 +97,7 @@ def _document(scope: str, options: BaseModel | None = None) -> Document:
     """The command's document for ``scope``; the importer's follows the command's ``source``."""
     if scope == "importer":
         return importer_document(getattr(options, "source", None))
-    return {"spec": spec_document}[scope]()
+    return {"spec": spec_document, "package": package_document}[scope]()
 
 
 @dataclass
@@ -185,10 +198,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[Level]]:
     """The command's ``--config`` files, split between its documents and ServeMI's settings."""
-    paths = getattr(options, "config", None) or []
+    paths = getattr(options, command.config_option, None) or []
     documents = {scope: _document(scope, options) for scope in command.documents}
     documents["servemi"] = settings_document()
-    levels = load_config_files(paths, documents)
+    levels = load_config_files(
+        paths, documents, verify_integrity=check_package_config_integrity if command.integrity else None
+    )
     errors = [
         message
         for scope, scope_levels in levels.items()

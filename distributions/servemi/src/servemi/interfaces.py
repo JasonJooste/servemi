@@ -11,7 +11,16 @@ from pydantic import BaseModel
 from servemi_spec import Spec
 from servemi_spec._runtime.yamlconf import Assignment, FieldPath
 
-__all__ = ["ArtifactCache", "Extraction", "Importer", "Source"]
+__all__ = [
+    "ArtifactCache",
+    "Extraction",
+    "Importer",
+    "LockRequest",
+    "Packager",
+    "Sidecars",
+    "Source",
+    "TestOutcome",
+]
 
 
 @dataclass(frozen=True)
@@ -76,3 +85,71 @@ class Importer(Protocol):
         self, source: Source, settings: BaseModel, spec: Spec, code: Path, extraction: Extraction
     ) -> None:
         """After a successful merge: copy user code into ``code`` and write the steps module there."""
+
+
+@dataclass(frozen=True)
+class LockRequest:
+    """One lock a packager needs (MVP-V-007): the file it is written to, and its resolution inputs."""
+
+    filename: str  # ``pylock.toml``, ``pylock-rest.toml``
+    dependencies: tuple[str, ...]
+    python: str  # the lowest patch release of the target minor version the spec admits
+    index: str | None
+    platform: str = "x86_64-manylinux_2_28"
+
+    def inputs(self) -> dict[str, Any]:
+        return {
+            "dependencies": list(self.dependencies),
+            "python": self.python,
+            "index": self.index,
+            "platform": self.platform,
+        }
+
+
+@dataclass(frozen=True)
+class Sidecars:
+    """The provenance sidecars copied verbatim into every package (R-BUILD-002)."""
+
+    spec: Path  # spec-provenance.yaml, or None-like (a missing file is ``Path`` that doesn't exist)
+    package_config: Path  # package-config-provenance.yaml
+
+
+@dataclass(frozen=True)
+class TestOutcome:
+    """What testing one distributable found (MVP-V-011)."""
+
+    __test__ = False  # not a pytest class
+
+    status: str  # passed | failed | not-tested
+    reason: str | None = None
+    examples: tuple[tuple[str, str], ...] = ()  # (name, passed|failed)
+    output: str = ""
+
+
+class Packager(Protocol):
+    name: ClassVar[str]
+    distribution: ClassVar[str]
+    config_model: ClassVar[type[BaseModel]]
+
+    def config_defaults(self, spec: Spec) -> dict[tuple[str | int, ...], Any]:
+        """The values the config stage fills in when nothing sets them (MVP-V-003)."""
+
+    def lock_requests(self, spec: Spec, config: Any) -> list[LockRequest]:
+        """The locks the generated package needs; the model's environment, and for REST the server's."""
+
+    def generate(
+        self,
+        spec: Spec,
+        workspace: Path,
+        config: Any,
+        locks: dict[str, Path],
+        sidecars: Sidecars,
+        out: Path,
+    ) -> None:
+        """Write the package's source into ``out`` (``src/`` of the run)."""
+
+    def assemble(self, src: Path, dist: Path) -> list[Path]:
+        """Build the distributables from ``src`` into ``dist``; returns their paths."""
+
+    def test(self, distributable: Path, run: Path) -> TestOutcome:
+        """Install the distributable in a clean environment and run its examples (MVP-V-011)."""

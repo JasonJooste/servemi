@@ -9,7 +9,7 @@ scope is explained as such (R-FUNC-CFG-003). Values are validated once, on the m
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -164,7 +164,30 @@ def flag_level(document: Document, flags: Sequence[tuple[str, str]]) -> Level:
     return Level("flags", items)
 
 
-def load_config_files(paths: Sequence[Path], documents: Mapping[str, Document]) -> dict[str, list[Level]]:
+def check_package_config_integrity(path: Path, data: Mapping[str, Any]) -> list[str]:
+    """A package config written by ``servemi package`` carries an integrity block: a hand edit
+    fails it (R-FUNC-CFG-004). Returns the problems; the block itself is never an input."""
+    from servemi_spec import spec_hash
+
+    block = data.get("integrity")
+    expected = block.get("package_config") if isinstance(block, Mapping) else None
+    if not isinstance(expected, str):
+        return [f"{path}: integrity.package_config: the integrity block is malformed (expected a sha256)"]
+    found = spec_hash(data)
+    if found != expected:
+        return [
+            f"{path}: integrity.package_config: the package config changed since it was written "
+            f"(checksum was {expected}, is now {found}); edit the suggested package config instead"
+        ]
+    return []
+
+
+def load_config_files(
+    paths: Sequence[Path],
+    documents: Mapping[str, Document],
+    *,
+    verify_integrity: Callable[[Path, Mapping[str, Any]], list[str]] | None = None,
+) -> dict[str, list[Level]]:
     """Read ``--config`` files; each top-level key goes to the document that has it.
 
     A key no document has fails, naming the scope it belongs to when it belongs to one: ``device``
@@ -186,6 +209,12 @@ def load_config_files(paths: Sequence[Path], documents: Mapping[str, Document]) 
         if not isinstance(data, dict):
             errors.append(f"{path}: a config file is a mapping of fields (got {type(data).__name__})")
             continue
+        if verify_integrity is not None and "integrity" in data:
+            problems = verify_integrity(path, data)
+            if problems:
+                errors.extend(problems)
+                continue
+            data = {key: value for key, value in data.items() if key != "integrity"}
         parts: dict[str, dict[str, Any]] = {scope: {} for scope in documents}
         for key, value in data.items():
             owner = next(

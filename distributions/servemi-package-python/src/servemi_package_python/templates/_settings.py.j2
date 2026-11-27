@@ -1,0 +1,43 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""The settings of {{ package }} (generated, do not edit)."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal  # noqa: F401
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ._config import PackageSettings
+
+__all__ = ["ENV_PREFIX", "MODULE", "PACKAGE", "VERSION", "{{ wrapper }}Config"]
+
+PACKAGE = {{ package | tojson }}
+MODULE = {{ module | tojson }}
+VERSION = {{ version | tojson }}
+ENV_PREFIX = {{ env_prefix | tojson }}
+SPEC_NAME = {{ spec_name | tojson }}
+
+
+class InferenceArgsConfig(BaseModel):
+    """The model's inference arguments (``device`` is a setting of its own)."""
+
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, protected_namespaces=())
+
+{% for line in inference_args %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class {{ wrapper }}Config(PackageSettings):
+    """The configuration of {{ package }}."""
+
+    package: str = PACKAGE
+    version: str = VERSION
+    env_prefix: str = ENV_PREFIX
+{% if inference_args_required %}
+    inference_args: InferenceArgsConfig
+{% else %}
+    inference_args: InferenceArgsConfig = Field(default_factory=InferenceArgsConfig)
+{% endif %}
