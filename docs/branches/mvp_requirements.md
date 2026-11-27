@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`) and 16 (`mvp-init-signature`) 17 (`mvp-artifact-suggestion`) and 18 (`mvp-example-suggestion`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`) and 18 (`mvp-example-suggestion`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->

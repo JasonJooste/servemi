@@ -29,6 +29,20 @@ _NPY = {
 }
 
 
+# the keywords of a python input's schema that `minimal_value` can meet; any other is a constraint it can't
+_SIMPLE = {
+    "type",
+    "enum",
+    "const",
+    "minimum",
+    "exclusiveMinimum",
+    "minLength",
+    "title",
+    "description",
+    "default",
+}
+
+
 def npy_zeros(dtype: str, shape: tuple[int, ...]) -> bytes:
     """A version 1.0 `.npy` file of zeros."""
     descr, size = _NPY[dtype]
@@ -46,7 +60,7 @@ def npy_zeros(dtype: str, shape: tuple[int, ...]) -> bytes:
 
 def minimal_value(schema: Any) -> tuple[bool, Any]:
     """The smallest value a JSON schema of a python input allows, when it can be told simply."""
-    if not isinstance(schema, dict):
+    if not isinstance(schema, dict) or not set(schema) <= _SIMPLE:
         return False, None
     if "const" in schema:
         return True, schema["const"]

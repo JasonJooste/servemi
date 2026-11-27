@@ -647,3 +647,13 @@ def test_an_absolute_example_path_outside_the_specs_directory_is_refused(work, c
         example=False,
     )
     assert code == 2 and "is outside the model directory and the specs directory" in err
+
+
+def test_a_python_input_with_a_constraint_the_suggestion_cant_meet_gets_no_example(
+    work, capsys, do_import, latest
+):
+    from servemi.importing.example_suggestion import minimal_value
+
+    assert minimal_value({"type": "string", "minLength": 2}) == (True, "xx")
+    assert minimal_value({"type": "string", "pattern": "^a+$"}) == (False, None)
+    assert minimal_value({"type": "integer", "maximum": 3}) == (False, None)
