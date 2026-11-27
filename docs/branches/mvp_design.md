@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 16, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals` and `mvp-init-signature`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 17, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature` and `mvp-artifact-suggestion`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1140,6 +1140,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) warn on a likely mistake only, by reading `__init__` for relative file paths (a heuristic); (b) fail with one message when the spec lists artifacts and `__init__` doesn't take `artifact_paths`, naming the signature to declare; (c) improve only the existing wording.
 - **Outcome:** (b). It needs no guess: the spec says the model has artifacts, and the signature says it can't receive them. It is an error, as before, because such a model can't run. (a) is added to the vision as R-FUNC-IMP-025, for P3.
 - **Revisit:** with R-FUNC-IMP-025, when the warning for file paths in `__init__` is built.
+
+#### MVP-D-043 A relative path default suggests the artifact's source
+- **Implements:** R-FUNC-SPEC-009, R-FUNC-IMP-019
+- **Context:** `artifact_paths` fields give the importer only the artifact's name. Authors usually write the file they keep beside the code as the default (`weights: Path = Path("model.pth")`), but the importer ignored it, so the author gave the source, checksum and size by hand.
+- **Options:** (a) use a relative default as the source; (b) read a source from the annotation (`Field(json_schema_extra={"source": …})`); (c) suggest the artifact from the default, never apply it.
+- **Outcome:** (c). If the default is a relative `Path("…")` (alone, or as the first argument or `default=` of `Field`) naming a file inside the model directory, a gap for that artifact is written to `suggested-config.yaml` with `# suggested` lines for `source` (a `file://` URL of the absolute path, a development source), `sha256` and `size`. A default is a hint about the author's machine and not a statement of what the package needs, so it is never applied (D-020; defaults make a package more conservative only, R-FUNC-IMP-005); and an absolute path, a path outside the model directory or a missing file suggests nothing. (a) was rejected for that reason. (b) was rejected as a second place to configure what the config file already says.
+- **Revisit:** when the archive can take a file at import, the suggested source can name it.
 
 ### Versioning
 
