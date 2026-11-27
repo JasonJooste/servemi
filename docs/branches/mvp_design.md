@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 13, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release` and `mvp-mlflow-config`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 14, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config` and `mvp-scalar-tensor`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1119,6 +1119,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) refuse unsigned models; (b) a new importer setting `input_form`, like `output_form`; (c) derive the form from the inputs the config states.
 - **Outcome:** (c). The form follows from the config's `io.inputs`: one tensor is passed as an array, one table as a data frame, one python value as a column, several tensors as a dictionary of arrays; anything else is an error naming `io.inputs`. A setting (b) would state the same thing twice and could contradict the inputs. The signature, when there is one, still decides.
 - **Revisit:** when a model needs a form the inputs don't imply (a single tensor passed as a dictionary, say): then (b).
+
+#### MVP-D-040 A scalar tensor is an array of any shape in the schema
+- **Implements:** R-FUNC-SPEC-014, R-FUNC-IMP-020
+- **Context:** The spec allows a tensor with no dimensions (`shape: []`), and an MLflow signature output of shape `[-1]` (one number per item) becomes one. Generating its schema wrote `Shape[""]`, which numpydantic rejects, so the package failed on import; and a model returning one number (a numpy float) was refused because only arrays were accepted. The §2.4 test on a public model found it.
+- **Options:** (a) refuse zero-dimension tensors in the spec; (b) turn them into python values in the importer; (c) keep them in the spec and fix the generated code.
+- **Outcome:** (c). The tensor annotation uses `NDArray[Any, <dtype>]` when there are no dimensions, since numpydantic has no zero-dimension shape; `WireTensor` still checks the rank, so the wire contract is unchanged. `WireTensor` accepts a Python or numpy number as a zero-dimension tensor.
+- **Revisit:** if numpydantic gains a zero-dimension shape.
 
 ### Versioning
 

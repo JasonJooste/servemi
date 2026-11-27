@@ -139,3 +139,15 @@ def test_the_python_api_takes_arrays(tensor):
     inputs = module.Inputs(x=np.ones((2, 2), dtype=np.float32), bias=np.zeros(2, dtype=np.float32))
     outputs = model.predict(inputs, module.Params(factor=3))
     assert outputs.y.dtype == np.float32 and outputs.y.tolist() == [[3.0, 3.0], [3.0, 3.0]]
+
+
+def test_a_number_is_a_zero_dimension_tensor():
+    """A model that returns one number for a scalar output (a numpy float, say) is accepted."""
+    import numpy as np
+
+    from servemi_package_python._runtime._wire_tensor import WireTensor
+
+    scalar = WireTensor("float64", ())
+    assert scalar.validate(np.float64(2.5)).shape == ()
+    assert scalar.validate(3).tolist() == 3.0
+    assert WireTensor("float64", (2,)).validate([1.0, 2.0]).shape == (2,)

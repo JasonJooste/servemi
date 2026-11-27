@@ -306,3 +306,11 @@ def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces,
         "uv tool install 'table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu\n"
         in text
     )
+
+
+def test_a_scalar_tensor_is_an_array_of_any_shape_in_the_schema(workspaces, generate):
+    """numpydantic can't write a zero-dimension shape; ``WireTensor`` checks the rank instead."""
+    _, _, out = generate(workspaces("table-model"))
+    (schema,) = out.rglob("_schema.py")
+    text = schema.read_text()
+    assert "ScoreShape = Any" in text and 'Shape[""]' not in text
