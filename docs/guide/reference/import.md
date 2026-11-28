@@ -37,7 +37,8 @@ the inference arguments; the artifact names must equal the `artifact_paths` fiel
 For the MLflow importer the IO comes from the model's signature (`MLmodel`). A model without one, or with gaps in it, takes what is missing from the config: state `io.inputs` and `io.outputs` there, and the way the model is called follows from the inputs (one tensor as an array, one table as a data frame, one python value as a column, several tensors as a dictionary of arrays). `runs:/<run id>/<path>` works against a tracking server; a `models:/` version whose source isn't a `runs:/` URI (a server that keeps artifacts itself) is refused, so import it through its run.
 
 A bundled artifact's `path` and an example's `file` name files **in the model directory**
-(`weights.bin`, `examples/first.npy`). Import copies them into the workspace and fills in the
+(`weights.bin`, `examples/first.npy`); a relative example `file` is looked for first in the directory
+of the config file that gives it, so a suggested config copied out of a workspace works as written. Import copies them into the workspace and fills in the
 `sha256` (and a bundled artifact's `size`); a checksum you state that disagrees with the file fails.
 An example file over 10 MiB fails with a hint to use a smaller input.
 

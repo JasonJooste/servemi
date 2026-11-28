@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 26, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons` and `mvp-inference-runtime`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 27, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime` and `mvp-example-paths`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1196,6 +1196,12 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Compatibility.** The generated code names the first runtime release that has the API it calls (`>=0.1.0`), so later runtime releases keep that API working; a break would need a new major version and a bound in the generated requirement.
 - **Revisit:** when the runtime is published (the lock and the deb need no `UV_FIND_LINKS`, and the deb and REST end-to-end runs are repeated); if a model's environment can't take `servemi-spec`'s requirements; schemas and examples as generated literals instead of runtime computation, and `fetch` for models with no artifacts, are not decided.
 
+#### MVP-D-051 A relative example file in a config is read from the config's directory first
+- **Implements:** R-FUNC-SPEC-012, R-FUNC-IMP-006
+- **Context:** an example's `file` was read only from the model directory. A suggested config (or a spec's own `examples/…` entry) copied out of a workspace and passed back with `--config` holds a path relative to that workspace, which the model directory doesn't have, so the import failed on a file the user could see beside the config. The failed workspace's `examples/` is also deleted when the import fails (MVP-D-044), so a suggestion made from an earlier failed run points at nothing unless the path is resolved from where the config is.
+- **Options:** (a) resolve a relative example path against the directory of the config file that gives it, then the model directory; (b) keep the model directory, and make every example path in a suggestion absolute; (c) refuse a relative example path from a config with a message.
+- **Outcome:** (a). The directories searched are those of every `--config` file, the last one first (it has the highest priority), then the model directory; the first that holds the file wins. A file found beside a config is copied into the workspace and recorded as `examples/<name>` (as an absolute path inside the specs directory is, MVP-D-044), so the spec never refers outside the workspace; one found in the model directory is recorded as written. A bundled artifact's `path` is still read only from the model directory. A missing file's error names every directory searched. (b) leaves a relative path written by hand unexplained, and (c) makes the copied-out suggestion unusable as written.
+- **Revisit:** if configs come from other places than files (a config from standard input has no directory); a way to mark which directory a path is relative to.
 
 ## 5. Appendixes
 
