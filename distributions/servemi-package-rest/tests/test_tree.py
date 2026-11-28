@@ -27,7 +27,7 @@ def test_the_server_has_its_own_lock_without_the_models_dependencies(workspaces,
     model, server = PACKAGER().lock_requests(spec, config)
     assert (model.filename, server.filename) == ("pylock.toml", "pylock.rest.toml")
     assert list(model.dependencies) == list(PythonPackager().lock_requests(spec, config)[0].dependencies)
-    assert "fastapi>=0.115,<1" in server.dependencies and "uvicorn>=0.32,<1" in server.dependencies
+    assert "fastapi>=0.115" in server.dependencies and "uvicorn>=0.32" in server.dependencies
     assert not set(spec.environment.dependencies) & set(server.dependencies)
     assert list(server.dependencies) == rest_dependencies(spec)
     assert not any(d.startswith("numpydantic") for d in server.dependencies)

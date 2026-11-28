@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`) and 23 (`mvp-lean-dependencies`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`) and 24 (`mvp-open-ranges`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -160,7 +160,8 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 20 | `mvp-venv` | 19 | R-FUNC-IMP-019, R-FUNC-IMP-006, R-FUNC-IMP-007 (`importer.venv` suggests `environment.python` and `environment.dependencies`; the vision's R-FUNC-IMP-027, finding a venv without being told, is P3) | done |
 | 21 | `mvp-suggested-alignment` | 20 | R-FUNC-IMP-007 (commented lines of the suggested config start in column 0) | done |
 | 22 | `mvp-io-descriptions` | 21 | R-FUNC-SPEC-020, R-FUNC-IMP-005 (an undescribed input or output is an explicit `null`, with a warning; the vision's R-FUNC-SPEC-021 and R-FUNC-IMP-028 are P3) | done |
-| 23 | `mvp-lean-dependencies` | 22 | R-FUNC-PKG-002, R-FUNC-PKG-005 (a generated package requires only the libraries it imports: no numpydantic) | done |
+| 23 | `mvp-lean-dependencies` | 22 | R-FUNC-PKG-002, R-FUNC-PKG-005 (a generated package asks only for the libraries it uses: no numpydantic) | done |
+| 24 | `mvp-open-ranges` | 23 | R-FUNC-PKG-005 (the generated code's requirements have a lower bound and no upper one, with tests of a python, a tensor and a table package at the lowest bounds) | done |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -363,7 +364,8 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 9 `mvp-mlflow` | `distributions/servemi-import-mlflow/tests/`, `tests/e2e/test_mlflow.py` (the reference models through import, package and test; needs `uv` and the package index) | passing |
 | 10 `mvp-deb` | `distributions/servemi-package-deb/tests/`, `distributions/servemi-archive/tests/test_publish.py` (debs), `tests/e2e/test_deb.py` (a noble container with docker or podman, `uv` and the network) | passing |
 | 11 `mvp-rest` | `distributions/servemi-package-rest/tests/` (session client, app over a stand-in session, tree), `tests/e2e/test_rest.py` (a noble container with docker or podman, `uv` and the network) | passing |
-| 23 `mvp-lean-dependencies` | `distributions/servemi-package-python/tests/test_generate.py` (`test_the_requirements_are_exactly_the_libraries_the_generated_code_imports`, the schema and pyproject tests) | passing |
+| 24 `mvp-open-ranges` | `test_generate.py` (`test_pyproject`, the table model's dependencies), `tests/runtime/test_lowest_bounds.py`, `servemi-package-rest/tests/test_tree.py` | passing |
+| 23 `mvp-lean-dependencies` | `distributions/servemi-package-python/tests/test_generate.py` (the schema and pyproject tests) | passing |
 | 22 `mvp-io-descriptions` | `distributions/servemi/tests/import_/test_python_shapes.py` (an undescribed output is `description: null` and warned about; a described input is not), the importers' IO tests | passing |
 | 21 `mvp-suggested-alignment` | `distributions/servemi/tests/import_/test_pipeline.py` (every commented line has its `#` in column 0, and deleting `# ` from a nested line pins it) | passing |
 | 20 `mvp-venv` | `distributions/servemi/tests/import_/test_python_shapes.py` (a venv suggests the Python range and only the imported packages, local versions off; a path that isn't a venv fails naming the setting) | passing |
