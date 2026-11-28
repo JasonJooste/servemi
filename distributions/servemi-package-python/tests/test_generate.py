@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from servemi_package_python.generate import all_dependencies, source_hash
+from servemi_package_python.generate import all_dependencies, runtime_dependencies, source_hash
 from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
 
 CORPORA = ["knn-model", "echo-model", "minimal", "table-model"]
@@ -172,9 +173,8 @@ def test_pyproject(workspaces, generate):
     assert project["license"] == "MIT"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == all_dependencies(spec)
-    assert (
-        "numpydantic>=1.6,<2" in project["dependencies"] and "pandera>=0.24,<1" not in project["dependencies"]
-    )
+    assert "numpy>=1.26" in project["dependencies"] and "pandera>=0.24,<1" not in project["dependencies"]
+    assert not any(d.startswith("numpydantic") for d in project["dependencies"])  # MVP-D-049
     assert project["scripts"] == {"knn-model": "knn_model._cli:main"}
     marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
     assert project["optional-dependencies"]["pinned"] == [
@@ -191,18 +191,15 @@ def test_a_table_model_depends_on_pandas_and_pandera(workspaces, generate):
     spec, _, out = generate(workspaces("table-model"))
     dependencies = tomllib.loads((out / "pyproject.toml").read_text())["project"]["dependencies"]
     assert "pandas>=2.1" in dependencies and "pandera>=0.24,<1" in dependencies
-    assert "numpydantic>=1.6,<2" in dependencies  # this spec also has a tensor field
+    assert "numpy>=1.26" in dependencies  # this spec also has a tensor field
     assert all_dependencies(spec) == dependencies
 
 
 def test_schema_has_one_attribute_per_field(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"))
     text = (package_dir(out, "knn-model") / "_schema.py").read_text()
-    assert (
-        'features: Annotated[NDArray[Shape["*, 4"], np.float32], WireTensor("float32", (Dim("n", 1, 8), 4), batch=False, description="Feature vectors.")]'
-        in text.replace("\n        ", "")
-        or "WireTensor" in text
-    )
+    assert re.search(r"Annotated\[\s*np\.ndarray,\s*WireTensor\(", text)
+    assert "NDArray" not in text and "numpydantic" not in text
     assert "class Neighbour(_Closed):" in text
     assert "top_k: Annotated[int, Field(ge=1)] = 3" in text
     assert "neighbours: list[Neighbour]" in text and "neighbours: list[list[Neighbour]]" in text
@@ -308,9 +305,49 @@ def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces,
     )
 
 
-def test_a_scalar_tensor_is_an_array_of_any_shape_in_the_schema(workspaces, generate):
-    """numpydantic can't write a zero-dimension shape; ``WireTensor`` checks the rank instead."""
+def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, generate):
+    """``WireTensor`` checks the rank, so a zero-dimension tensor needs no special annotation."""
     _, _, out = generate(workspaces("table-model"))
     (schema,) = out.rglob("_schema.py")
-    text = schema.read_text()
-    assert "ScoreShape = Any" in text and 'Shape[""]' not in text
+    assert "np.ndarray" in schema.read_text()
+
+
+def _top_level_imports(path: Path) -> set[str]:
+    """The top-level packages a module imports at module level (not lazily, not under ``try``)."""
+    found: set[str] = set()
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Import):
+            found |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module.split(".")[0])
+    return found
+
+
+#: The import name of each third-party library the generated runtime may use, and its distribution.
+LIBRARIES = {
+    "numpy": "numpy",
+    "pandas": "pandas",
+    "pandera": "pandera",
+    "pydantic": "pydantic",
+    "pydantic_settings": "pydantic-settings",
+    "ruamel": "ruamel.yaml",
+}
+
+
+@pytest.mark.parametrize("corpus", CORPORA)
+def test_the_requirements_are_exactly_the_libraries_the_generated_code_imports(workspaces, generate, corpus):
+    """MVP-D-049: nothing imported at module level is undeclared, and nothing declared is unused."""
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    spec, _, out = generate(workspaces(corpus))
+    package = package_dir(out, spec.name)
+    own = [
+        p for p in package.rglob("*.py") if "_model" not in p.parts
+    ]  # the user's code is the spec's concern
+    imported = set().union(*(_top_level_imports(p) for p in own)) & set(LIBRARIES)
+    declared = {canonicalize_name(Requirement(d).name) for d in all_dependencies(spec)}
+    needed = {canonicalize_name(LIBRARIES[name]) for name in imported}
+    assert needed <= declared, f"imported but not required: {sorted(needed - declared)}"
+    runtime = {canonicalize_name(Requirement(d).name) for d in runtime_dependencies(spec)}
+    assert runtime <= needed, f"required but never imported: {sorted(runtime - needed)}"

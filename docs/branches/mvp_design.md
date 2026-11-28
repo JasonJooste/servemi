@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 22, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment` and `mvp-io-descriptions`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 23, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions` and `mvp-lean-dependencies`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -538,7 +538,7 @@ src/
     └── tests/                      T  `__init__.py` and `test_examples.py`: one pytest test per example, calling test()
 ```
 
-Runtime dependencies added to every package beyond the spec's: `pydantic>=2.9,<3`, `pydantic-settings>=2.6,<3`, `ruamel.yaml>=0.18,<0.19`, `numpy>=1.26` and `numpydantic>=1.6,<2` when a tensor field exists, `pandas>=2.1` and `pandera>=0.24,<1` when a table field exists. The `[test]` extra adds `pytest`.
+Runtime dependencies added to every package beyond the spec's: `pydantic>=2.9,<3`, `pydantic-settings>=2.6,<3`, `ruamel.yaml>=0.18,<0.19`, `numpy>=1.26` when a tensor field exists, `pandas>=2.1` and `pandera>=0.24,<1` when a table field exists. The `[test]` extra adds `pytest`.
 
 **API** of `<mod>`:
 
@@ -888,8 +888,8 @@ With a known form, `postprocess` checks the type and fails with "MLflow model re
 #### MVP-D-015 Tensors and tables have ServeMI's own wire adapters
 - **Implements:** R-INT-023, R-INT-024, R-FUNC-SPEC-014, R-FUNC-SPEC-015, R-FUNC-SPEC-017
 - **Context:** numpydantic's JSON form of an array is nested lists and Pandera's is its own, while the wire format is `{dtype, shape, data}` and lists of rows (vision D-015, D-047); REST's OpenAPI must equal ServeMI's exported schema.
-- **Options:** (a) adopt numpydantic's and Pandera's JSON forms; (b) generated fields keep numpydantic and Pandera types in memory, wrapped with ServeMI's validators, serialisers and `WithJsonSchema` (the runtime file `_wire.py`); (c) ServeMI's own array and table types, without numpydantic and Pandera.
-- **Outcome:** (b). The model receives `numpy.ndarray` and `pandas.DataFrame` validated by numpydantic and Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema of its field. A generated package can't import `servemi_spec` (R-FUNC-PKG-002), so each adapter builds that schema itself, and a feature 6 test (`test_schema_equality.py`) compares every adapter's schema with `servemi_spec.export_json_schema` for tensors and tables, single and batch (MVP-D-032); FastAPI's OpenAPI is then equal to the export (R-INT-024). The codegen POC (`poc/codegen/`) confirmed the tensor half: a numpydantic `NDArray[Shape["4"], np.float32]` wrapped with a `BeforeValidator` (wire form to array) and a `PlainSerializer` (array to wire form) validates, serialises and fails with the field path (`inputs.features`). Tables depend on Pandera with no fallback (MVP-A2): ServeMI's own row model (vision D-015 (b)) isn't kept ready, and if Pandera fails in feature 2 the table kind is decided again.
+- **Options:** (a) adopt numpydantic's and Pandera's JSON forms; (b) generated fields keep numpy and Pandera types in memory, wrapped with ServeMI's validators, serialisers and `WithJsonSchema` (the runtime file `_wire.py`); (c) ServeMI's own array and table types, without numpydantic and Pandera.
+- **Outcome:** (b). The model receives `numpy.ndarray` (checked by `WireTensor`; MVP-D-049) and `pandas.DataFrame` validated by Pandera; `_wire.py`, `_wire_tensor.py` and `_wire_table.py` convert from and to the wire form, checks resizable bounds and batch sizes, and supplies the JSON Schema of its field. A generated package can't import `servemi_spec` (R-FUNC-PKG-002), so each adapter builds that schema itself, and a feature 6 test (`test_schema_equality.py`) compares every adapter's schema with `servemi_spec.export_json_schema` for tensors and tables, single and batch (MVP-D-032); FastAPI's OpenAPI is then equal to the export (R-INT-024). The codegen POC (`poc/codegen/`) confirmed the tensor half: a numpydantic `NDArray[Shape["4"], np.float32]` wrapped with a `BeforeValidator` (wire form to array) and a `PlainSerializer` (array to wire form) validates, serialises and fails with the field path (`inputs.features`). Tables depend on Pandera with no fallback (MVP-A2): ServeMI's own row model (vision D-015 (b)) isn't kept ready, and if Pandera fails in feature 2 the table kind is decided again.
 - **Revisit:** if Pandera's pydantic integration or JSON Schema output doesn't hold up in feature 2.
 
 #### MVP-D-016 Serve frames: a text header line and a body
@@ -1125,8 +1125,7 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Implements:** R-FUNC-SPEC-014, R-FUNC-IMP-020
 - **Context:** The spec allows a tensor with no dimensions (`shape: []`), and an MLflow signature output of shape `[-1]` (one number per item) becomes one. Generating its schema wrote `Shape[""]`, which numpydantic rejects, so the package failed on import; and a model returning one number (a numpy float) was refused because only arrays were accepted. The §2.4 test on a public model found it.
 - **Options:** (a) refuse zero-dimension tensors in the spec; (b) turn them into python values in the importer; (c) keep them in the spec and fix the generated code.
-- **Outcome:** (c). The tensor annotation uses `NDArray[Any, <dtype>]` when there are no dimensions, since numpydantic has no zero-dimension shape; `WireTensor` still checks the rank, so the wire contract is unchanged. `WireTensor` accepts a Python or numpy number as a zero-dimension tensor.
-- **Revisit:** if numpydantic gains a zero-dimension shape.
+- **Outcome:** (c). `WireTensor` checks the rank, so a zero-dimension tensor needs no special annotation (MVP-D-049), so the wire contract is unchanged. `WireTensor` accepts a Python or numpy number as a zero-dimension tensor.
 
 #### MVP-D-041 The importer reads numpydantic's literal shape form
 - **Implements:** R-FUNC-IMP-019
@@ -1192,6 +1191,14 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) spec version `"0"` during 0.x, with 0.x minors free to change it incompatibly, as SemVer allows; (b) release the MVP as ServeMI 1.0.0; (c) spec version `"1"` through 0.x and 1.x; (d) a spec version of its own, independent of ServeMI's.
 - **Outcome:** (a). It keeps the vision's rule and is honest about 0.x. The cost, a re-import of every spec at 1.0, is small because specs are generated output. (b) promises stability too early; (c) leaves `"1"` meaning either nothing stable or a 1.x in all but name; (d) changes R-FUNC-SPEC-003 and R-CM-001 for no gain yet. Vision R-FUNC-SPEC-003 and D-059 record the 0.x rule.
 - **Revisit:** at ServeMI 1.0.
+
+#### MVP-D-049 A generated package requires only the libraries it imports; numpydantic isn't one
+- **Implements:** R-FUNC-PKG-002, R-FUNC-PKG-005
+- **Context:** the generated package required `numpydantic>=1.6,<2` for every tensor model, so a model whose own environment pins numpydantic 2.0.0 could not be packaged (`uv` found the two pins in conflict). The generated code used numpydantic only as an annotation, `NDArray[Shape[...], dtype]`: `WireTensor` already validates the dtype, rank and bounds and writes the JSON Schema, and it replaces numpydantic's own schema entirely.
+- **Options:** (a) widen the numpydantic range to allow 2.x and test both; (b) drop numpydantic from generated packages and annotate tensors as `np.ndarray`; (c) take the spec's numpydantic pin when it has one.
+- **Outcome:** (b). A tensor attribute is `Annotated[np.ndarray, WireTensor(...)]`, and a tensor model requires only `numpy>=1.26`. The generated code asks no more of a model's environment than it imports, and ranges stay uv's concern: ServeMI adds no check of its own. A test (`test_the_requirements_are_exactly_the_libraries_the_generated_code_imports`) parses every generated and copied runtime module of each corpus model, takes its module-level third-party imports, and fails when one isn't required or a runtime requirement isn't imported by any module, so the dependency lists can't drift from the code.
+- **Revisit:** when a generated module imports a library lazily or under `try`, which the test ignores by design.
+
 
 ## 5. Appendixes
 
