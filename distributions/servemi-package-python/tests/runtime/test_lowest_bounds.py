@@ -8,11 +8,15 @@ for. Each test installs the package into a fresh environment with ``uv``'s ``low
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 
 import pytest
+
+#: Libraries with compiled code: the lowest version with a wheel for this Python, never a build from source.
+NO_BUILD = [a for name in ("numpy", "pandas", "pydantic-core") for a in ("--only-binary", name)]
 
 pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv")
 
@@ -24,10 +28,24 @@ def at_lowest(tmp_path):
     def install(built):
         venv = tmp_path / f"venv-{built.name}"
         uv = shutil.which("uv")
-        subprocess.run([uv, "venv", "--python", sys.executable, str(venv)], check=True, capture_output=True)
+        subprocess.run(
+            [uv, "venv", "--python", os.environ.get("SERVEMI_LOWEST_PYTHON", sys.executable), str(venv)],
+            check=True,
+            capture_output=True,
+        )
         python = venv / "bin" / "python"
         done = subprocess.run(
-            [uv, "pip", "install", "--python", str(python), "--resolution", "lowest-direct", str(built.root)],
+            [
+                uv,
+                "pip",
+                "install",
+                "--python",
+                str(python),
+                "--resolution",
+                "lowest-direct",
+                *NO_BUILD,
+                str(built.root),
+            ],
             capture_output=True,
             text=True,
             check=False,

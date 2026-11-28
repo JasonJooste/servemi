@@ -32,7 +32,7 @@ def test_a_model_directory_with_named_tensors_and_a_parameter(work, run, config,
         "code": {"dir": "code", "entry": None, "steps": "_servemi_steps"},
         "inference_args": {},
     }
-    assert spec["environment"]["dependencies"] == ["mlflow==3.1.4", "numpy>=1.26", "pandas>=2.1"]
+    assert spec["environment"]["dependencies"] == ["mlflow==3.1.4", "numpy>=1.26", "pandas>=2.2.2"]
     group = spec["artifacts"]["mlflow_model"]["files"]
     assert sorted(group) == [
         "MLmodel",
@@ -82,7 +82,7 @@ def test_named_columns_are_a_table_and_an_unnamed_column_a_python_list(work, run
     assert spec["io"]["outputs"] == {
         "predictions": {"kind": "python", "schema": {"type": "number"}, "description": None}
     }
-    assert spec["environment"]["dependencies"] == ["mlflow==3.1.4", "scikit-learn>=1.5", "pandas>=2.1"] or (
+    assert spec["environment"]["dependencies"] == ["mlflow==3.1.4", "scikit-learn>=1.5", "pandas>=2.2.2"] or (
         "scikit-learn>=1.5" in spec["environment"]["dependencies"]
     )
 

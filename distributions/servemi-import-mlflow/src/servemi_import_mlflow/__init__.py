@@ -154,7 +154,7 @@ class MlflowImporter:
         if requirements.is_file():
             found = dependencies(requirements.read_text(encoding="utf-8"))
             if not any(re.match(r"pandas\b", line, re.I) for line in found):
-                found.append("pandas>=2.1")  # the steps module and pyfunc convert through pandas
+                found.append("pandas>=2.2.2")  # the steps module and pyfunc convert through pandas
             bare = [line for line in found if not Requirement(line).specifier]
             if bare:  # a range is needed (R-FUNC-SPEC-008): a gap with a suggestion, not a guess
                 out.notes[("environment", "dependencies")] = (
