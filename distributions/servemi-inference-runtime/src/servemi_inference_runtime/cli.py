@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The command line (MVP-V-008): ``predict``, ``serve --stdio``, ``fetch``, ``test`` and ``--version``.
 
 This module holds no prediction logic: it reads the settings, builds the wrapper and calls it.
@@ -10,7 +9,6 @@ the commands' own options.
 from __future__ import annotations
 
 import base64
-import importlib
 import json
 import logging
 import os
@@ -19,9 +17,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import _settings
-from ._config import SETTABLE, PackageSettings, load_config
-from ._wire import (
+from .config import SETTABLE, PackageSettings, load_config
+from .wire import (
     InternalFailure,
     InvalidInput,
     WireError,
@@ -29,6 +26,7 @@ from ._wire import (
     error_document,
     loads,
 )
+from .wrapper import Wrapper
 
 __all__ = ["main"]
 
@@ -54,10 +52,6 @@ exit codes:
 """
 
 _COMMANDS = ("predict", "serve", "fetch", "test")
-
-
-def _wrapper_class() -> Any:
-    return getattr(importlib.import_module(_settings.MODULE), _settings.WRAPPER)
 
 
 class _Args:
@@ -159,7 +153,7 @@ def _read_request(args: _Args, wrapper_class: Any) -> bytes:
     if not isinstance(document, dict):
         raise InvalidInput("the request must be a JSON object")
     inputs = document.setdefault("inputs", {})
-    fields = wrapper_class.schema.Inputs.model_fields
+    fields = wrapper_class.info.schema.Inputs.model_fields
     for item in args.input_files:
         field, equals, path = item.partition("=")
         if not equals or not field or not path:
@@ -185,9 +179,9 @@ def _is_bytes(annotation: Any) -> bool:
     return False
 
 
-def _configured(args: _Args) -> PackageSettings:
+def _configured(args: _Args, wrapper_class: type[Wrapper]) -> PackageSettings:
     config, warnings = load_config(
-        _wrapper_class().config_class, config_files=args.config_files, flags=args.flags
+        wrapper_class.info.config_class, config_files=args.config_files, flags=args.flags
     )
     _configure_logging(config)
     for warning in warnings:
@@ -195,22 +189,21 @@ def _configured(args: _Args) -> PackageSettings:
     return config
 
 
-def _run(args: _Args) -> int:
-    wrapper_class = _wrapper_class()
+def _run(args: _Args, wrapper_class: type[Wrapper]) -> int:
     if args.version:
         print(wrapper_class.version_text())
         return 0
     if args.help or args.command is None:
-        print(HELP.format(package=_settings.PACKAGE, prefix=_settings.ENV_PREFIX), end="")
+        print(HELP.format(package=wrapper_class.info.name, prefix=wrapper_class.info.env_prefix), end="")
         return 0 if args.help else 2
     if args.command == "serve":
         if not args.stdio:
             raise InvalidInput("serve needs --stdio")
-        from ._serve import serve_stdio
+        from .serve import serve_stdio
 
-        config = _configured(args)
+        config = _configured(args, wrapper_class)
         return serve_stdio(lambda: wrapper_class(config))
-    config = _configured(args)
+    config = _configured(args, wrapper_class)
     if args.command == "fetch":
         replacements: dict[str, Path] = {}
         for item in args.artifacts:
@@ -224,14 +217,13 @@ def _run(args: _Args) -> int:
     channel = _own_stdout()  # what the model prints must not mix with our output
     if args.command == "test":
         wrapper = wrapper_class(config)
-        from ._testing import run_examples
-        from ._wrapper import PACKAGE_DIR
+        from .testing import run_examples
 
-        report = run_examples(wrapper, PACKAGE_DIR, echo=True, out=channel)
+        report = run_examples(wrapper, wrapper_class.info.directory, echo=True, out=channel)
         channel.flush()
         return 0 if report.passed else 3
     # predict
-    from ._pipeline import run_json
+    from .predict import run_json
 
     body = _read_request(args, wrapper_class)
     wrapper = wrapper_class(config)
@@ -253,11 +245,12 @@ def _own_stdout() -> Any:
     return channel
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(wrapper_class: type[Wrapper], argv: Sequence[str] | None = None) -> int:
+    """The command line of a generated package: ``python -m <module>`` calls this with its wrapper."""
     args: _Args | None = None
     try:
         args = parse(sys.argv[1:] if argv is None else argv)
-        return _run(args)
+        return _run(args, wrapper_class)
     except WireError as error:
         failure: WireError = error
     except Exception as error:

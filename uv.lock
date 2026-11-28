@@ -20,8 +20,8 @@ resolution-markers = [
 members = [
     "servemi",
     "servemi-archive",
-    "servemi-codecs",
     "servemi-import-mlflow",
+    "servemi-inference-runtime",
     "servemi-package-deb",
     "servemi-package-python",
     "servemi-package-rest",
@@ -1614,17 +1614,6 @@ requires-dist = [
 ]
 
 [[package]]
-name = "servemi-codecs"
-version = "0.1.0"
-source = { editable = "distributions/servemi-codecs" }
-dependencies = [
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.9,<3" }]
-
-[[package]]
 name = "servemi-import-mlflow"
 version = "0.1.0"
 source = { editable = "distributions/servemi-import-mlflow" }
@@ -1640,6 +1629,32 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.2" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-spec", editable = "distributions/servemi-spec" },
+]
+
+[[package]]
+name = "servemi-inference-runtime"
+version = "0.1.0"
+source = { editable = "distributions/servemi-inference-runtime" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
+    { name = "pandera" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "ruamel-yaml" },
+    { name = "servemi-spec" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pandas", specifier = ">=2.2.2" },
+    { name = "pandera", specifier = ">=0.27.0" },
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "pydantic-settings", specifier = ">=2.6" },
+    { name = "ruamel-yaml", specifier = ">=0.18" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 
@@ -1672,7 +1687,6 @@ dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
     { name = "servemi" },
-    { name = "servemi-codecs" },
     { name = "servemi-spec" },
 ]
 
@@ -1681,7 +1695,6 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "packaging", specifier = ">=24.2" },
     { name = "servemi", editable = "distributions/servemi" },
-    { name = "servemi-codecs", editable = "distributions/servemi-codecs" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 
@@ -1692,6 +1705,7 @@ source = { editable = "distributions/servemi-package-rest" }
 dependencies = [
     { name = "jinja2" },
     { name = "servemi" },
+    { name = "servemi-inference-runtime" },
     { name = "servemi-package-deb" },
     { name = "servemi-package-python" },
     { name = "servemi-spec" },
@@ -1701,6 +1715,7 @@ dependencies = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-inference-runtime", editable = "distributions/servemi-inference-runtime" },
     { name = "servemi-package-deb", editable = "distributions/servemi-package-deb" },
     { name = "servemi-package-python", editable = "distributions/servemi-package-python" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
@@ -1720,9 +1735,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "packaging", specifier = ">=24.2" },
-    { name = "pydantic", specifier = ">=2.9,<3" },
+    { name = "pydantic", specifier = ">=2.9" },
     { name = "rfc8785", specifier = ">=0.1.4" },
-    { name = "ruamel-yaml", specifier = ">=0.18,<0.19" },
+    { name = "ruamel-yaml", specifier = ">=0.18" },
 ]
 
 [[package]]

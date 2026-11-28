@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """Artifacts: the manifest, where each one is, verifying and fetching them (MVP-V-013).
 
 Every artifact is checked against its sha256 each time the model is built (R-SEC-001); ``fetch``
@@ -19,7 +18,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ._wire import EnvironmentFailure
+from .wire import EnvironmentFailure
 
 __all__ = ["fetch", "load_manifest", "paths_of", "verify"]
 

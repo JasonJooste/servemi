@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel
 
-from servemi_spec._runtime.yamlconf import FieldPath
+from servemi_spec.yamlconf import FieldPath
 
 __all__ = ["path_exists", "string_mode"]
 

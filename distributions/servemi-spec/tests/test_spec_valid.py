@@ -11,7 +11,7 @@ from servemi_spec import (
     load_spec_yaml,
     spec_data,
 )
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def test_corpus_spec_is_valid(valid_path):

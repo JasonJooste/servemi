@@ -18,7 +18,7 @@ from servemi.errors import EXIT_ENVIRONMENT, EXIT_INVALID, ServemiError
 from servemi.packaging.testing import RESULT_FILE, check_run_config, locate_run
 from servemi_archive.layout import Archive, sha256_of
 from servemi_spec import is_development_source
-from servemi_spec._runtime.yamlconf import dump_yaml, load_yaml_file, to_plain
+from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 __all__ = ["Published", "download", "publish"]
 

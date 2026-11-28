@@ -6,29 +6,9 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal  # noqa: F401
 
 from pydantic import BaseModel, ConfigDict, Field
+from servemi_inference_runtime import PackageSettings
 
-from ._config import PackageSettings
-
-__all__ = [
-    "BATCHED",
-    "ENV_PREFIX",
-    "MODULE",
-    "PACKAGE",
-    "SPEC_NAME",
-    "STEPS",
-    "VERSION",
-    "WRAPPER",
-    "{{ wrapper }}Config",
-]
-
-PACKAGE = {{ package | tojson }}
-MODULE = {{ module | tojson }}
-VERSION = {{ version | tojson }}
-ENV_PREFIX = {{ env_prefix | tojson }}
-SPEC_NAME = {{ spec_name | tojson }}
-WRAPPER = {{ wrapper | tojson }}
-STEPS = {{ steps | tojson }}
-BATCHED = {{ batched }}
+__all__ = ["{{ wrapper }}Config"]
 
 
 class InferenceArgsConfig(BaseModel):
@@ -46,9 +26,9 @@ class InferenceArgsConfig(BaseModel):
 class {{ wrapper }}Config(PackageSettings):
     """The configuration of {{ package }}."""
 
-    package: str = PACKAGE
-    version: str = VERSION
-    env_prefix: str = ENV_PREFIX
+    package: str = {{ package | tojson }}
+    version: str = {{ version | tojson }}
+    env_prefix: str = {{ env_prefix | tojson }}
 {% if inference_args_required %}
     inference_args: InferenceArgsConfig
 {% else %}

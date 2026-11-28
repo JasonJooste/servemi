@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from pydantic_settings import CliPositionalArg, SettingsConfigDict
 
 from servemi.errors import EXIT_INVALID, ServemiError
-from servemi_spec._runtime.yamlconf import Level
+from servemi_spec.yamlconf import Level
 
 NEEDS_TERMINAL = "--interactive needs a terminal; run without -i for an automatic import"
 ARRIVES_IN_P3 = "interactive import arrives in P3"

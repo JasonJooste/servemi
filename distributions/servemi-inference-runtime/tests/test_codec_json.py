@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from servemi_codecs._runtime import codec_json
+from servemi_inference_runtime import codec_json
 
 
 class Row(BaseModel):

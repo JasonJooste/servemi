@@ -145,7 +145,7 @@ def test_a_number_is_a_zero_dimension_tensor():
     """A model that returns one number for a scalar output (a numpy float, say) is accepted."""
     import numpy as np
 
-    from servemi_package_python._runtime._wire_tensor import WireTensor
+    from servemi_inference_runtime.wire_tensor import WireTensor
 
     scalar = WireTensor("float64", ())
     assert scalar.validate(np.float64(2.5)).shape == ()

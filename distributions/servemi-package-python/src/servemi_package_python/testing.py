@@ -13,7 +13,7 @@ from pathlib import Path
 from servemi.errors import ServemiError
 from servemi.interfaces import TestOutcome
 from servemi.packaging.uv import run_uv
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["check_wheel"]
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 
 from servemi_spec import check_workspace
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def spec_of(workspace):

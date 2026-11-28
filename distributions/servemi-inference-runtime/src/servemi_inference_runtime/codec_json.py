@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The JSON codec: requests and responses are the models' own JSON (MVP-V-004, MVP-D-015).
 
 The generated models carry the wire form themselves, so decoding is ``model_validate_json`` and

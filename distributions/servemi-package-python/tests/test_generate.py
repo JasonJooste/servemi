@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from servemi_package_python.generate import all_dependencies, source_hash
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 CORPORA = ["knn-model", "echo-model", "minimal", "table-model"]
 RUFF_CONFIG = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml"
@@ -105,8 +105,6 @@ def test_the_layout_of_a_python_package(workspaces, generate):
         "src/knn_model/_schema.py",
         "src/knn_model/_settings.py",
         "src/knn_model/_manifest.json",
-        "src/knn_model/_yamlconf.py",
-        "src/knn_model/_codec_json.py",
         "src/knn_model/_model/__init__.py",
         "src/knn_model/_model/knn/model.py",
         "src/knn_model/_model/_servemi_steps.py",
@@ -125,17 +123,12 @@ def test_the_layout_of_a_python_package(workspaces, generate):
     assert package.is_dir()
 
 
-def test_runtime_files_are_copied_byte_for_byte_with_their_header(workspaces, generate):
-    import servemi_codecs
-    import servemi_spec
-
+def test_no_runtime_file_is_copied_into_the_package(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"))
-    package = package_dir(out, "knn-model")
-    yamlconf = Path(servemi_spec.__file__).parent / "_runtime" / "yamlconf.py"
-    codec = Path(servemi_codecs.__file__).parent / "_runtime" / "codec_json.py"
-    assert (package / "_yamlconf.py").read_bytes() == yamlconf.read_bytes()
-    assert (package / "_codec_json.py").read_bytes() == codec.read_bytes()
-    assert (package / "_yamlconf.py").read_text().startswith("# SPDX-License-Identifier: MIT-0\n")
+    names = {p.name for p in package_dir(out, "knn-model").iterdir()}
+    assert not names & {"_yamlconf.py", "_codec_json.py", "_wire.py", "_cli.py", "_wrapper.py", "_config.py"}
+    data = tomllib.loads((out / "pyproject.toml").read_text())
+    assert "servemi-inference-runtime>=0.1.0" in data["project"]["dependencies"]
 
 
 def test_rendered_files_carry_no_licence_header(workspaces, generate):
@@ -173,9 +166,9 @@ def test_pyproject(workspaces, generate):
     assert project["license"] == "MIT"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == all_dependencies(spec)
-    assert "numpy>=1.26" in project["dependencies"] and "pandera>=0.27.0" not in project["dependencies"]
+    assert project["dependencies"][-1] == "servemi-inference-runtime>=0.1.0"
     assert not any(d.startswith("numpydantic") for d in project["dependencies"])  # MVP-D-049
-    assert project["scripts"] == {"knn-model": "knn_model._cli:main"}
+    assert project["scripts"] == {"knn-model": "knn_model.__main__:main"}
     marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
     assert project["optional-dependencies"]["pinned"] == [
         f"numpy==2.5.5; {marker}",
@@ -187,12 +180,12 @@ def test_pyproject(workspaces, generate):
     assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/knn_model"]
 
 
-def test_a_table_model_depends_on_pandas_and_pandera(workspaces, generate):
+def test_the_runtime_library_is_the_only_requirement_the_io_adds(workspaces, generate):
+    """A table or tensor model needs no library of its own: the runtime's requirements cover them."""
     spec, _, out = generate(workspaces("table-model"))
     dependencies = tomllib.loads((out / "pyproject.toml").read_text())["project"]["dependencies"]
-    assert "pandas>=2.2.2" in dependencies and "pandera>=0.27.0" in dependencies
-    assert "numpy>=1.26" in dependencies  # this spec also has a tensor field
-    assert all_dependencies(spec) == dependencies
+    assert dependencies == [*spec.environment.dependencies, "servemi-inference-runtime>=0.1.0"]
+    assert not any(d.startswith(("numpy", "pandas", "pandera", "pydantic")) for d in dependencies[-1:])
 
 
 def test_schema_has_one_attribute_per_field(workspaces, generate):
@@ -256,9 +249,9 @@ def test_a_name_that_shadows_a_model_attribute_gets_an_alias(workspaces, generat
 def test_package_name_overrides_module_and_wrapper(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"), package={"name": "knn-two"})
     init = (out / "src" / "knn_two" / "__init__.py").read_text()
-    assert "class KnnTwo(Wrapper[KnnTwoConfig]):" in init
+    assert "class KnnTwo(Wrapper):" in init
     assert tomllib.loads((out / "pyproject.toml").read_text())["project"]["scripts"] == {
-        "knn-two": "knn_two._cli:main"
+        "knn-two": "knn_two.__main__:main"
     }
 
 

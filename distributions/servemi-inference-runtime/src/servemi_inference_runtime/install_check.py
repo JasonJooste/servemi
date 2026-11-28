@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """Accelerator build check (R-FUNC-INF-013): a CUDA build of torch is a warning in a CPU-only package."""
 
 from __future__ import annotations

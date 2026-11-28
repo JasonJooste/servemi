@@ -12,8 +12,8 @@ import pytest
 from servemi.interfaces import Sidecars
 from servemi.package_config import PACKAGE_CONFIG_MODELS
 from servemi_spec import SPEC_HEADER, check_workspace, make_integrity, validate_spec_data
-from servemi_spec._runtime.yamlconf import dump_yaml, load_yaml_file, to_plain
 from servemi_spec.models import is_file_ref
+from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 CORPUS = Path(__file__).parents[2] / "servemi-spec" / "tests" / "corpus" / "valid"
 ROOT = Path(__file__).parents[3]

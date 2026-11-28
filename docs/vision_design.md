@@ -1,10 +1,10 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.5  
+Version 0.6  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-27
+2026-11-28
 
 > **Status:** Vision baseline. This document is deliberately light: it fixes the general structure, the design principles and the decisions behind them. Field names, file layouts, module names and messages shown here are illustrative; each phase's design document fixes them ([CONTRIBUTING.md](../CONTRIBUTING.md#phase-documents)). Open questions are in the [SRS appendix](vision_requirements.md#appendix-a-open-questions).
 
@@ -34,6 +34,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself); V-002 (the runtime file also holds the level loader and the scope table). | 0.3 |
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-060 (call examples are on the callables). | 0.4 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-005 (generated packages don't depend on numpydantic; MVP-D-049). | 0.5 |
+| Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-003, D-004, D-007, D-008 and the vocabulary, design principle 2, V-006 and the distribution table (a generated package imports one runtime library, `servemi-inference-runtime`; MVP-D-050). | 0.6 |
 
 ## 1. Introduction
 
@@ -53,7 +54,7 @@ This document uses the [SRS glossary](vision_requirements.md#13-definitions-acro
 |------|------------|
 | MADR | Markdown Architectural Decision Records, the style of §4. |
 | ServeMI developer | Whoever works on ServeMI itself: the author and future contributors. Not an SRS user class; compare *repository maintainer* (SRS §2.4). |
-| Runtime files | ServeMI's own `.py` files (serve loop, artifact fetching, config loading, codecs) that are copied verbatim into every generated package (D-004). |
+| Inference runtime | `servemi-inference-runtime`: the library every generated Python package imports at run time (serve loop, artifact fetching, config loading, the wire adapters, the command line, codecs; D-003). |
 | Template | A Jinja source file with placeholders, rendered with spec values into a spec-dependent generated file (D-004). |
 
 ### 1.4 References
@@ -103,7 +104,7 @@ Section 2 lists stakeholder concerns, the viewpoints used and the design princip
 Every part of ServeMI follows these. A branch design that needs to break one changes the vision first ([CONTRIBUTING.md](../CONTRIBUTING.md#keeping-documents-aligned)).
 
 1. **The spec is the single, complete source of truth.** Packagers need nothing else about the model and apply no defaults of their own. Everything specific to one package is a package-config selection from what the spec declares (D-001, D-002).
-2. **Generate readable, standalone code.** A generated package depends on its model's own dependencies plus a few common libraries, never on ServeMI. Its code is plain Python a reader can follow without ServeMI (D-003, D-004).
+2. **Generate readable code on one small runtime.** A generated package depends on its model's own dependencies and one ServeMI library, `servemi-inference-runtime` (and the `servemi-spec` it needs), with broad version ranges. What depends on the spec is rendered into the package as plain Python; what is the same for every model is in the runtime (D-003, D-004).
 3. **Generated documents are output, never edited by hand.** The spec, the package config and the lock (unless the user supplies one with `--lock`) are written by ServeMI and checked by their integrity blocks or hashes. People change the inputs and run the command again (D-024, D-034).
 4. **Commands read inputs and write new outputs.** Every command reads files and writes files, with no hidden state. Nothing ServeMI writes ever overwrites one of its inputs: each import and each packaging run makes a new directory (D-026, D-045).
 5. **One configuration mechanism everywhere.** ServeMI and every generated package use pydantic-settings, one precedence order, one merge rule and one env-var naming scheme. Users learn it once (D-030).
@@ -136,7 +137,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
  └──────────────────────────────────────────────────────────────────────────────────┬──────┘
                                                                                     │ install
                                                                                     ▼ + fetch
- Model consumer ◀── CLI (JSON) · Python API · REST · ROS ◀── installed package (standalone)
+ Model consumer ◀── CLI (JSON) · Python API · REST · ROS ◀── installed package
 ```
 
 - **More information:** ServeMI is only present at packaging time. It never sits between the consumer and the model at run time (D-003). Docker images containerise the Python, deb, REST and ROS packages (D-040).
@@ -148,11 +149,11 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 
 | Distribution | Holds |
 |--------------|-------|
-| `servemi-spec` | The spec schema (pydantic models), validation, YAML and JSON (de)serialisation, the integrity check. Library only, apart from the strict YAML loader, the merge rule and level loader, and the table of configuration scopes, which are also copied into packages as one runtime file (MIT-0, MVP-D-002, MVP-D-029). |
+| `servemi-spec` | The spec schema (pydantic models), validation, YAML and JSON (de)serialisation, the integrity check. Library only, apart from the strict YAML loader, the merge rule and level loader, and the table of configuration scopes, which ServeMI's tools and the inference runtime both use (`servemi_spec.yamlconf`, MVP-D-002, MVP-D-029). |
 | `servemi` | The CLI; import (download, canonicalise, extract, merge, workspaces, suggested config); the pure-Python importer; `servemi package` and the package-config machinery; config migration (P6). |
 | `servemi-import-<src>` | One per other importer (mlflow, timm, onnx, cog, hf), with the steps-module templates it writes. |
-| `servemi-package-<packager>` | One per packager (python, deb, rest, ros, conda, onnx), each with its templates and the runtime files only its own packages need (e.g. the REST server's serve-session client). `servemi-package-python` carries the runtime files every Python package needs (MIT-0, D-008). |
-| `servemi-codecs` | The codecs, shared with the runtime files (R-REUSE-002). |
+| `servemi-package-<packager>` | One per packager (python, deb, rest, ros, conda, onnx), each with its templates and the files only its own packages need (e.g. the REST server's serve-session client; MIT-0, D-008). |
+| `servemi-inference-runtime` | What a generated Python package imports at run time (R-FUNC-PKG-002, D-003, MVP-D-050): configuration, wire format, command line, serve sessions, artifacts, codecs. Depends on `servemi-spec` and the libraries the wire adapters use; installed in the model's environment, so its ranges are open-topped (except the exact pin of `servemi-spec`, as for every ServeMI distribution, MVP-V-001). |
 | `servemi-docker` | The containerising tool (D-040). |
 | `servemi-archive` | The archive layout as a library, publishing into it, and one opinionated HTTP server (D-050). |
 | `servemi-bulk` | The bulk tooling (P2): packaging, testing, licence review and publishing of model libraries, and the dependency-range search (R-FUNC-REPO-001–003, R-FUNC-REPO-007). |
@@ -313,15 +314,14 @@ resnet50_imagenet_cu124/
 ├── pyproject.toml            # name, version, licence, ranges, the [pinned] and [test] extras
 ├── README.md                 # install commands, usage, model card
 ├── src/resnet50_imagenet_cu124/
-│   ├── __init__.py           # the package wrapper Resnet50Imagenet, its config class; Inputs, Params, Outputs (D-048)
+│   ├── __init__.py           # the package wrapper Resnet50Imagenet (typed predict, predict_batch), its config class; Inputs, Params, Outputs (D-048)
 │   ├── _model/               # the workspace's code/: user code and steps module, imports rewritten (D-029)
 │   ├── _schema.py            # pydantic IO models, single and batch forms, with docstrings (generated)
-│   ├── _pipeline.py          # decode → validate → preprocess → call → postprocess → encode
-│   ├── _config.py, _artifacts.py, _serve.py, codecs   # runtime files, copied verbatim (D-004)
+│   ├── _settings.py          # the config classes (generated)
 │   ├── _manifest             # artifact manifest: names, checksums, sources (D-049)
 │   ├── _examples/            # the spec's examples, for `test`
 │   ├── _servemi/             # embedded spec, package config, lock and both sidecars
-│   └── __main__.py           # predict | serve --stdio | fetch | test | --version
+│   └── __main__.py           # predict | serve --stdio | fetch | test | --version (the runtime's command line)
 └── tests/test_examples.py    # thin pytest wrapper around `test`
 ```
 
@@ -372,19 +372,20 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Outcome:** four scopes: the **spec** (what the model is, including its compatible environment), the **package config** (one package: mechanics, the target environment, the target archive), **runtime config** (how an installed package behaves) and **request parameters** (per call). Placement follows (b), CON-9's test: could two package configs for one spec set the field differently and both be right? If not, it belongs in the spec. The package config never overrides the spec; it selects from ranges and sets the spec declares (e.g. the target Python) through a dedicated field type (e.g. `Choice`), validated against the spec.
 - **Revisit:** (c) once there are other contributors.
 
-#### D-003 Generate standalone code instead of using runtime abstractions
+#### D-003 Generate the code that depends on the spec; keep the rest in one runtime library
 - **Context:** Deep abstraction layers make serving logic hard to follow. The requirement is R-FUNC-PKG-002; this records why.
 - **Options:** (a) a generic runtime that reads the spec; (b) fully generated, standalone code; (c) generated glue on a small, stable runtime library; (d) vendored copies of a runtime library.
 - **Outcome:** (b). A generated package depends only on its model's dependencies plus small, common libraries (pydantic, numpy…). Accepted cost: a ServeMI fix reaches a package only when it is regenerated, which bulk tooling automates anyway.
+  - **Revised in the MVP phase (MVP-D-050): (c).** Every package carried the same 1,400 statements of configuration, wire format, command line and artifact code, with the 6% that depends on the spec written beside them in a shape (a module passed as a value, a generic wrapper with a cast subclass) that made it hard to follow. A generated package now imports one library, `servemi-inference-runtime`, whose requirements have lower bounds and no upper ones so that it asks little of a model's environment, and the spec-dependent code (the IO classes, the typed `predict` and `predict_batch`, the settings) is rendered into the package. Options weighed: keep (b) and only render the wrapper; (c) with one library; (c) with a light core and extras for tensors and tables (rejected: conditional requirements for little gain). Accepted cost: a runtime release reaches an installed package by upgrading the library, so the API the generated code calls stays compatible, and the generated code names the first release that has it.
 
-#### D-004 Generated code: static runtime files plus Jinja glue, checked by ruff in CI
-- **Context:** Generated packages must be readable and deterministic, and carry their own runtime.
+#### D-004 Generated code: Jinja templates for what the spec decides, checked by ruff in CI
+- **Context:** Generated packages must be readable and deterministic (*at the time: and carry their own runtime; revised in MVP-D-050*).
 - **Options:** (a) static files plus Jinja for spec-dependent parts; (b) Jinja for everything; (c) AST/libcst codegen; (d) string building. Formatting: (i) run ruff at generation; (ii) ruff format only; (iii) none; (iv) none at generation, ruff-clean output enforced in CI.
-- **Outcome:** (a) + (iv). Runtime modules are ordinary, tested `.py` files copied verbatim; only spec-dependent files are templates. Generation never runs a formatter, so output depends only on ServeMI's code; CI runs a pinned ruff over the generated output of reference models. Copied user code is left as written and excluded from that check.
+- **Outcome:** (a) + (iv). Runtime modules are ordinary, tested `.py` files; only spec-dependent files are templates (*revised in MVP-D-050: the runtime modules are a library the package imports, no longer copied*). Generation never runs a formatter, so output depends only on ServeMI's code; CI runs a pinned ruff over the generated output of reference models. Copied user code is left as written and excluded from that check.
 
 #### D-005 pydantic, numpydantic and Pandera for the spec and IO schema
 - **Options:** pydantic with numpydantic and Pandera; attrs + cattrs; msgspec; JSON Schema as the primary source.
-- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for reading a model's tensor annotations (a generated package doesn't depend on it, MVP-D-049), `WireTensor` for tensors in generated code and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a dependency only of packages with a table field.
+- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for reading a model's tensor annotations (a generated package doesn't depend on it, MVP-D-049), `WireTensor` for tensors in generated code and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a requirement of the runtime (MVP-D-050).
 
 #### D-006 No plugin interface; independent packagers work from the spec
 - **Context:** A public plugin contract is a stability promise one developer has to keep (CON-5), and separate distributions need to be found from the MVP on.
@@ -394,13 +395,13 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-007 One monorepo with a thin core
 - **Options:** (a) monorepo, fat core; (b) monorepo, thin core; (c) a repo per distribution.
-- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-codecs`, `servemi`, one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
-  - **Revised in the MVP phase (MVP-D-002):** runtime files live with what uses them: the strict YAML loader and merge rule in `servemi-spec` (ServeMI needs them without any packager), the codecs in `servemi-codecs`, the files every Python package needs in `servemi-package-python`, and a packager's own (the REST session client) in that packager. Options weighed: everything in `servemi-package-python` with `servemi` depending on it; two copies kept in sync; this split. V-002 records it.
+- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-inference-runtime`, `servemi`, one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
+  - **Revised in the MVP phase (MVP-D-002, MVP-D-050):** the strict YAML loader and merge rule live in `servemi-spec` (ServeMI needs them without any packager), everything a generated Python package imports lives in `servemi-inference-runtime` (which depends on `servemi-spec` for the loader and so adds no ServeMI tool to a model's environment), and a packager's own files (the REST session client) in that packager. Options weighed: everything in `servemi-package-python` with `servemi` depending on it; two copies kept in sync; the loader in the runtime with `servemi-spec` depending on it (rejected: it would put numpy and pandas in ServeMI's own install); this split. V-002 records it.
 
-#### D-008 MIT, with MIT-0 for everything copied into packages
-- **Context:** A generated package should carry only the licence in its spec, but its runtime files are ServeMI's own source copied verbatim (D-004).
+#### D-008 MIT, with MIT-0 for everything written into packages
+- **Context:** A generated package should carry only the licence in its spec, but the templates (and the REST app and the MLflow steps module) are ServeMI's own text written into it (D-004).
 - **Options:** (a) the copied files (runtime modules, templates) MIT-0 at source, the rest MIT; (b) all of ServeMI MIT-0; (c) everything MIT, and packages carry ServeMI's notice; (d) MIT plus a custom output exception.
-- **Outcome:** (a). Everything ServeMI writes into a package is MIT-0, which needs no notice. The copied files carry SPDX `MIT-0` headers, a CI check enforces them, and CONTRIBUTING.md says contributions to them are MIT-0 (R-COMP-001).
+- **Outcome:** (a). Everything ServeMI writes into a package is MIT-0, which needs no notice. The runtime library, which a package imports and doesn't contain, is MIT (*revised in MVP-D-050; its modules were MIT-0 files copied into every package*). The files written into packages carry SPDX `MIT-0` headers, a CI check enforces them, and CONTRIBUTING.md says contributions to them are MIT-0 (R-COMP-001).
 
 ### Vocabulary
 
@@ -438,7 +439,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 #### D-015 Tables are typed with Pandera and sent as lists of rows
 - **Context:** Most MLflow pyfunc signatures are ColSpec (DataFrame inputs), so the MVP needs the table kind, and pandas has no column type syntax of its own.
 - **Options:** for typing: (a) Pandera's `DataFrame[Schema]`; (b) our own `Annotated[pd.DataFrame, Row]` convention; (c) no extraction, columns from config; (d) only sources' own schemas. For the MVP: limit MLflow import to TensorSpec; map ColSpec to a python-kind list of records; the full table kind. For JSON: (i) a list of row objects; (ii) a column dict; (iii) MLflow's `dataframe_split`; (iv) rows, with columns also accepted on input.
-- **Outcome:** the full table kind in the MVP, typed with (a), the counterpart to numpydantic, and sent as (i): `[{"age": 31, "city": "Oslo"}, …]`, one object for a single item. Import reads column names, scalar types and whitelisted bounds, and fails on anything the kind can't express. Pandera is a dependency only of packages with a table field. MLflow signatures fill columns too (d). One pinned JSON form; column layouts and size optimisations are for later binary codecs (Arrow, Parquet).
+- **Outcome:** the full table kind in the MVP, typed with (a), the counterpart to numpydantic, and sent as (i): `[{"age": 31, "city": "Oslo"}, …]`, one object for a single item. Import reads column names, scalar types and whitelisted bounds, and fails on anything the kind can't express. Pandera is a requirement of the runtime (MVP-D-050). MLflow signatures fill columns too (d). One pinned JSON form; column layouts and size optimisations are for later binary codecs (Arrow, Parquet).
 - **To verify in the MVP phase:** Pandera's current class syntax, pydantic integration and dependency weight. **Revisit:** if it proves too heavy; (b) is the fallback.
   - **Revised in the MVP phase (MVP-D-015):** the MVP depends on Pandera with no fallback kept ready; if it fails the check, the table kind is decided again rather than switching to (b).
 

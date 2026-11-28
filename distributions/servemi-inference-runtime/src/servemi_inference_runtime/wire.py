@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The wire format's shared parts (MVP-V-012): errors with their codes, and JSON text.
 
 Every failure a request can have is a :class:`WireError`; its ``code`` and ``exit_code`` are the

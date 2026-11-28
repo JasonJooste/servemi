@@ -9,12 +9,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import servemi_spec._runtime.yamlconf as yamlconf
 from servemi.settings import setting_rows, settings_reference
-
-# a generated package gets its own copy of ``_yamlconf``; here the one it is copied from stands in
-sys.modules["servemi_package_python._runtime._yamlconf"] = yamlconf
-from servemi_package_python._runtime._config import PackageSettings  # noqa: E402
+from servemi_inference_runtime.config import PackageSettings
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {"docs/guide/reference/settings.md": "settings_page"}

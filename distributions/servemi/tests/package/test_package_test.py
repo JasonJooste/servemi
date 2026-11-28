@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 
 from servemi.interfaces import TestOutcome
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def packaged(run, capsys, imported):

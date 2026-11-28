@@ -10,11 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from servemi_spec._runtime.yamlconf import YamlError, load_yaml, to_plain
 from servemi_spec.errors import SpecError
 from servemi_spec.integrity import check_integrity, sha256_file
 from servemi_spec.models import BUNDLED_FILE_MAX, BUNDLED_TOTAL_MAX, FileArtifact, Spec, is_file_ref
 from servemi_spec.serialise import validate_spec_data
+from servemi_spec.yamlconf import YamlError, load_yaml, to_plain
 
 __all__ = ["BUNDLED_HINT", "SPEC_FILE", "check_workspace", "example_files"]
 

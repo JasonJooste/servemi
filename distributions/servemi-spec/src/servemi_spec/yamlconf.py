@@ -1,7 +1,6 @@
-# SPDX-License-Identifier: MIT-0
 """Strict YAML 1.2 reading and writing for specs and configuration files (MVP-D-003).
 
-The same file is used by ServeMI and copied into every generated package, so it imports only the
+ServeMI and every generated package read their configuration with it, so it imports only the
 standard library and ruamel.yaml. Reading is strict:
 
 * YAML 1.2 core schema: ``yes``/``no`` are strings, ``1e-2`` is a float, and there are no

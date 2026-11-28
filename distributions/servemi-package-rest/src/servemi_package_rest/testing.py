@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Any
 
 from servemi.interfaces import TestOutcome
-from servemi_package_deb.testing import IMAGE, container_runtime
-from servemi_package_python._runtime import _testing
-from servemi_package_python._runtime._wire import dumps, loads
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_inference_runtime import testing as _testing
+from servemi_inference_runtime.wire import dumps, loads
+from servemi_package_deb.testing import IMAGE, container_runtime, find_links_mounts
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["check_rest_deb", "is_rest_deb"]
 
@@ -86,7 +86,7 @@ def check_rest_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) 
     wheels = sorted(dist.glob("*.whl"))
     if len(models) != 1 or len(wheels) != 1:
         return TestOutcome("not-tested", f"needs the model's deb and wheel beside {deb.name} in its dist/")
-    mounts = ["-v", f"{dist}:/dist:ro"]
+    mounts = ["-v", f"{dist}:/dist:ro", *find_links_mounts()]
     sources = ""
     if artifact_cache is not None and (artifact_cache / "artifacts").is_dir():
         mounts += ["-v", f"{(artifact_cache / 'artifacts').resolve()}:/servemi-artifacts:ro"]

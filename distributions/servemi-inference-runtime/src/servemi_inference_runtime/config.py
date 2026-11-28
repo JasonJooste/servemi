@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """A generated package's settings (MVP-V-006): levels, the merge rule and unknown names.
 
 The levels, lowest first, are the defaults, the config files read automatically
@@ -23,8 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from ._wire import EnvironmentFailure, errors_from_validation
-from ._yamlconf import (
+from servemi_spec.yamlconf import (
     Assignment,
     Level,
     LevelError,
@@ -38,6 +36,8 @@ from ._yamlconf import (
     merge_levels,
     to_plain,
 )
+
+from .wire import EnvironmentFailure, errors_from_validation
 
 __all__ = [
     "EnvSettings",

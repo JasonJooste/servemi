@@ -13,7 +13,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from servemi_spec._runtime.yamlconf import FieldPath, Merged, dump_yaml
+from servemi_spec.yamlconf import FieldPath, Merged, dump_yaml
 
 __all__ = ["HEADER_PREFIX", "SuggestedConfig", "is_suggested_config", "render"]
 

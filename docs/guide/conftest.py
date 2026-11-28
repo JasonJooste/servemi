@@ -29,7 +29,7 @@ from sybil.parsers.markdown import PythonCodeBlockParser, SkipParser
 from sybil.parsers.markdown.lexers import FencedCodeBlockLexer
 
 from servemi_spec import export_json_schema, validate_spec_data
-from servemi_spec._runtime.yamlconf import load_yaml, to_plain
+from servemi_spec.yamlconf import load_yaml, to_plain
 
 MODEL = '''\
 from pydantic import BaseModel

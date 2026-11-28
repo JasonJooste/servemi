@@ -3,11 +3,30 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from pathlib import Path
+from typing import Any, Self
 
+from servemi_inference_runtime import (
+    PackageInfo,
+    Wrapper,
+    check_type,
+{% if batched %}
+    first_of_batch,
+{% else %}
+    join_items,
+{% endif %}
+    parameters_or_default,
+    require_items,
+{% if batched %}
+    single_as_batch,
+{% else %}
+    split_batch,
+{% endif %}
+)
+
+from . import _schema
 from ._schema import Inputs, InputsBatch, Outputs, OutputsBatch, Params
 from ._settings import {{ wrapper }}Config
-from ._wrapper import Wrapper
 
 __version__ = {{ version | tojson }}
 __all__ = [
@@ -21,24 +40,50 @@ __all__ = [
 ]
 
 
-class {{ wrapper }}(Wrapper[{{ wrapper }}Config]):
+class {{ wrapper }}(Wrapper):
     """{{ docs["wrapper"] | docstring }}
     """
 
-    config_class = {{ wrapper }}Config
+    info = PackageInfo(
+        name={{ package | tojson }},
+        module={{ module | tojson }},
+        version={{ version | tojson }},
+        env_prefix={{ env_prefix | tojson }},
+        steps={{ steps | tojson }},
+        directory=Path(__file__).resolve().parent,
+        schema=_schema,
+        config_class={{ wrapper }}Config,
+    )
+    config: {{ wrapper }}Config
 
     @classmethod
-    def from_env(cls, **fields: Any) -> {{ wrapper }}:
+    def from_env(cls, **fields: Any) -> Self:
         """{{ docs["from_env"] | docstring(8) }}
         """
-        return cast("{{ wrapper }}", super().from_env(**fields))
+        return super().from_env(**fields)
 
     def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs:
         """{{ docs["predict"] | docstring(8) }}
         """
-        return cast(Outputs, super().predict(inputs, parameters))
+        check_type(inputs, Inputs, "predict")
+        params = parameters_or_default(parameters, Params)
+{% if batched %}
+        result = self._run(single_as_batch(inputs, InputsBatch), params, OutputsBatch)
+        return first_of_batch(result, Outputs)
+{% else %}
+        return self._run(inputs, params, Outputs)
+{% endif %}
 
     def predict_batch(self, inputs: InputsBatch, parameters: Params | None = None) -> OutputsBatch:
         """{{ docs["predict_batch"] | docstring(8) }}
         """
-        return cast(OutputsBatch, super().predict_batch(inputs, parameters))
+        check_type(inputs, InputsBatch, "predict_batch")
+        params = parameters_or_default(parameters, Params)
+{% if batched %}
+        require_items(inputs)
+        return self._run(inputs, params, OutputsBatch)
+{% else %}
+        require_items(inputs)
+        items = [self._run(item, params, Outputs) for item in split_batch(inputs, Inputs)]
+        return join_items(items, OutputsBatch)
+{% endif %}

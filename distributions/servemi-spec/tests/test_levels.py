@@ -2,7 +2,7 @@
 
 import pytest
 
-from servemi_spec._runtime.yamlconf import (
+from servemi_spec.yamlconf import (
     Assignment,
     Level,
     LevelError,

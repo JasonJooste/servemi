@@ -39,7 +39,9 @@ from servemi.importing.workspace import (
 from servemi.interfaces import ArtifactCache, Extraction, Source
 from servemi.settings import ServemiSettings
 from servemi_spec import Spec, check_workspace, make_integrity, spec_data
-from servemi_spec._runtime.yamlconf import (
+from servemi_spec.names import ENVIRONMENT_NAME_MAX, KEBAB_NAME, METADATA_NAME_MAX
+from servemi_spec.workspace import SPEC_FILE
+from servemi_spec.yamlconf import (
     Assignment,
     FieldPath,
     Level,
@@ -51,8 +53,6 @@ from servemi_spec._runtime.yamlconf import (
     merge_levels,
     to_plain,
 )
-from servemi_spec.names import ENVIRONMENT_NAME_MAX, KEBAB_NAME, METADATA_NAME_MAX
-from servemi_spec.workspace import SPEC_FILE
 
 log = logging.getLogger("servemi")
 

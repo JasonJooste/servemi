@@ -16,7 +16,7 @@ from packaging.utils import canonicalize_name
 from servemi.config.documents import load_config_files, spec_document
 from servemi.settings import user_config_dir
 from servemi_spec import INDEX_TABLE, SPEC_VERSION
-from servemi_spec._runtime.yamlconf import Assignment, FieldPath, Level, Merged
+from servemi_spec.yamlconf import Assignment, FieldPath, Level, Merged
 
 __all__ = ["field_defaults", "late_defaults", "user_defaults_level"]
 

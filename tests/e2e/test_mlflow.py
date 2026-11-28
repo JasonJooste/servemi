@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 REFERENCE = Path(__file__).parents[1] / "reference" / "mlflow"
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from servemi_spec import spec_hash
-from servemi_spec._runtime.yamlconf import dump_yaml
+from servemi_spec.yamlconf import dump_yaml
 
 DATA = b"model weights"
 DIGEST = hashlib.sha256(DATA).hexdigest()
@@ -73,7 +73,7 @@ def make_deb(make_run):
     import shutil
     import subprocess
 
-    from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+    from servemi_spec.yamlconf import load_yaml_file, to_plain
 
     if shutil.which("dpkg-deb") is None:
         pytest.skip("dpkg-deb is not installed")

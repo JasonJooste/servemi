@@ -22,7 +22,7 @@ from servemi.interfaces import ArtifactCache, Extraction, Source
 from servemi_import_mlflow.signature import IoRead, read_signature
 from servemi_import_mlflow.sources import MlflowSource, resolve
 from servemi_spec import Spec, sha256_file
-from servemi_spec._runtime.yamlconf import Assignment, assignments_from_mapping
+from servemi_spec.yamlconf import Assignment, assignments_from_mapping
 
 __all__ = ["IMPORTER", "MlflowImporter"]
 

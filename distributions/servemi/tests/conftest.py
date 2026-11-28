@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from servemi.cli import main
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 SPEC_CORPUS = Path(__file__).parents[2] / "servemi-spec" / "tests" / "corpus" / "valid"
 

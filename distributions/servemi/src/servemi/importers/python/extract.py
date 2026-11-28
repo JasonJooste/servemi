@@ -18,9 +18,9 @@ from servemi.importers.python.venv import imported_modules, read_venv
 from servemi.importing.example_facts import Fact, PythonFact, TensorFact, observe, schema_from_value
 from servemi.importing.example_facts import Unreadable as UnreadableFact
 from servemi.interfaces import Extraction
-from servemi_spec._runtime.yamlconf import Assignment, FieldPath, assignments_from_mapping
 from servemi_spec.integrity import sha256_file
 from servemi_spec.names import ENTRY as ENTRY_PATTERN
+from servemi_spec.yamlconf import Assignment, FieldPath, assignments_from_mapping
 
 __all__ = ["CallShape", "extract", "griffe_version"]
 

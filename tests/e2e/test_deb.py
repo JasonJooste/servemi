@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from servemi_package_deb.testing import IMAGE, container_runtime
+from servemi_package_deb.testing import IMAGE, container_runtime, find_links_mounts
 
 PACKAGE_CONFIG = """\
 deb:
@@ -62,7 +62,18 @@ def test_a_deb_installs_runs_reinstalls_and_purges_cleanly(work):
     (dist / "request.json").write_text('{"inputs": {"text": "hi"}, "parameters": {}}')
     runtime = container_runtime()
     result = subprocess.run(
-        [runtime, "run", "--rm", "-v", f"{dist}:/dist:ro", IMAGE, "sh", "-c", LIFECYCLE],
+        [
+            runtime,
+            "run",
+            "--rm",
+            "-v",
+            f"{dist}:/dist:ro",
+            *find_links_mounts(work.env),
+            IMAGE,
+            "sh",
+            "-c",
+            LIFECYCLE,
+        ],
         capture_output=True,
         text=True,
         check=False,
