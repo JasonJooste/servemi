@@ -386,7 +386,7 @@ Each feature adds the per-requirement rows to the table below as its tests land:
 | R-FUNC-SPEC-008, R-INT-010 | `test_spec_invalid.py` (`python-*`, `dependency-*`, `index-*`, `device-*`, `system-*`), `test_rules.py` | passing |
 | R-FUNC-SPEC-009 | `test_spec_invalid.py` (`artifact-*`, `bundled-*`, `group-*`), `test_integrity.py` (bundled files, the caps), `test_rules.py` (development sources) | passing |
 | R-FUNC-SPEC-010 | `test_spec_invalid.py` (`code-*`), `import_/test_pipeline.py` (`artifact_paths` names against the artifacts: a missing one is a gap, an extra one fails naming it) | passing |
-| R-FUNC-SPEC-011, -020 | `test_spec_invalid.py` (`metadata-*`, `environment-name-*`, `description-too-long`), `test_rules.py` | passing |
+| R-FUNC-SPEC-011, -020 | `test_spec_invalid.py` (`metadata-*`, `environment-name-*`, `description-too-long`), `test_rules.py`; `test_python_shapes.py` (an undescribed output is `null`, logged as a default and warned about) | passing |
 | R-FUNC-SPEC-012 | `test_spec_invalid.py` (`example-*`), `test_integrity.py` (an example file over the cap), `import_/test_pipeline.py` (an example file over the cap fails import with the hint; checksums filled in, and a stated one that disagrees fails) | passing |
 | R-FUNC-SPEC-014, -015 | `test_spec_invalid.py` (`tensor-*`, `table-*`, `example-tensor-*`, `example-table-*`); bounds at request time are in feature 6 | passing (part) |
 | R-FUNC-SPEC-016 | `test_pykind.py` (every keyword outside the list is rejected; the round trip of every python-kind schema in the corpus and of each form) | passing |
