@@ -39,7 +39,12 @@ def test_extracted_facts_land_in_the_spec(knn, capsys, latest, run):
     run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
     spec = spec_of(latest(knn["work"]))
     assert spec["model"]["code"] == {"dir": "code", "entry": "knn.model:KnnModel", "steps": "_servemi_steps"}
-    assert spec["io"]["inputs"]["features"] == {"kind": "tensor", "dtype": "float32", "shape": [4]}
+    assert spec["io"]["inputs"]["features"] == {
+        "kind": "tensor",
+        "dtype": "float32",
+        "shape": [4],
+        "description": None,
+    }
     assert spec["io"]["parameters"]["top_k"] == {"type": "integer", "minimum": 1, "default": 3}
     assert spec["io"]["outputs"]["predictions"]["schema"]["items"] == {"$ref": "#/$defs/Neighbour"}
     assert spec["$defs"]["Neighbour"]["properties"]["distance"] == {"type": "number", "minimum": 0}

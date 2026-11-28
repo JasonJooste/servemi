@@ -114,6 +114,8 @@ def late_defaults(merged: Merged) -> list[tuple[FieldPath, Any, str]]:
         if not isinstance(fields, dict):
             continue
         for name, field in fields.items():
+            if isinstance(field, dict) and "description" not in field:
+                apply(("io", section, name, "description"), field, "description", None, "no description")
             columns = (
                 field.get("columns") if isinstance(field, dict) and field.get("kind") == "table" else None
             )

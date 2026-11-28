@@ -406,6 +406,11 @@ def _report_defaults(merged: Merged, applied: Mapping[FieldPath, tuple[Any, str]
     for path, origin in merged.origins.items():
         if origin == "default" and path in applied:
             value, reason = applied[path]
+            if (
+                path[0] == "io" and path[-1] == "description" and len(path) == 4
+            ):  # MVP-D-048: say it, don't log it
+                log.warning(f"{format_path(path[:-1])}: no description (set {format_path(path)})")
+                continue
             log.info(f"default: {format_path(path)} = {_flow(value)} ({reason})")
 
 
