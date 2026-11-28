@@ -22,7 +22,7 @@ from servemi_spec import Spec
 __all__ = ["REST_DEPENDENCIES", "build_deb", "rest_dependencies", "write_rest_tree"]
 
 HERE = Path(__file__).parent
-REST_DEPENDENCIES = ("fastapi>=0.115,<1", "uvicorn>=0.32,<1")
+REST_DEPENDENCIES = ("fastapi>=0.115", "uvicorn>=0.32")
 INTERFACES = (
     "Supported interface: HTTP (POST /predict and /predict_batch, GET /health and /metadata), on\n"
     "127.0.0.1:8000 unless configured. There is no authentication. The service is installed but\n"

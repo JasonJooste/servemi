@@ -45,12 +45,12 @@ __all__ = ["generate_source", "module_name", "runtime_dependencies", "source_has
 
 #: Runtime dependencies every package has, beyond the spec's (MVP-V-008).
 BASE_DEPENDENCIES = (
-    "pydantic>=2.9,<3",
-    "pydantic-settings>=2.6,<3",
-    "ruamel.yaml>=0.18,<0.19",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "ruamel.yaml>=0.18",
 )
 TENSOR_DEPENDENCIES = ("numpy>=1.26",)
-TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.24,<1")
+TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.24")
 
 #: Runtime files copied byte for byte, by the name they get in the package: (name, source module, file).
 RUNTIME_FILES = (
