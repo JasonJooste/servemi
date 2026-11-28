@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.4  
+Version 0.5  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-11-27
@@ -33,6 +33,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself); V-002 (the runtime file also holds the level loader and the scope table). | 0.3 |
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-060 (call examples are on the callables). | 0.4 |
+| Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-005 (generated packages don't depend on numpydantic; MVP-D-049). | 0.5 |
 
 ## 1. Introduction
 
@@ -383,7 +384,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-005 pydantic, numpydantic and Pandera for the spec and IO schema
 - **Options:** pydantic with numpydantic and Pandera; attrs + cattrs; msgspec; JSON Schema as the primary source.
-- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for tensors and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a dependency only of packages with a table field.
+- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for reading a model's tensor annotations (a generated package doesn't depend on it, MVP-D-049), `WireTensor` for tensors in generated code and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a dependency only of packages with a table field.
 
 #### D-006 No plugin interface; independent packagers work from the spec
 - **Context:** A public plugin contract is a stability promise one developer has to keep (CON-5), and separate distributions need to be found from the MVP on.

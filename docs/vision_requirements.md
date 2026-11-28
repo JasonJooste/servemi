@@ -1,7 +1,7 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.8  
+Version 0.9  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-11-27
@@ -46,6 +46,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-IMP-026 (P3: one entry per key in the suggested config, and a review of how it is built). | 0.6 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-IMP-027 (P3: automatic detection of the model's virtual environment). | 0.7 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-SPEC-020 (an undescribed input or output is an explicit `null` and a warning); R-FUNC-SPEC-021 and R-FUNC-IMP-028 (P3: a comment on every spec entry, and hints for empty optional fields in the suggested config). | 0.8 |
+| Jason Jooste | 2026-11-28 | Revised in the MVP phase: CON-4 and A2 (numpydantic is read by import, and generated packages don't depend on it; vision D-005, MVP-D-049). | 0.9 |
 
 ## 1. Introduction
 
@@ -166,7 +167,7 @@ Only documents that a requirement or constraint relies on are listed (D-055).
 | Reference | Relied on by | Location |
 |-----------|--------------|----------|
 | pydantic, pydantic-settings | CON-4, R-FUNC-CFG-002, R-FUNC-IMP-010 | <https://github.com/pydantic/pydantic>, <https://github.com/pydantic/pydantic-settings> |
-| numpydantic | R-FUNC-IMP-004, R-FUNC-IMP-019, A2 | <https://github.com/p2p-ld/numpydantic> |
+| numpydantic | R-FUNC-IMP-004, R-FUNC-IMP-019, A2 (read by import; generated packages don't depend on it, MVP-D-049) | <https://github.com/p2p-ld/numpydantic> |
 | Pandera | R-FUNC-SPEC-015, R-FUNC-IMP-019, A2 | <https://github.com/unionai-oss/pandera> |
 | uv | R-FUNC-PKG-005, R-FUNC-PKG-007, R-FUNC-PKG-015, R-FUNC-REPO-007 | <https://github.com/astral-sh/uv> |
 | ruff | R-FUNC-PKG-002 | <https://github.com/astral-sh/ruff> |
@@ -226,7 +227,7 @@ Ownership: Jason Jooste, the sole developer. No SLAs.
 | CON-1 | ServeMI itself shall be implemented in Python. | Mandatory, internal |
 | CON-2 | ServeMI shall be released under the MIT licence, apart from the files it copies into generated packages (R-COMP-001). | Mandatory, internal |
 | CON-3 | The project shall prioritise clarity and coverage over serving performance. | Mandatory, internal |
-| CON-4 | pydantic (v2) is the schema and config foundation everywhere: the spec models, the IO kinds (with numpydantic for tensors and Pandera for tables), generated IO schemas, and settings (pydantic-settings) in ServeMI and in generated packages. | Mandatory, internal |
+| CON-4 | pydantic (v2) is the schema and config foundation everywhere: the spec models, the IO kinds (with numpydantic, where a model uses it, for tensor annotations, and Pandera for tables), generated IO schemas, and settings (pydantic-settings) in ServeMI and in generated packages. | Mandatory, internal |
 | CON-5 | The project is maintained by one person in their spare time. Scope per phase must fit that. | Mandatory, organisational |
 | CON-6 | ServeMI publishes generated model packages to its own repositories on free or cheap hosting, never to public community indexes (PyPI, conda-forge), which are not meant for hundreds of generated packages. ServeMI itself is on PyPI. Container images may go to a public registry (Docker Hub). Storage and bandwidth for a small operation are limited, so large artifacts are never bundled in Python or deb packages (R-FUNC-INF-007); only small files under the bundled size cap are (R-FUNC-SPEC-009). Images include weights (R-FUNC-PKG-008), and the archive mirrors artifacts (R-FUNC-REPO-006). | Mandatory, organisational |
 | CON-7 | Robotics is a key use case. Once installed, generated packages must run with **no network access** (R-REL-003). | Mandatory, external |
@@ -250,7 +251,7 @@ Ownership: Jason Jooste, the sole developer. No SLAs.
 | # | Assumption / dependency | Impact if false |
 |---|------------------------|-----------------|
 | A1 | Most prototyping-grade models can be described by a finite, declarative spec plus their own code and a small steps module. | The spec turns into a programming language. Scope creep. |
-| A2 | pydantic, numpydantic and Pandera stay maintained and expressive enough for tensor shapes and dtypes and for table columns. | We would need our own schema layer. |
+| A2 | pydantic stays maintained, and so do Pandera for table columns and (for importing a model's annotations) numpydantic for tensor shapes and dtypes. | We would need our own schema layer. |
 | A3 | Model consumers either run Linux (x86_64/arm64), including robots and containers, or have Docker available to run Linux images (R-FUNC-PKG-008). | Users without Linux or Docker can't use the packages (CON-8). |
 | A4 | A static index on a free host (GitHub Pages or similar) can serve a large number of small packages (code plus bundled files), and cheap object storage can hold the archive mirror (D-049). | We fall back to cheap object storage for the packages too, and accept a small cost. |
 | A5 | Upstream artifact hosts (HF Hub, project URLs) keep serving the files we reference. | Sources the user adds come first anyway (R-FUNC-INF-014). After upstream, `fetch` falls back to the archive's mirror, or takes a local copy (R-FUNC-INF-011). Checksums detect changed files. |

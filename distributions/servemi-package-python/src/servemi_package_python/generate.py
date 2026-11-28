@@ -49,7 +49,7 @@ BASE_DEPENDENCIES = (
     "pydantic-settings>=2.6,<3",
     "ruamel.yaml>=0.18,<0.19",
 )
-TENSOR_DEPENDENCIES = ("numpy>=1.26", "numpydantic>=1.6,<2")
+TENSOR_DEPENDENCIES = ("numpy>=1.26",)
 TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.24,<1")
 
 #: Runtime files copied byte for byte, by the name they get in the package: (name, source module, file).

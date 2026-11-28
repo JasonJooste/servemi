@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT-0
 """The tensor field's wire adapter (MVP-D-015): ``{"dtype", "shape", "data"}`` <-> ``numpy.ndarray``.
 
-``WireTensor`` is the metadata of a generated field, ``Annotated[NDArray[...], WireTensor(...)]``.
+``WireTensor`` is the metadata of a generated field, ``Annotated[np.ndarray, WireTensor(...)]``.
 It checks the dtype, the rank and each dimension's bounds (naming the dimension), and writes the
 array back in the wire form.
 """

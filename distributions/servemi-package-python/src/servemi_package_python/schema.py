@@ -20,7 +20,6 @@ from servemi_spec.models import Dimension, PythonField, TableField, TensorField
 
 __all__ = ["SchemaContext", "pascal_case", "schema_context"]
 
-_NUMPY = {"bool": "np.bool_"}
 lit = pykind._lit
 
 
@@ -68,14 +67,13 @@ def _dim(dim: Any) -> Any:
     return str(dim)
 
 
-def _tensor(field: TensorField, batch: bool, shape_alias: str) -> Any:
-    dtype = _NUMPY.get(field.dtype, f"np.{field.dtype}")
+def _tensor(field: TensorField, batch: bool) -> Any:
+    """``Annotated[np.ndarray, WireTensor(...)]``: ``WireTensor`` holds the dtype, shape and checks."""
     dims = fmt.Bracketed("", tuple(_dim(d) for d in field.shape), "(", ")", one_tuple=len(field.shape) == 1)
     arguments: list[Any] = [lit(field.dtype), dims, f"batch={batch}"]
     if field.description:
         arguments.append(f"description={lit(field.description)}")
-    array = fmt.subscript("NDArray", shape_alias, dtype)
-    return fmt.subscript("Annotated", array, fmt.call("WireTensor", *arguments))
+    return fmt.subscript("Annotated", "np.ndarray", fmt.call("WireTensor", *arguments))
 
 
 def _table(field: TableField, batch: bool) -> Any:
@@ -95,15 +93,7 @@ def _io_attributes(model: str, fields: dict[str, Any], batch: bool, aliases: lis
         if isinstance(field, (TensorField, TableField)):
             alias = f"_{model}{pascal_case(name)}"
             if isinstance(field, TensorField):
-                # the shape string stays outside ``Annotated``: pyflakes reads it there as a forward reference
-                shape = [
-                    *(["*"] if batch else []),
-                    *("*" if isinstance(d, Dimension) else str(d) for d in field.shape),
-                ]
-                # numpydantic has no zero-dimension shape: a scalar tensor is any array here, and
-                # ``WireTensor`` checks its rank
-                aliases.append(f"{alias}Shape = " + (f"Shape[{lit(', '.join(shape))}]" if shape else "Any"))
-                node = _tensor(field, batch, f"{alias}Shape")
+                node = _tensor(field, batch)
             else:
                 node = _table(field, batch)
             aliases.append(fmt.layout(f"{alias} = ", node, 0))
@@ -149,7 +139,7 @@ def _imports(body: str, tensor: bool, table: bool, wire_bytes: bool = False) -> 
     lines += standard + ([""] if standard else [])
     third = []
     if tensor:
-        third += ["import numpy as np", "from numpydantic import NDArray, Shape"]
+        third += ["import numpy as np"]
     if table:
         third.append("import pandas as pd")
     third.append(f"from pydantic import {', '.join(n for n in _PYDANTIC if used(n))}")

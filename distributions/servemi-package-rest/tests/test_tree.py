@@ -30,7 +30,7 @@ def test_the_server_has_its_own_lock_without_the_models_dependencies(workspaces,
     assert "fastapi>=0.115,<1" in server.dependencies and "uvicorn>=0.32,<1" in server.dependencies
     assert not set(spec.environment.dependencies) & set(server.dependencies)
     assert list(server.dependencies) == rest_dependencies(spec)
-    assert any(d.startswith("numpydantic") for d in server.dependencies)  # the IO of this model is tensors
+    assert not any(d.startswith("numpydantic") for d in server.dependencies)
 
 
 def test_the_tree_holds_the_app_the_lock_and_a_disabled_service(workspaces, generate_rest):
