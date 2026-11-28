@@ -260,7 +260,9 @@ def run_import(request: ImportRequest) -> int:
     _report_environment(merged)
     _report_defaults(merged, applied)
 
-    copies, file_errors = resolve_files(merged.data, source.root, (settings.specs_dir,))
+    copies, file_errors = resolve_files(
+        merged.data, source.root, (settings.specs_dir,), [p.resolve().parent for p in request.config]
+    )
     spec, outcome = _validate(merged, extraction, importer, file_errors)
     importer_gaps = _importer_gaps(extraction, importer_merged)
     for path in importer_gaps:

@@ -555,3 +555,25 @@ def test_a_failed_import_suggests_the_python_range(knn, capsys, run, latest, knn
     text = (latest(knn["work"]) / "suggested-config.yaml").read_text()
     assert "  python:   " in text and '#   python: ">=3.11"' in text.replace("'", '"')
     assert "# missing" in text and "# suggested" in text
+
+
+def test_a_relative_example_file_is_read_from_the_configs_directory_first(knn, capsys, latest, run):
+    """MVP-D-051: a config copied out of a workspace works as written, whatever the model directory holds."""
+    import shutil
+
+    config_dir = knn["work"] / "elsewhere"
+    (config_dir / "examples").mkdir(parents=True)
+    shutil.move(knn["model"] / "examples" / "first.npy", config_dir / "examples" / "first.npy")
+    shutil.copy(knn["config"], config_dir / "knn.yaml")
+    code, _, err = run(["import", "python", knn["model"], "--config", config_dir / "knn.yaml"], capsys)
+    assert code == 0, err
+    workspace = latest(knn["work"])
+    assert (workspace / "examples" / "first.npy").is_file()
+    assert spec_of(workspace)["examples"][0]["request"]["inputs"]["features"]["file"] == "examples/first.npy"
+
+
+def test_a_missing_relative_example_file_names_every_directory_searched(knn, capsys, run):
+    (knn["model"] / "examples" / "first.npy").unlink()
+    code, _, err = run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
+    assert code != 0 and "examples/first.npy is not a file in" in err
+    assert str(knn["work"]) in err and str(knn["model"]) in err

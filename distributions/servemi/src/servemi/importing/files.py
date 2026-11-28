@@ -63,10 +63,35 @@ def _fill(node: dict[str, Any], key: str, value: Any, where: str, shown: str, er
         errors.append(f"{where}.{key}: {node[key]!r} doesn't match {shown} ({value!r})")
 
 
+def _example_path(
+    root: Path, config_dirs: Sequence[Path], where: str, relative: str, errors: list[str]
+) -> tuple[Path | None, bool]:
+    """A relative example file: in a config file's directory (the last config first), else the model's.
+
+    Returns the path and whether it came from a config's directory (MVP-D-051).
+    """
+    try:
+        relative_posix_path(relative)
+    except ValueError as error:
+        errors.append(f"{where}: {error}")
+        return None, False
+    for directory in (*reversed(config_dirs), root):
+        if (directory / relative).is_file():
+            return directory / relative, directory != root
+    searched = ", ".join(str(d) for d in (*reversed(config_dirs), root))
+    errors.append(f"{where}: {relative} is not a file in {searched}")
+    return None, False
+
+
 def resolve_files(
-    data: dict[str, Any], root: Path, extra_roots: Sequence[Path] = ()
+    data: dict[str, Any], root: Path, extra_roots: Sequence[Path] = (), config_dirs: Sequence[Path] = ()
 ) -> tuple[list[FileCopy], list[str]]:
-    """Check and complete the file entries of the merged spec data, in place."""
+    """Check and complete the file entries of the merged spec data, in place.
+
+    A relative example file is looked up in the directory of each config file given (``config_dirs``,
+    the last config first) and then in the model directory; a bundled artifact's path only in the model
+    directory.
+    """
     copies: list[FileCopy] = []
     errors: list[str] = []
     total = 0
@@ -95,10 +120,18 @@ def resolve_files(
                 if not (isinstance(value, dict) and "file" in value and set(value) <= {"file", "sha256"}):
                     continue
                 where = f"examples[{number}].{section}.{key}.{name}"
-                path = _resolve(root, f"{where}.file", value["file"], errors, extra_roots)
+                from_config = False
+                if isinstance(value["file"], str) and not value["file"].startswith("/"):
+                    path, from_config = _example_path(
+                        root, config_dirs, where + ".file", value["file"], errors
+                    )
+                else:
+                    path = _resolve(root, f"{where}.file", value["file"], errors, extra_roots)
                 if path is None:
                     continue
-                if value["file"].startswith("/"):  # copied under its name: the spec records that
+                if from_config or value["file"].startswith(
+                    "/"
+                ):  # copied under its name: the spec records that
                     destination = f"examples/{path.name}"
                     if any(c.destination == destination and c.source != path for c in copies):
                         errors.append(f"{where}.file: another example file is already named {path.name}")
