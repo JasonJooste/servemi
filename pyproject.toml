@@ -13,19 +13,19 @@ members = ["distributions/*"]
 
 [dependency-groups]
 dev = [
-    "fastapi>=0.115,<1",
+    "fastapi>=0.115",
     "httpx>=0.28",
     "jsonschema>=4.26.0",
     "mkdocs>=1.6",
     "mkdocs-material>=9.5",
     "numpy>=1.26",
-    "numpydantic>=1.6,<2",
-    "pandas>=2.1",
-    "pandera>=0.24,<1",
+    "numpydantic>=1.6",
+    "pandas>=2.2.2",
+    "pandera>=0.27.0",
     "pytest>=9.2.0",
     "ruff==0.17.6",
     "sybil>=9",
-    "uvicorn>=0.32,<1",
+    "uvicorn>=0.32",
 ]
 
 [tool.ruff]

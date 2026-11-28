@@ -173,7 +173,7 @@ def test_pyproject(workspaces, generate):
     assert project["license"] == "MIT"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == all_dependencies(spec)
-    assert "numpy>=1.26" in project["dependencies"] and "pandera>=0.24" not in project["dependencies"]
+    assert "numpy>=1.26" in project["dependencies"] and "pandera>=0.27.0" not in project["dependencies"]
     assert not any(d.startswith("numpydantic") for d in project["dependencies"])  # MVP-D-049
     assert project["scripts"] == {"knn-model": "knn_model._cli:main"}
     marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
@@ -190,7 +190,7 @@ def test_pyproject(workspaces, generate):
 def test_a_table_model_depends_on_pandas_and_pandera(workspaces, generate):
     spec, _, out = generate(workspaces("table-model"))
     dependencies = tomllib.loads((out / "pyproject.toml").read_text())["project"]["dependencies"]
-    assert "pandas>=2.2.2" in dependencies and "pandera>=0.24" in dependencies
+    assert "pandas>=2.2.2" in dependencies and "pandera>=0.27.0" in dependencies
     assert "numpy>=1.26" in dependencies  # this spec also has a tensor field
     assert all_dependencies(spec) == dependencies
 
