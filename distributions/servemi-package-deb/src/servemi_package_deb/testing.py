@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from servemi.interfaces import TestOutcome
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["IMAGE", "check_deb", "container_runtime"]
 
@@ -33,6 +35,19 @@ def _last(text: str) -> str:
     return lines[-1] if lines else "no output"
 
 
+def find_links_mounts(env: Mapping[str, str] | None = None) -> list[str]:
+    """Mounts for the directories in ``UV_FIND_LINKS``, at the same paths.
+
+    Until the runtime library is on an index, a lock names its wheels by path, so the container needs them
+    there (MVP-D-050).
+    """
+    mounts: list[str] = []
+    for item in (os.environ if env is None else env).get("UV_FIND_LINKS", "").split():
+        if Path(item).is_dir():
+            mounts += ["-v", f"{Path(item).resolve()}:{Path(item).resolve()}:ro"]
+    return mounts
+
+
 def check_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) -> TestOutcome:
     runtime = container_runtime()
     if runtime is None:
@@ -41,7 +56,7 @@ def check_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) -> Te
     package = str(config["package"]["name"])
     root = str(config["deb"]["install_root"])
     sources = ""
-    mounts = ["-v", f"{deb.parent.resolve()}:/dist:ro"]
+    mounts = ["-v", f"{deb.parent.resolve()}:/dist:ro", *find_links_mounts()]
     if artifact_cache is not None and (artifact_cache / "artifacts").is_dir():
         mounts += ["-v", f"{(artifact_cache / 'artifacts').resolve()}:/servemi-artifacts:ro"]
         sources = "artifact_sources: [file:///servemi-artifacts]\n"

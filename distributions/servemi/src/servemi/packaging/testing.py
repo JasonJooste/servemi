@@ -16,7 +16,7 @@ from servemi.packagers import load_packager
 from servemi.packaging.config_stage import now_utc
 from servemi.packaging.uv import uv_version
 from servemi.settings import ServemiSettings
-from servemi_spec._runtime.yamlconf import dump_yaml, load_yaml_file, to_plain
+from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 __all__ = ["RESULT_FILE", "TestRequest", "record_result", "run_package_test"]
 

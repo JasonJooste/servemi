@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The tensor field's wire adapter (MVP-D-015): ``{"dtype", "shape", "data"}`` <-> ``numpy.ndarray``.
 
 ``WireTensor`` is the metadata of a generated field, ``Annotated[np.ndarray, WireTensor(...)]``.
@@ -16,7 +15,7 @@ import numpy as np
 from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic_core import PydanticCustomError, core_schema
 
-from ._wire import NON_FINITE
+from .wire import NON_FINITE
 
 __all__ = ["Dim", "WireTensor"]
 

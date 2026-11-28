@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from servemi_package_deb.testing import IMAGE, container_runtime
+from servemi_package_deb.testing import IMAGE, container_runtime, find_links_mounts
 
 PACKAGE_CONFIG = """\
 deb:
@@ -73,7 +73,18 @@ def test_the_rest_deb_serves_the_model_like_the_command_line(work):
         "shout-rest_1.0.0_amd64.deb",
     }
     result = subprocess.run(
-        [container_runtime(), "run", "--rm", "-v", f"{dist}:/dist:ro", IMAGE, "sh", "-c", SCRIPT],
+        [
+            container_runtime(),
+            "run",
+            "--rm",
+            "-v",
+            f"{dist}:/dist:ro",
+            *find_links_mounts(work.env),
+            IMAGE,
+            "sh",
+            "-c",
+            SCRIPT,
+        ],
         capture_output=True,
         text=True,
         check=False,

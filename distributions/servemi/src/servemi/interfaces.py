@@ -9,7 +9,7 @@ from typing import Any, ClassVar, Protocol
 from pydantic import BaseModel
 
 from servemi_spec import Spec
-from servemi_spec._runtime.yamlconf import Assignment, FieldPath
+from servemi_spec.yamlconf import Assignment, FieldPath
 
 __all__ = [
     "ArtifactCache",

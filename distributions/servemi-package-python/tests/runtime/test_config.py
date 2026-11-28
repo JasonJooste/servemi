@@ -7,6 +7,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from servemi_inference_runtime.wire import EnvironmentFailure
+
 PREDICT = '{"inputs": {"text": "t"}}'
 
 
@@ -119,13 +121,13 @@ def test_the_constructor_reads_no_settings_and_from_env_does(configured):
     try:
         model = module.RtConf()  # the plain constructor ignores the environment
         assert model.config.inference_args.leaf_size == 30
-        with pytest.raises(module._wire.EnvironmentFailure) as caught:
+        with pytest.raises(EnvironmentFailure) as caught:
             module.RtConf.from_env()
         assert "leaf_size" in str(caught.value)
         os.environ["RT_CONF__INFERENCE_ARGS__LEAF_SIZE"] = "7"
         assert module.RtConf.from_env().config.inference_args.leaf_size == 7
         os.environ["RT_CONF__NOPE"] = "1"
-        with pytest.raises(module._wire.EnvironmentFailure) as caught:
+        with pytest.raises(EnvironmentFailure) as caught:
             module.RtConf.from_env()
         assert "RT_CONF__NOPE" in str(caught.value)
     finally:
@@ -137,9 +139,9 @@ def test_fields_given_to_the_constructor_are_validated(configured):
     module = configured.load()
     model = module.RtConf(inference_args={"leaf_size": 9})
     assert model.config.inference_args.leaf_size == 9
-    with pytest.raises(module._wire.EnvironmentFailure):
+    with pytest.raises(EnvironmentFailure):
         module.RtConf(inference_args={"leaf_size": 0})
-    with pytest.raises(module._wire.EnvironmentFailure):
+    with pytest.raises(EnvironmentFailure):
         module.RtConf(device="cuda")
     with pytest.raises(TypeError):
         module.RtConf(module.RtConfConfig(), device="cpu")

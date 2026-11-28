@@ -69,8 +69,24 @@ class Workdir:
         return sorted(p for p in parent.iterdir() if p.name != "latest") if parent.is_dir() else []
 
 
+@pytest.fixture(scope="session")
+def wheels(tmp_path_factory):
+    """A directory with the wheels of the runtime library and the spec library (not on an index yet).
+
+    A generated package requires ``servemi-inference-runtime``; ``UV_FIND_LINKS`` lets ``uv`` find it
+    here when it locks, installs and tests the package.
+    """
+    out = tmp_path_factory.mktemp("wheels")
+    for distribution in ("servemi-spec", "servemi-inference-runtime"):
+        source = Path(__file__).resolve().parents[2] / "distributions" / distribution
+        subprocess.run(
+            ["uv", "build", "--wheel", "--out-dir", str(out), str(source)], check=True, capture_output=True
+        )
+    return out
+
+
 @pytest.fixture
-def work(tmp_path):
+def work(tmp_path, wheels):
     """A working directory whose ServeMI settings, caches and XDG directories are all its own."""
     root = tmp_path / "work"
     root.mkdir()
@@ -78,4 +94,5 @@ def work(tmp_path):
     env.update(HOME=str(tmp_path / "home"), XDG_CACHE_HOME=str(tmp_path / "cache"))
     env["XDG_CONFIG_HOME"] = str(tmp_path / "config")
     env["XDG_DATA_HOME"] = str(tmp_path / "data")
+    env["UV_FIND_LINKS"] = str(wheels)
     return Workdir(root, env)

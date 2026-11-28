@@ -143,16 +143,16 @@ def _imports(body: str, tensor: bool, table: bool, wire_bytes: bool = False) -> 
     if table:
         third.append("import pandas as pd")
     third.append(f"from pydantic import {', '.join(n for n in _PYDANTIC if used(n))}")
-    lines += _sort_third_party(third) + [""]
-    local = []
+    runtime = []
     if wire_bytes:
-        local.append("from ._wire import Base64Bytes")
+        runtime.append("Base64Bytes")
     if tensor:
-        names = ["Dim", "WireTensor"] if used("Dim") else ["WireTensor"]
-        local.append(f"from ._wire_tensor import {', '.join(names)}")
+        runtime += ["Dim", "WireTensor"] if used("Dim") else ["WireTensor"]
     if table:
-        local.append("from ._wire_table import WireTable")
-    lines += sorted(local)
+        runtime.append("WireTable")
+    if runtime:  # sorted the way ruff's isort does: classes (CamelCase) by name
+        third.append(f"from servemi_inference_runtime import {', '.join(sorted(runtime))}")
+    lines += _sort_third_party(third) + [""]
     while lines[-1] == "":
         lines.pop()
     return lines

@@ -39,7 +39,7 @@ def test_the_tree_holds_the_app_the_lock_and_a_disabled_service(workspaces, gene
     app = tree / "opt" / rest / "app"
     names = {p.name for p in app.iterdir()}
     assert {"__init__.py", "__main__.py", "app.py", "session.py", "_schema.py", "_settings.py"} <= names
-    assert {"_config.py", "_yamlconf.py", "_wire.py", "_wire_tensor.py", "_codec_json.py"} <= names
+    assert not names & {"_config.py", "_yamlconf.py", "_wire.py", "_wire_tensor.py", "_codec_json.py"}
     assert (tree / "opt" / rest / "share" / "pylock.rest.toml").is_file()
     unit = (tree / "usr/lib/systemd/system" / f"{rest}.service").read_text()
     assert f"ExecStart=/usr/bin/{rest}" in unit and "WantedBy=multi-user.target" in unit
@@ -80,7 +80,7 @@ def test_the_deb_is_built_and_reproducible(workspaces, generate_rest, tmp_path):
 def test_no_runtime_file_of_the_app_is_missing_an_spdx_header(workspaces, generate_rest):
     _, config, tree = tree_of(generate_rest, workspaces)
     app: Path = tree / "opt" / config.rest.name / "app"
-    for name in ("app.py", "session.py", "_config.py", "_wire.py"):
+    for name in ("app.py", "session.py"):
         assert "SPDX-License-Identifier: MIT-0" in (app / name).read_text().splitlines()[0]
 
 

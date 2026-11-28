@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The serve session (MVP-V-010, MVP-D-016): length-prefixed frames on stdin and stdout.
 
 Every frame, in both directions, is one ASCII header line and a body::
@@ -18,10 +17,9 @@ import sys
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-from . import _codec_json as codec
-from ._pipeline import run_json
-from ._settings import PACKAGE, VERSION
-from ._wire import InternalFailure, InvalidInput, WireError, dumps, error_document
+from . import codec_json as codec
+from .predict import run_json
+from .wire import InternalFailure, InvalidInput, WireError, dumps, error_document
 
 __all__ = ["ProtocolError", "read_frame", "serve_stdio", "write_frame"]
 
@@ -91,7 +89,13 @@ def serve_stdio(make_wrapper: Callable[[], Any], stdin: BinaryIO | None = None) 
         failure = InternalFailure(f"{type(error).__name__}: {error}")
         _error_frame(frames_out, failure)
         return failure.exit_code
-    ready = {"wire_format": "1", "package": PACKAGE, "version": VERSION, "metadata": type(wrapper).metadata()}
+    info = wrapper.info
+    ready = {
+        "wire_format": "1",
+        "package": info.name,
+        "version": info.version,
+        "metadata": type(wrapper).metadata(),
+    }
     write_frame(frames_out, "ready", dumps(ready).encode("utf-8"))
     while True:
         try:

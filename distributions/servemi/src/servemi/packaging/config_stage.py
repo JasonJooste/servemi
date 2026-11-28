@@ -26,7 +26,7 @@ from servemi.importing.suggested import SuggestedConfig, render
 from servemi.package_config import PACKAGE_CONFIG_MODELS, PythonConfig, derive_env_prefix
 from servemi.settings import ServemiSettings
 from servemi_spec import Spec, format_errors, spec_hash
-from servemi_spec._runtime.yamlconf import (
+from servemi_spec.yamlconf import (
     Assignment,
     FieldPath,
     Level,

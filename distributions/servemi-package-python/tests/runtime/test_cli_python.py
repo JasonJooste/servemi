@@ -74,17 +74,18 @@ def test_an_unexpected_failure_exits_1(echo):
     import sys
 
     code = (
-        f"import sys; from {echo.module} import _cli\n"
-        "def boom(args): raise KeyError('oops')\n"
-        "_cli._run = boom\n"
-        "sys.exit(_cli.main(['predict']))\n"
+        f"import sys; from {echo.module} import RtEcho\n"
+        "from servemi_inference_runtime import cli\n"
+        "def boom(args, wrapper_class): raise KeyError('oops')\n"
+        "cli._run = boom\n"
+        "sys.exit(cli.main(RtEcho, ['predict']))\n"
     )
     run = subprocess.run([sys.executable, "-c", code], env=echo.env, capture_output=True, input=b"{}")
     assert run.returncode == 1
     assert json.loads(run.stdout)["error"]["code"] == "internal_error"
 
 
-def test_the_runtime_imports_no_servemi_distribution(echo):
+def test_the_package_imports_no_servemi_code_but_the_runtime_and_the_spec_library(echo):
     import subprocess
     import sys
 
@@ -92,7 +93,8 @@ def test_the_runtime_imports_no_servemi_distribution(echo):
         "import sys, runpy\n"
         "class Block:\n"
         "    def find_spec(self, name, path=None, target=None):\n"
-        "        if name.split('.')[0].startswith('servemi'):\n"
+        "        if name.split('.')[0].startswith('servemi') and name.split('.')[0] not in "
+        "('servemi_inference_runtime', 'servemi_spec'):\n"
         "            raise ImportError('blocked ' + name)\n"
         "sys.meta_path.insert(0, Block())\n"
         f"sys.argv = ['{echo.module}', 'predict']\n"
@@ -119,17 +121,8 @@ def test_the_generated_example_tests_run_with_pytest(echo):
 
 
 def test_accelerator_builds_warn_with_the_cpu_index_command():
-    import importlib.util
-    import sys
-    from pathlib import Path
+    from servemi_inference_runtime import install_check as module
 
-    import servemi_package_python
-
-    path = Path(servemi_package_python.__file__).parent / "_runtime" / "_install_check.py"
-    spec = importlib.util.spec_from_file_location("install_check", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["install_check"] = module
-    spec.loader.exec_module(module)
     assert module.accelerator_warnings("p", {"torch": "2.4.0+cpu"}) == []
     assert module.accelerator_warnings("p", {"torch": "2.4.0"}) == []
     (warning,) = module.accelerator_warnings("p", {"torch": "2.4.0+cu121", "torchvision": "0.19.0+cu121"})

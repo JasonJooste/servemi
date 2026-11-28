@@ -28,8 +28,6 @@ INTERFACES = (
     "127.0.0.1:8000 unless configured. There is no authentication. The service is installed but\n"
     "not enabled: systemctl enable --now {rest}."
 )
-#: What the app needs from the Python packager's runtime; the tensor and table adapters when the IO has them.
-_RUNTIME = ("_config.py", "_wire.py")
 
 
 def rest_dependencies(spec: Spec) -> list[str]:
@@ -92,15 +90,6 @@ def write_rest_tree(
             package=model, version=config.package.version, ctx=schema_context(spec)
         ),
     )
-    tensor, table = python_generate._kinds(spec)
-    for name in (
-        *_RUNTIME,
-        *(("_wire_tensor.py",) if tensor else ()),
-        *(("_wire_table.py",) if table else ()),
-    ):
-        write_file(app / name, (python_generate.RUNTIME / name).read_bytes())
-    for name, module, relative, _ in python_generate.RUNTIME_FILES:
-        write_file(app / name, (Path(__import__(module).__file__).parent / relative).read_bytes())
     for name in ("app.py", "session.py"):
         write_file(app / name, (HERE / "_runtime" / name).read_bytes())
     service = env.get_template("service.j2").render(**common)

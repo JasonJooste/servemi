@@ -12,7 +12,6 @@ requires-python = ">=3.11"
 dependencies = [
     "servemi==0.1.0",
     "servemi-spec==0.1.0",
-    "servemi-codecs==0.1.0",
     "jinja2>=3.1",
     "packaging>=24.2",
 ]
@@ -27,4 +26,3 @@ addopts = "--import-mode=importlib"
 [tool.uv.sources]
 servemi = { workspace = true }
 servemi-spec = { workspace = true }
-servemi-codecs = { workspace = true }

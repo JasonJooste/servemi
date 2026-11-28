@@ -8,9 +8,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from servemi_spec._runtime.yamlconf import YamlError, dump_yaml, load_yaml, to_plain
 from servemi_spec.errors import SpecError, format_errors
 from servemi_spec.models import Spec
+from servemi_spec.yamlconf import YamlError, dump_yaml, load_yaml, to_plain
 
 __all__ = [
     "SPEC_HEADER",

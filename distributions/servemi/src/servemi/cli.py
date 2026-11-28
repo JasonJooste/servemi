@@ -36,7 +36,7 @@ from servemi.config.startup import configure_logging, load_settings, log
 from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
 from servemi.importer_settings import importer_of
 from servemi.settings import ServemiSettings, help_text
-from servemi_spec._runtime.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, format_path, parse_path
+from servemi_spec.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, format_path, parse_path
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ uv tool install servemi
 
 installs the command line with the pure-Python importer. The other parts are separate
 distributions with the same version: `servemi-import-mlflow`, `servemi-package-python`,
-`servemi-package-deb`, `servemi-package-rest`, `servemi-codecs` and `servemi-archive`.
+`servemi-package-deb`, `servemi-package-rest`, `servemi-inference-runtime` and `servemi-archive`.
 
 ## A model
 
@@ -86,6 +86,8 @@ A package run holds the lock, the generated source and `dist/`. The `deb` packag
 package and `rest` a REST server (see [the packagers](reference/packagers.md)).
 
 ## Test
+
+Until `servemi-spec` and `servemi-inference-runtime` are on an index, point `UV_FIND_LINKS` at a directory with their wheels (`uv build --wheel --out-dir <dir> distributions/servemi-spec distributions/servemi-inference-runtime`) before packaging.
 
 `servemi package test` installs the wheel into a clean environment from the lock, runs the spec's
 examples through it and records the result next to the package.

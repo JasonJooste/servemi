@@ -41,7 +41,7 @@ exclude = ["distributions/servemi-import-mlflow/src/servemi_import_mlflow/_runti
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["servemi", "servemi_spec", "servemi_codecs", "servemi_package_python", "servemi_package_deb", "servemi_package_rest", "servemi_import_mlflow", "servemi_archive"]
+known-first-party = ["servemi", "servemi_spec", "servemi_inference_runtime", "servemi_package_python", "servemi_package_deb", "servemi_package_rest", "servemi_import_mlflow", "servemi_archive"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["E501"]

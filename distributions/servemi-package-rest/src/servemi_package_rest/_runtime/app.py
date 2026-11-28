@@ -25,11 +25,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 from pydantic.json_schema import models_json_schema
 
-from . import _codec_json as codec
-from . import _schema as schema
-from ._config import load_config
-from ._settings import MODEL_PACKAGE, PACKAGE, VERSION, RestConfig
-from ._wire import (
+from servemi_inference_runtime import codec_json as codec
+from servemi_inference_runtime.config import load_config
+from servemi_inference_runtime.wire import (
     EnvironmentFailure,
     InternalFailure,
     InvalidInput,
@@ -38,6 +36,9 @@ from ._wire import (
     error_document,
     errors_from_validation,
 )
+
+from . import _schema as schema
+from ._settings import MODEL_PACKAGE, PACKAGE, VERSION, RestConfig
 from .session import SessionClient, SessionExited, SessionFailed, SessionProtocolError
 
 __all__ = ["Backend", "create_app", "main"]

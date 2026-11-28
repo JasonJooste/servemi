@@ -6,6 +6,8 @@ import hashlib
 import json
 import shutil
 
+import pytest
+
 PREDICT = '{"inputs": {"text": "t"}}'
 
 
@@ -142,44 +144,13 @@ def test_nothing_needs_the_network_after_fetch(artifacts, monkeypatch):
 
 
 def test_unsupported_source_schemes_are_refused(tmp_path):
-    # the runtime file is importable on its own when its package is: exercise check_source directly
-    import sys
-    import types
-    from importlib import util
+    from servemi_inference_runtime import artifacts
+    from servemi_inference_runtime.wire import EnvironmentFailure
 
-    package = types.ModuleType("fakepkg")
-    package.__path__ = []
-    sys.modules["fakepkg"] = package
-    wire = util.spec_from_file_location("fakepkg._wire", _runtime("_wire.py"))
-    module = util.module_from_spec(wire)
-    sys.modules["fakepkg._wire"] = module
-    wire.loader.exec_module(module)
-    art = util.spec_from_file_location("fakepkg._artifacts", _runtime("_artifacts.py"))
-    artifacts = util.module_from_spec(art)
-    sys.modules["fakepkg._artifacts"] = artifacts
-    art.loader.exec_module(artifacts)
-    try:
-        for source in ("s3://b/k", "gs://b/k", "hf://x/y"):
-            try:
-                artifacts.check_source(source)
-            except module.EnvironmentFailure as error:
-                assert "sources are not implemented yet" in error.message
-            else:
-                raise AssertionError(source)
-        try:
-            artifacts.check_source("http://example.org/x")
-        except module.EnvironmentFailure as error:
-            assert "loopback" in error.message
-        for ok in ("https://example.org/x", "file:///x", "http://localhost:8000/x", "http://127.0.0.1/x"):
-            artifacts.check_source(ok)
-    finally:
-        for name in ("fakepkg", "fakepkg._wire", "fakepkg._artifacts"):
-            sys.modules.pop(name, None)
-
-
-def _runtime(name):
-    from pathlib import Path
-
-    import servemi_package_python
-
-    return Path(servemi_package_python.__file__).parent / "_runtime" / name
+    for source in ("s3://b/k", "gs://b/k", "hf://x/y"):
+        with pytest.raises(EnvironmentFailure, match="sources are not implemented yet"):
+            artifacts.check_source(source)
+    with pytest.raises(EnvironmentFailure, match="loopback"):
+        artifacts.check_source("http://example.org/x")
+    for ok in ("https://example.org/x", "file:///x", "http://localhost:8000/x", "http://127.0.0.1/x"):
+        artifacts.check_source(ok)

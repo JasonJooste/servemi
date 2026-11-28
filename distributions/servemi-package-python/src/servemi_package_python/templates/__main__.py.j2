@@ -1,6 +1,18 @@
 {# SPDX-License-Identifier: MIT-0 #}
 """``python -m {{ module }}`` runs the command line."""
 
-from ._cli import main
+from __future__ import annotations
 
-raise SystemExit(main())
+from collections.abc import Sequence
+
+from servemi_inference_runtime.cli import main as run
+
+from . import {{ wrapper }}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run({{ wrapper }}, argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

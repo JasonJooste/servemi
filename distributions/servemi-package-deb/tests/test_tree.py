@@ -12,7 +12,7 @@ from servemi_package_deb import PACKAGER
 from servemi_package_deb.testing import check_deb
 from servemi_package_deb.tree import UV_SHA256, UV_VERSION, build_deb, deb_version, write_tree
 from servemi_spec import validate_spec_data
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 @pytest.mark.parametrize(

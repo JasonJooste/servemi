@@ -54,7 +54,17 @@ def run(*command: str | Path, cwd: Path, check: bool = True, **kwargs):
     return done
 
 
+def use_local_wheels(root: Path) -> None:
+    """Until the runtime and the spec library are on an index, ``uv`` finds their wheels here (MVP-D-050)."""
+    out = root / "wheels"
+    here = Path(__file__).resolve().parents[1] / "distributions"
+    for name in ("servemi-spec", "servemi-inference-runtime"):
+        run("uv", "build", "--wheel", "--out-dir", out, here / name, cwd=root)
+    os.environ["UV_FIND_LINKS"] = str(out)
+
+
 def package(root: Path) -> Path:
+    use_local_wheels(root)
     (root / "model").mkdir()
     (root / "model" / "m.py").write_text(MODEL, encoding="utf-8")
     (root / "config.yaml").write_text(CONFIG, encoding="utf-8")

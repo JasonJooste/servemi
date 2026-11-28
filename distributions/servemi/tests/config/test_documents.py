@@ -14,7 +14,7 @@ from servemi.config.documents import (
 )
 from servemi.errors import ServemiError
 from servemi_spec import spec_data
-from servemi_spec._runtime.yamlconf import Level, assignments_from_mapping, dump_yaml
+from servemi_spec.yamlconf import Level, assignments_from_mapping, dump_yaml
 
 DOCS = {"spec": spec_document(), "servemi": settings_document()}
 

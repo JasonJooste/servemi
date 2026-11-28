@@ -1,9 +1,9 @@
-# SPDX-License-Identifier: MIT-0
-"""The package wrapper's logic (MVP-V-008): the generated class only names its config class.
+"""The package wrapper's base class (MVP-V-008): what every generated wrapper has in common.
 
-Constructing a wrapper verifies every artifact, then loads the model through the steps module.
-``predict`` and ``predict_batch`` take the generated classes only; the text forms (the CLI, serve
-sessions) go through :func:`_pipeline.run_json`, which calls these.
+A generated wrapper names its :class:`PackageInfo` and writes its own typed ``predict`` and
+``predict_batch`` (with :mod:`.predict` doing the work). Constructing a wrapper verifies every
+artifact, then loads the model through the steps module. The text forms (the CLI, serve
+sessions) go through :func:`.predict.run_json`, which calls ``predict`` and ``predict_batch``.
 """
 
 from __future__ import annotations
@@ -14,28 +14,43 @@ import json
 import logging
 import sys
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, ClassVar, Generic, TypeVar
+from types import ModuleType
+from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, ValidationError
 
-from . import _artifacts, _install_check, _schema, _settings
-from ._config import PackageSettings
-from ._pipeline import Pipeline
-from ._testing import TestReport, run_examples
-from ._wire import EnvironmentFailure, InvalidInput, ModelFailure, errors_from_validation
-from ._yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
-__all__ = ["TestReport", "Wrapper"]
+from . import artifacts as _artifacts
+from . import install_check as _install_check
+from .config import PackageSettings
+from .predict import run_steps
+from .testing import TestReport, run_examples
+from .wire import EnvironmentFailure, ModelFailure, errors_from_validation
+
+__all__ = ["PackageInfo", "TestReport", "Wrapper"]
 
 log = logging.getLogger("servemi.package")
-PACKAGE_DIR = Path(__file__).resolve().parent
 
-C = TypeVar("C", bound=PackageSettings)
+
+@dataclass(frozen=True)
+class PackageInfo:
+    """What a generated package tells the runtime about itself."""
+
+    name: str  # the distribution name: ``knn-model``
+    module: str  # the import name: ``knn_model``
+    version: str
+    env_prefix: str
+    steps: str  # the module of the user's code that has ``load``, ``preprocess`` and ``postprocess``
+    directory: Path  # the package's own directory
+    schema: ModuleType  # the generated ``_schema``
+    config_class: type[PackageSettings]
 
 
 @contextlib.contextmanager
-def _user_module_names() -> Iterator[None]:
+def _user_module_names(info: PackageInfo) -> Iterator[None]:
     """While the model loads, the user's own modules are also known by their original names.
 
     The user's code is copied to ``<module>._model`` and its imports rewritten (MVP-D-017), but a
@@ -44,8 +59,8 @@ def _user_module_names() -> Iterator[None]:
     name is taken, and removed again afterwards. A module that fails to import is left out: if
     the pickle needs it, unpickling says so.
     """
-    root = f"{_settings.MODULE}._model"
-    base = PACKAGE_DIR / "_model"
+    root = f"{info.module}._model"
+    base = info.directory / "_model"
     added: list[str] = []
     for path in sorted(base.rglob("*.py")):
         relative = path.relative_to(base).with_suffix("")
@@ -69,122 +84,95 @@ def _user_module_names() -> Iterator[None]:
             sys.modules.pop(name, None)
 
 
-class Wrapper(Generic[C]):
-    config_class: ClassVar[type[PackageSettings]]
-    schema = _schema
+class Wrapper:
+    info: ClassVar[PackageInfo]
+    config: Any  # the generated class says which config class
 
-    def __init__(self, config: C | None = None, **fields: Any) -> None:
+    def __init__(self, config: Any = None, **fields: Any) -> None:
+        info = self.info
         if config is not None and fields:
             raise TypeError("pass a config or fields, not both")
         if config is None:
             try:
-                config = self.config_class(**fields)  # type: ignore[assignment]
+                config = info.config_class(**fields)
             except ValidationError as error:
                 errors = errors_from_validation(error)
                 detail = "; ".join(f"{e['path']}: {e['message']}" for e in errors)
                 raise EnvironmentFailure(f"invalid configuration: {detail}", errors) from None
-        elif not isinstance(config, self.config_class):
-            raise TypeError(f"config must be a {self.config_class.__name__}")
-        self._config: C = config  # type: ignore[assignment]
-        for warning in _install_check.accelerator_warnings(_settings.PACKAGE):
+        elif not isinstance(config, info.config_class):
+            raise TypeError(f"config must be a {info.config_class.__name__}")
+        self.config = config
+        for warning in _install_check.accelerator_warnings(info.name):
             log.warning(warning)
-        self._manifest = _artifacts.load_manifest(PACKAGE_DIR)
-        _artifacts.verify(self._manifest, config.artifacts_dir, PACKAGE_DIR, _settings.PACKAGE)
-        self._pipeline = self._build()
+        manifest = _artifacts.load_manifest(info.directory)
+        _artifacts.verify(manifest, config.artifacts_dir, info.directory, info.name)
+        self._steps, self._model = self._load(manifest)
 
     # -- construction ----------------------------------------------------------------------
 
     @classmethod
-    def from_env(cls, **fields: Any) -> Wrapper[C]:
+    def from_env(cls, **fields: Any) -> Self:
         """A wrapper configured from the config files and the ``<PREFIX>__…`` variables, with
         ``fields`` above them; an unknown variable fails (R-FUNC-CFG-008)."""
-        return cls(cls.config_class.from_env(**fields))
+        return cls(cls.info.config_class.from_env(**fields))
 
     @classmethod
     def fetch(
         cls,
-        config: C | None = None,
+        config: Any = None,
         *,
         replacements: Mapping[str, Path] | None = None,
         **fields: Any,
     ) -> None:
         """Download every artifact missing from the artifacts directory, and verify all of them."""
+        info = cls.info
         if config is None:
-            config = cls.config_class(**fields)  # type: ignore[assignment]
-        for warning in _install_check.accelerator_warnings(_settings.PACKAGE):
+            config = info.config_class(**fields)
+        for warning in _install_check.accelerator_warnings(info.name):
             log.warning(warning)
-        manifest = _artifacts.load_manifest(PACKAGE_DIR)
+        manifest = _artifacts.load_manifest(info.directory)
         _artifacts.fetch(
             manifest,
             config.artifacts_dir,
-            PACKAGE_DIR,
+            info.directory,
             prefixes=config.artifact_sources,
             replacements=replacements,
         )
 
-    def _build(self) -> Pipeline:
-        paths = _artifacts.paths_of(self._manifest, self._config.artifacts_dir, PACKAGE_DIR)
-        arguments = self._config.inference_args.model_dump()
-        if "device" in _schema.InferenceArgs.model_fields:
-            arguments["device"] = self._config.device
-        arguments = _schema.InferenceArgs(**arguments)
-        paths = _schema.ArtifactPaths(**paths)
+    def _load(self, manifest: Mapping[str, Any]) -> tuple[ModuleType, Any]:
+        info, config = self.info, self.config
+        schema = info.schema
+        paths = _artifacts.paths_of(manifest, config.artifacts_dir, info.directory)
+        arguments = config.inference_args.model_dump()
+        if "device" in schema.InferenceArgs.model_fields:
+            arguments["device"] = config.device
+        arguments = schema.InferenceArgs(**arguments)
+        paths = schema.ArtifactPaths(**paths)
         try:
-            steps = importlib.import_module(f"{_settings.MODULE}._model.{_settings.STEPS}")
-            with _user_module_names():
+            steps = importlib.import_module(f"{info.module}._model.{info.steps}")
+            with _user_module_names(info):
                 model = steps.load(paths, arguments)
         except ModuleNotFoundError as error:
             raise EnvironmentFailure(f"a dependency is missing: {error}") from error
         except Exception as error:
             raise ModelFailure(f"the model failed to load: {type(error).__name__}: {error}") from error
-        return Pipeline(steps, model, batched=_settings.BATCHED, schema=_schema)
+        return steps, model
 
-    # -- the API -----------------------------------------------------------------------------
-
-    @property
-    def config(self) -> C:
-        return self._config
-
-    def _parameters(self, parameters: BaseModel | None) -> BaseModel:
-        if parameters is None:
-            try:
-                return _schema.Params()
-            except ValidationError as error:
-                errors = errors_from_validation(error, ("parameters",))
-                raise InvalidInput("parameters are required: " + errors[0]["path"], errors) from None
-        if not isinstance(parameters, _schema.Params):
-            raise TypeError(
-                "predict takes Params, not "
-                f"{type(parameters).__name__}; use Params(**d) or Params.model_validate(d)"
-            )
-        return parameters
-
-    def predict(self, inputs: BaseModel, parameters: BaseModel | None = None) -> Any:
-        if not isinstance(inputs, _schema.Inputs):
-            raise TypeError(
-                "predict takes Inputs, not "
-                f"{type(inputs).__name__}; use Inputs(**d) or Inputs.model_validate(d)"
-            )
-        return self._pipeline.predict(inputs, self._parameters(parameters))
-
-    def predict_batch(self, inputs: BaseModel, parameters: BaseModel | None = None) -> Any:
-        if not isinstance(inputs, _schema.InputsBatch):
-            raise TypeError(
-                "predict_batch takes InputsBatch, not "
-                f"{type(inputs).__name__}; use InputsBatch(**d) or InputsBatch.model_validate(d)"
-            )
-        return self._pipeline.predict_batch(inputs, self._parameters(parameters))
+    def _run(self, inputs: BaseModel, parameters: BaseModel, outputs_class: type[BaseModel]) -> Any:
+        """One call of the model: ``preprocess``, the model, ``postprocess``."""
+        return run_steps(self._steps, self._model, inputs, parameters, outputs_class)
 
     def test(self) -> TestReport:
         """Run every example of the spec through ``predict`` and compare the outputs."""
-        return run_examples(self, PACKAGE_DIR)
+        return run_examples(self, self.info.directory)
 
     # -- metadata -----------------------------------------------------------------------------
 
-    @staticmethod
-    def metadata() -> dict[str, Any]:
+    @classmethod
+    def metadata(cls) -> dict[str, Any]:
         """The package's identity, from its own sidecars (R-OBS-002, R-BUILD-002)."""
-        servemi = PACKAGE_DIR / "_servemi"
+        info = cls.info
+        servemi = info.directory / "_servemi"
         spec = to_plain(load_yaml_file(servemi / "spec.yaml"))
         build = json.loads((servemi / "build.json").read_text(encoding="utf-8"))
         meta: dict[str, Any] = {}
@@ -193,8 +181,8 @@ class Wrapper(Generic[C]):
             meta = (to_plain(load_yaml_file(sidecar)) or {}).get("meta", {})
         importer = meta.get("importer") or {}
         return {
-            "package": _settings.PACKAGE,
-            "version": _settings.VERSION,
+            "package": info.name,
+            "version": info.version,
             "model": {"name": spec["metadata"]["name"], "version": spec["metadata"]["version"]},
             "servemi_spec": spec["servemi_spec"],
             "servemi": build["servemi_version"],

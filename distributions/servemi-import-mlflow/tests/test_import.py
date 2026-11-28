@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 
 from servemi_import_mlflow import dependencies
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def latest(work, name):

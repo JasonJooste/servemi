@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The table field's wire adapter (MVP-D-015): row objects <-> ``pandas.DataFrame``.
 
 A single item is one row object and a batch is a list of row objects (MVP-V-012). Each cell is
@@ -17,7 +16,7 @@ import pandera.pandas as pa
 from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic_core import PydanticCustomError, core_schema
 
-from ._wire import NON_FINITE
+from .wire import NON_FINITE
 
 __all__ = ["WireTable"]
 

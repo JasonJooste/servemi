@@ -34,7 +34,7 @@ pinned = [
 test = ["pytest"]
 
 [project.scripts]
-{{ package }} = "{{ module }}._cli:main"
+{{ package }} = "{{ module }}.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/{{ module }}"]

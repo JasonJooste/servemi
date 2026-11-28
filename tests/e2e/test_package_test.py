@@ -6,8 +6,9 @@ These run the real commands: they need ``uv`` and network access to the package 
 from __future__ import annotations
 
 import hashlib
+import re
 
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def results(run):
@@ -91,13 +92,14 @@ def test_a_new_test_replaces_the_entry_for_the_same_file(work):
     assert len(results(work.runs()[0])) == 1
 
 
-def test_the_environment_it_tests_in_has_no_servemi(work):
+def test_the_environment_it_tests_in_has_only_the_runtime_and_its_spec_library(work):
     # the package passes `test` in an environment built from the lock and the wheel alone (R-FUNC-PKG-002)
     model, config = work.write_model()
     done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
     assert done.returncode == 0, done.stderr
     lock = (work.runs()[0] / "pylock.toml").read_text()
-    assert 'name = "servemi' not in lock
+    names = set(re.findall(r'name = "(servemi[^"]*)"', lock))
+    assert names == {"servemi-inference-runtime", "servemi-spec"}
 
 
 def test_an_edited_package_config_is_refused_before_anything_is_installed(work):

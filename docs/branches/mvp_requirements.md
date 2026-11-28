@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`) and 25 (`mvp-lowest-pythons`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`) and 26 (`mvp-inference-runtime`). Remaining: none, except showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -163,6 +163,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 23 | `mvp-lean-dependencies` | 22 | R-FUNC-PKG-002, R-FUNC-PKG-005 (a generated package asks only for the libraries it uses: no numpydantic) | done |
 | 24 | `mvp-open-ranges` | 23 | R-FUNC-PKG-005 (the generated code's requirements have a lower bound and no upper one, with tests of a python, a tensor and a table package at the lowest bounds) | done |
 | 25 | `mvp-lowest-pythons` | 24 | R-FUNC-PKG-005, R-PORT-002 (the lowest bounds checked on Python 3.11 to 3.15: `pandera>=0.27.0`; the MLflow importer suggests `pandas>=2.2.2`; the repo's dev group has no upper bounds) | done |
+| 26 | `mvp-inference-runtime` | 25 | R-FUNC-PKG-002 (a generated package imports one runtime library instead of carrying copies of its files), R-FUNC-PKG-005, R-COMP-001; the wrapper's `predict` and `predict_batch` are rendered, typed and straight-line | done |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -250,10 +251,10 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
 | R-FUNC-PKG-001 | `servemi package` rejects an incomplete spec, an incomplete package config, and either with a mismatched integrity block, with exit 2 and the field or checksum named. | T | 5 |
-| R-FUNC-PKG-002 | The generated source passes `ruff format --check` and `ruff check` with the pinned ruff (design MVP-V-009) in CI, excluding only the copied user files in `_model/` (the generated steps module is checked). A test installs a generated package into an environment without any `servemi*` distribution and runs `test`. | T | 6, 7 |
+| R-FUNC-PKG-002 | The generated source passes `ruff format --check` and `ruff check` with the pinned ruff (design MVP-V-009) in CI, excluding only the copied user files in `_model/` (the generated steps module is checked). A generated package depends on one ServeMI distribution, `servemi-inference-runtime` (design MVP-D-050), and a test installs it into an environment whose only `servemi*` distributions are the runtime and the `servemi-spec` it needs, and runs `test`. | T | 6, 7, 26 |
 | R-FUNC-PKG-003 | Generating twice from the same spec, package config, lock and ServeMI version, on two CI jobs on separate runners, gives byte-identical `src/` (compared file by file, apart from the two embedded provenance sidecars, which record the machine). The republish hash (`source_hash`) also leaves out `_servemi/build.json`, so a ServeMI upgrade alone doesn't change it. | T | 5, 12 |
 | R-FUNC-PKG-004 | `servemi-package-deb` depends on `servemi-package-python` and calls its generate step; `servemi-package-rest` likewise on `servemi-package-deb`. Each package config is a subclass of the one it extends; a test checks every field of the extended config is accepted by the extending one. | T, I | 3, 5, 10, 11 |
-| R-FUNC-PKG-005 | The wheel's `Requires-Dist` equals the spec's ranges plus the generated package's own runtime libraries (design MVP-V-008), all of which the lock also covers; the `[pinned]` extra pins every lock entry with `==` and a `python_full_version` marker for the target Python; neither has URLs, local versions or an index. The README has the two install commands, with the accelerator index when `environment.index` is set, and the tested combination. Both install paths are tested. | T | 12 |
+| R-FUNC-PKG-005 | The wheel's `Requires-Dist` equals the spec's ranges plus `servemi-inference-runtime>=0.1.0` (design MVP-V-008, MVP-D-050), all of which the lock also covers; the `[pinned]` extra pins every lock entry with `==` and a `python_full_version` marker for the target Python; neither has URLs, local versions or an index. The README has the two install commands, with the accelerator index when `environment.index` is set, and the tested combination. Both install paths are tested. | T | 12 |
 | R-FUNC-PKG-007 | MVP: noble on amd64. `apt install ./<pkg>.deb` on a clean noble container creates `/opt/<pkg>/`, installs from the lock, writes `/etc/<pkg>/config.yaml` only when absent, runs `fetch`, and puts `<pkg>` on `PATH`. Re-running the install (`dpkg-reconfigure`, reinstall after a failed postinst) succeeds; `apt purge` leaves nothing under `/opt/<pkg>`, `/etc/<pkg>` or the artifacts directory. The package source is required in the MVP package config (no default until ServeMI's index exists). | T | 10 |
 | R-FUNC-PKG-009 | The REST deb depends on the model deb, has its own environment with FastAPI and uvicorn, and starts one serve session at start-up. Requests are serialised: a second request waits for the first. | T | 11 |
 | R-FUNC-PKG-012 | Every generated Python package has `<mod>/tests/test_examples.py` with one test per example, runnable with `pip install "<pkg>[test]"` and `pytest --pyargs`. | T | 6 |
@@ -320,7 +321,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-COMP-001 | Every runtime file and template starts with `SPDX-License-Identifier: MIT-0`; a CI check fails on a copied file without it. | T | 6, 12 |
+| R-COMP-001 | Every template, and every file that is written into a package byte for byte (the REST app, the MLflow steps module), starts with `SPDX-License-Identifier: MIT-0`; a CI check fails on a copied file without it. | T | 6, 12, 26 |
 | R-COMP-002 | The generated `pyproject.toml` (feature 6) and the deb copyright file (feature 10) carry `metadata.license` and no other licence. | I | 6, 10 |
 | R-COMP-003 | The README's model card carries `metadata.authors`, `metadata.source` and the citation, if any. | I | 12 |
 
@@ -328,7 +329,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-INST-001 | `uv tool install servemi` gives the CLI with the pure-Python importer; `servemi-import-mlflow`, `servemi-package-python`, `-deb`, `-rest`, `servemi-codecs` and `servemi-archive` install separately; all share one version number. | D | 12 |
+| R-INST-001 | `uv tool install servemi` gives the CLI with the pure-Python importer; `servemi-import-mlflow`, `servemi-package-python`, `-deb`, `-rest`, `servemi-inference-runtime` and `servemi-archive` install separately; all share one version number. | D | 12 |
 | R-INST-002 | Each pure-Python reference package (the MLflow ones have development sources, which the archive refuses, design MVP-D-008) installs with `uv tool install "<pkg>[pinned]" --extra-index-url <archive>/simple` and then `<pkg> fetch`, and with `pip install --extra-index-url <archive>/simple <pkg>` into a project environment. | D | 8 |
 | R-BUILD-001 | A GitHub Actions workflow builds every distribution on a `v*` tag and publishes them to PyPI with trusted publishing. | I | 12 |
 | R-BUILD-002 | `_servemi/` in each package holds `spec.yaml`, `package-config.yaml`, `pylock.toml` and both sidecars; `--version` reports the ServeMI version and the three hashes. | T | 6 |
@@ -366,6 +367,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 10 `mvp-deb` | `distributions/servemi-package-deb/tests/`, `distributions/servemi-archive/tests/test_publish.py` (debs), `tests/e2e/test_deb.py` (a noble container with docker or podman, `uv` and the network) | passing |
 | 11 `mvp-rest` | `distributions/servemi-package-rest/tests/` (session client, app over a stand-in session, tree), `tests/e2e/test_rest.py` (a noble container with docker or podman, `uv` and the network) | passing |
 | 25 `mvp-lowest-pythons` | `test_lowest_bounds.py` on Python 3.11 to 3.15 (`SERVEMI_LOWEST_PYTHON`, a once-off run), the MLflow importer's tests | passing |
+| 26 `mvp-inference-runtime` | `distributions/servemi-package-python/tests/` (the layout holds no runtime file, the one runtime requirement, the typed wrapper, the lowest-bounds tests with the runtime's own requirements at their lowest), `distributions/servemi-inference-runtime/tests/`, `tests/e2e/` (`UV_FIND_LINKS` to the two wheels) | passing |
 | 24 `mvp-open-ranges` | `test_generate.py` (`test_pyproject`, the table model's dependencies), `tests/runtime/test_lowest_bounds.py`, `servemi-package-rest/tests/test_tree.py` | passing |
 | 23 `mvp-lean-dependencies` | `distributions/servemi-package-python/tests/test_generate.py` (the schema and pyproject tests) | passing |
 | 22 `mvp-io-descriptions` | `distributions/servemi/tests/import_/test_python_shapes.py` (an undescribed output is `description: null` and warned about; a described input is not), the importers' IO tests | passing |
@@ -457,7 +459,7 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-011, R-FUNC-INF-014, R-SEC-001, R-REL-003 | `test_artifacts.py` (missing artifact exits 4 naming it and `fetch`, verification, a flipped byte in a downloaded or bundled file, a second fetch changes nothing, mirrors and the fallback log, every source listed on failure, `--artifact` replacements, no network after `fetch`, tested with unreachable proxies rather than a network namespace, unsupported schemes) | passing (the network namespace run is the `offline` job of `ci.yml`, `scripts/ci_checks.py offline`, on GitHub only) |
 | R-OBS-002 | `test_cli_python.py` (`--version`), `servemi-package-rest/tests/test_app.py` and `tests/e2e/test_rest.py` (`/metadata`) | passing |
 | R-PERF-001 | `test_serve.py` (500 requests after 20 warm-ups: the median added latency of a session request is at most 50 ms) | passing |
-| R-FUNC-PKG-002, R-FUNC-PKG-012, R-FUNC-PKG-013 | `distributions/servemi-package-python/tests/test_generate.py` (`ruff check` and `ruff format --check` over every rendered file), `test_cli_python.py` (the runtime runs with every `servemi*` module blocked; `pytest --pyargs <mod>.tests` runs the generated example tests; `<pkg> test`); the clean-environment install is in the feature 7 table | passing |
+| R-FUNC-PKG-002, R-FUNC-PKG-012, R-FUNC-PKG-013 | `distributions/servemi-package-python/tests/test_generate.py` (`ruff check` and `ruff format --check` over every rendered file), `test_cli_python.py` (the package runs with every `servemi*` module blocked but the runtime and `servemi-spec`; `pytest --pyargs <mod>.tests` runs the generated example tests; `<pkg> test`); the clean-environment install is in the feature 7 table | passing |
 | R-FUNC-INF-013 | `test_cli_python.py` (CUDA builds warn, naming the package and the CPU index command; CPU builds don't) | passing (part: the warning from `fetch` and the constructor is not tested) |
 | R-REL-002 | `test_artifacts.py` (missing and corrupted artifacts), `test_cli_python.py` (a missing dependency) | passing |
 | R-FUNC-SPEC-016, R-FUNC-SPEC-017 (the adapters' part) | `test_schema_equality.py` (each tensor and table adapter's schema equals `servemi_spec.export_json_schema`, single and batch) | passing |
@@ -469,7 +471,7 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-INT-023 | `tests/e2e/test_rest.py` (the same answer from the command line and REST, and 422 for an invalid request) | passing (part: the wire-format page is feature 12) |
 | R-FUNC-INF-006 | `test_misc.py` (`codec` accepts `json` only, the frames carry `application/json`) | passing |
 | R-FUNC-INF-009 | `test_cli_python.py` (`PASS` lines), `test_misc.py` (`FAIL` with expected and actual values and a `# suggested` snippet) | passing |
-| R-FUNC-INF-010 | `test_misc.py` (the CLI reaches the wrapper's `predict`); every value-setting option is a settings field (inspection of `_cli.py`) | passing |
+| R-FUNC-INF-010 | `test_misc.py` (the CLI reaches the wrapper's `predict`); every value-setting option is a settings field (inspection of the runtime's `cli.py`) | passing |
 | R-BUILD-002 | `test_misc.py` (`_servemi/` holds the spec, package config and sidecars; `--version` reports the hashes) | passing |
 | R-COMP-002 | `distributions/servemi-package-python/tests/test_generate.py` (`pyproject.toml` carries `metadata.license`), `distributions/servemi-package-deb/tests/test_tree.py` (the copyright file carries the licence and no other) | passing |
 
@@ -481,7 +483,7 @@ The tests of feature 7 are in `distributions/servemi/tests/package/test_package_
 | R-FUNC-PKG-007 | `tests/e2e/test_deb.py` (a noble container installs the deb with `SERVEMI_DEB_WHEELS`: `/opt/<pkg>` holds the interpreter and the lock, `/etc/<pkg>/config.yaml` is written, `<pkg>` is on `PATH` and predicts; `dpkg-reconfigure` succeeds and keeps an edited config; `apt remove` deletes `/opt/<pkg>` and the link and keeps `/etc/<pkg>`; `apt purge` leaves nothing), `distributions/servemi-package-deb/tests/test_tree.py` (the tree, the scripts' syntax, the Debian version of a pre-release, a configured install root, both package sources, a reproducible build) | passing |
 | R-FUNC-PKG-017 | `tests/e2e/test_deb.py` (`EXTERNALLY-MANAGED` is in the interpreter's stdlib directory and installing into it is refused with the message pointing to the Python package), `test_tree.py` (the control description states the supported interfaces) | passing |
 | R-FUNC-PKG-018 | `tests/e2e/test_package_test.py` (the spec, the run's source, config and lock and the test result of `import-and-package` equal those of the three commands one after another, apart from timestamps and sidecars) | passing |
-| R-FUNC-PKG-002 | `tests/e2e/test_package_test.py` (the package passes `test` in an environment made from the lock and the wheel alone, and the lock has no `servemi` distribution) | passing |
+| R-FUNC-PKG-002 | `tests/e2e/test_package_test.py` (the package passes `test` in an environment made from the lock and the wheel alone, and the lock's only `servemi` distributions are the runtime and `servemi-spec`) | passing |
 
 The tests of feature 8 are in `distributions/servemi-archive/tests/` (publishing with a fake download) and `tests/e2e/test_archive.py` (real packages).
 

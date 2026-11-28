@@ -18,7 +18,8 @@ from pydantic import BaseModel
 
 from servemi.config.paths import path_exists, string_mode
 from servemi.errors import ServemiError
-from servemi_spec._runtime.yamlconf import (
+from servemi_spec.partial import make_partial
+from servemi_spec.yamlconf import (
     Assignment,
     FieldPath,
     Level,
@@ -33,7 +34,6 @@ from servemi_spec._runtime.yamlconf import (
     load_yaml_file,
     to_plain,
 )
-from servemi_spec.partial import make_partial
 
 ENV_PREFIX = "SERVEMI"
 #: The second segment of an environment variable that belongs to a document, not to the settings.

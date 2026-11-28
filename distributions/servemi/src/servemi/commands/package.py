@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from pydantic_settings import CliPositionalArg, SettingsConfigDict
 
-from servemi_spec._runtime.yamlconf import Level
+from servemi_spec.yamlconf import Level
 
 
 class PackageOptions(BaseModel):

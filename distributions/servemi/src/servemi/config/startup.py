@@ -24,7 +24,8 @@ from servemi.config.documents import (
 from servemi.config.source import using
 from servemi.errors import ServemiError
 from servemi.settings import ServemiSettings, user_cache_dir, user_config_dir, user_data_dir
-from servemi_spec._runtime.yamlconf import (
+from servemi_spec.errors import format_errors
+from servemi_spec.yamlconf import (
     Level,
     LevelError,
     YamlError,
@@ -33,7 +34,6 @@ from servemi_spec._runtime.yamlconf import (
     merge_levels,
     to_plain,
 )
-from servemi_spec.errors import format_errors
 
 log = logging.getLogger("servemi")
 

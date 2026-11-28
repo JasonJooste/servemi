@@ -30,9 +30,9 @@ from servemi.packaging.config_stage import (
 from servemi.packaging.lock import earlier_locks, lock_stage
 from servemi.settings import ServemiSettings
 from servemi_spec import Spec, check_workspace, is_development_source
-from servemi_spec._runtime.yamlconf import Level
 from servemi_spec.models import FileArtifact
 from servemi_spec.workspace import SPEC_FILE
+from servemi_spec.yamlconf import Level
 
 log = logging.getLogger("servemi")
 
@@ -183,7 +183,7 @@ def _run(
     if not result.ok:
         lines: list[str] = []
         if result.gaps:
-            from servemi_spec._runtime.yamlconf import format_path
+            from servemi_spec.yamlconf import format_path
 
             names = ", ".join(format_path(p) for p in result.gaps)
             count = len(result.gaps)

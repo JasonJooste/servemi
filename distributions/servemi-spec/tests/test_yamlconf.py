@@ -2,7 +2,7 @@
 
 import pytest
 
-from servemi_spec._runtime.yamlconf import Replace, YamlError, dump_yaml, load_yaml, to_plain
+from servemi_spec.yamlconf import Replace, YamlError, dump_yaml, load_yaml, to_plain
 
 
 def test_yaml_12_core_schema():

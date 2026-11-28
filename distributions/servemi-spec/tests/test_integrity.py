@@ -16,8 +16,8 @@ from servemi_spec import (
     spec_hash,
     validate_spec_data,
 )
-from servemi_spec._runtime.yamlconf import dump_yaml, load_yaml_file, to_plain
 from servemi_spec.integrity import sha256_file
+from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 SPEC_FILE = "spec.yaml"
 

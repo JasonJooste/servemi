@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: MIT-0
 """The package's own ``test``: run every example of the spec and compare (R-FUNC-INF-009).
 
 ``test`` prints ``PASS <name>`` or ``FAIL <name>`` per example, with the expected and actual values
@@ -14,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._wire import WireError, dumps, loads
+from .wire import WireError, dumps, loads
 
 __all__ = ["ExampleResult", "TestReport", "compare", "load_examples", "run_examples"]
 
@@ -162,7 +161,7 @@ def _is_rows(value: Any) -> bool:
 
 def run_examples(wrapper: Any, package_dir: Path, *, echo: bool = False, out: Any = None) -> TestReport:
     """Run every example through ``wrapper.predict_json``-equivalent calls; print when ``echo``."""
-    from ._pipeline import run_json
+    from .predict import run_json
 
     report = TestReport()
     for example in load_examples(package_dir):

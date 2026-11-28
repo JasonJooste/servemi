@@ -1,10 +1,10 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.9  
+Version 0.10  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-27
+2026-11-28
 
 > **Status:** Vision baseline. Only deliberately deferred questions remain open; they are marked `❓ OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions). The reasoning behind decisions is in the design decisions of [vision_design.md](vision_design.md) (`D-nnn`). Requirements are in table form. Each phase's requirements document cites the ones it covers by ID and adds what the vision leaves out: acceptance criteria, exact limits, edge cases and verification.
 
@@ -47,6 +47,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-IMP-027 (P3: automatic detection of the model's virtual environment). | 0.7 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-SPEC-020 (an undescribed input or output is an explicit `null` and a warning); R-FUNC-SPEC-021 and R-FUNC-IMP-028 (P3: a comment on every spec entry, and hints for empty optional fields in the suggested config). | 0.8 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: CON-4 and A2 (numpydantic is read by import, and generated packages don't depend on it; vision D-005, MVP-D-049). | 0.9 |
+| Jason Jooste | 2026-11-28 | Revised in the MVP phase: R-FUNC-PKG-002 (a generated package depends on one ServeMI distribution, the inference runtime, instead of being standalone; vision D-003, MVP-D-050); R-COMP-001 (the MIT-0 files are the templates and the files written into a package, not a runtime library); R-REUSE-002 (the codecs are in the runtime). | 0.10 |
 
 ## 1. Introduction
 
@@ -387,7 +388,7 @@ All packaging output goes into package runs under `packages/` (R-FUNC-PKG-020), 
 | ID | Statement | Phase | Verify |
 |----|-----------|-------|--------|
 | R-FUNC-PKG-001 | `servemi package` shall package a model from a complete spec plus a complete package config (R-FUNC-CFG-004), and reject either if incomplete or if its integrity block doesn't match. | MVP | T |
-| R-FUNC-PKG-002 | Generated packages shall be **fully standalone**, with no runtime dependency on any ServeMI distribution. Generated code shall be readable without reading ServeMI, and pass a pinned ruff (`format --check`, `check`) as generated; copied user code is left as written and excluded from that check (D-004). | MVP | I |
+| R-FUNC-PKG-002 | A generated package shall depend on **one ServeMI library, the inference runtime** (`servemi-inference-runtime`, which itself needs `servemi-spec`), besides the model's own dependencies, and on no other ServeMI code at run time. The runtime holds what is the same for every model (configuration levels, the wire format and its adapters, the command line, serve sessions, artifact fetching, the example runner, the wrapper's base class); what depends on the spec (the IO classes, the wrapper's typed `predict` and `predict_batch`, the settings classes) is rendered into the package. The runtime's requirements have a lower bound and no upper one (the one exception is `servemi-spec`, which is pinned to the runtime's own version because the two are released together), so it adds as little as possible to the model's environment. Generated code shall be readable without reading ServeMI's source, and pass a pinned ruff (`format --check`, `check`) as generated; copied user code is left as written and excluded from that check (D-003, D-004). | MVP | I |
 | R-FUNC-PKG-003 | Generated **source** shall be deterministic: the same spec, package config, lock file, their two provenance sidecars (copied in verbatim, R-BUILD-002) and ServeMI version give byte-identical source. "The same spec" includes every file its checksums cover (the code in its integrity block, bundled artifacts, example files); the target archive is part of the package config; a converted package's derived artifacts sit in the archive mirror by content hash (R-FUNC-PKG-014). Generation reads no file the spec does not pin, apart from the two sidecars. Assembled distributables (wheel, deb, image) need not be byte-identical. Bulk tooling regenerates and reassembles a package when the hash of those inputs changes, and republishes it, with a packaging-revision bump (R-ML-002), only when its generated-source hash, which leaves out the embedded sidecars, changes (D-037). | MVP | T |
 | R-FUNC-PKG-004 | A packager may **extend** another through ordinary Python dependencies, calling its library API directly (e.g. `servemi-package-ros` → `servemi-package-deb` → `servemi-package-python`). The extending packager's package config is a **superset** of the extended one's, with no duplicated sections. | MVP | D |
 | R-FUNC-PKG-005 | **Python packager:** generate an installable Python distribution with the CLI and Python API, one per spec, named after the spec name (§1.3). Its normal dependencies are the spec's ranges as plain PEP 440 specifiers (e.g. `torch>=2.4,<2.6`), never local-version pins (`+cpu`) or URLs, and its `requires-python` is the spec's Python range: the **model library** use. A **`[pinned]` extra** pins every lock entry with `==`, marked for the target Python: the **model executable** use. Neither carries an index or hashes; the accelerator build is decided by the index the installer is pointed at. The generated README gives the install commands: `pip install <pkg>` for a library and `uv tool install "<pkg>[pinned]"` (or pipx) for an executable, each with the spec's accelerator index where `environment.index` is set. It states the tested combination (Python and key versions) and that other combinations within the ranges are untested. From P3 it gives the system packages a manual install needs as one `sudo apt install …` command (R-FUNC-SPEC-008). Without the index, the package still installs and runs on the default index's build (R-FUNC-INF-013). | MVP / P3 (apt command) | T |
@@ -498,7 +499,7 @@ N/A: ServeMI is aimed at prototyping, with no uptime goals. The REST package giv
 
 | ID | Statement | Phase | Verify |
 |----|-----------|-------|--------|
-| R-COMP-001 | ServeMI's source is MIT-licensed (CON-2), except the runtime modules and templates that are copied into generated packages: those are licensed **MIT-0** in the repository (SPDX `MIT-0` headers, enforced by a CI check), and contributions to them are accepted under MIT-0 ([CONTRIBUTING.md](../CONTRIBUTING.md)). Everything ServeMI writes into a generated package is therefore MIT-0, which needs no notice, so the whole package can carry the model's licence alone (R-COMP-002). | MVP | I |
+| R-COMP-001 | ServeMI's source is MIT-licensed (CON-2), except the templates and the files that are written into generated packages: those are licensed **MIT-0** in the repository (SPDX `MIT-0` headers, enforced by a CI check), and contributions to them are accepted under MIT-0 ([CONTRIBUTING.md](../CONTRIBUTING.md)). Everything ServeMI writes into a generated package is therefore MIT-0, which needs no notice, so the whole package can carry the model's licence alone (R-COMP-002); the inference runtime is an ordinary MIT-licensed dependency with its own licence file. | MVP | I |
 | R-COMP-002 | A package's licence shall be the one declared in the spec (normally the model's), applied to the whole package. | MVP | I |
 | R-COMP-003 | Packages shall include the model's attribution and citation, from the spec, in the model card. | MVP | I |
 
@@ -537,7 +538,7 @@ N/A for ServeMI itself. Distributing models is covered by R-FUNC-REPO.
 | ID | Statement | Phase | Verify |
 |----|-----------|-------|--------|
 | R-REUSE-001 | The spec schema, the validator, JSON (de)serialisation and the integrity check shall be usable as a library (`servemi-spec`), without the CLI or any packagers. Independent packagers build on it (D-006). | MVP | D |
-| R-REUSE-002 | Codecs shall be usable independently of the generated runtime (`servemi-codecs`). | P3 | D |
+| R-REUSE-002 | Codecs shall be usable independently of a generated package (they are modules of `servemi-inference-runtime`, MVP-D-050). | P3 | D |
 
 #### 3.5.6 Portability (R-PORT)
 

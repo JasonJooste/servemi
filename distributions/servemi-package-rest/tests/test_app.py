@@ -189,7 +189,7 @@ def test_the_settings_default_to_the_loopback_and_come_from_the_environment(serv
     from importlib import import_module
 
     _, package, _ = server()
-    config_module = import_module(f"{package.__name__}._config")
+    config_module = import_module("servemi_inference_runtime.config")
     settings = package._settings
     config, _ = config_module.load_config(settings.RestConfig, environ={}, read_files=False)
     assert (config.host, config.port) == ("127.0.0.1", 8000)

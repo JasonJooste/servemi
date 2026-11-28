@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from servemi_spec import SPEC_HEADER, check_workspace, make_integrity
-from servemi_spec._runtime.yamlconf import dump_yaml
+from servemi_spec.yamlconf import dump_yaml
 
 BASE: dict[str, Any] = {
     "servemi_spec": "0",

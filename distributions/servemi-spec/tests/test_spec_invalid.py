@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from servemi_spec import SpecError, validate_spec_data
-from servemi_spec._runtime.yamlconf import load_yaml_file, to_plain
+from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 CASES = to_plain(load_yaml_file(Path(__file__).parent / "corpus" / "invalid.yaml"))
 
