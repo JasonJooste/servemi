@@ -25,7 +25,9 @@ def test_a_model_directory_with_named_tensors_and_a_parameter(work, run, config,
     assert spec["io"]["batched"] is True
     assert list(spec["io"]["inputs"]) == ["left", "right"]
     assert spec["io"]["parameters"] == {"factor": {"type": "number", "default": 1.0}}
-    assert spec["io"]["outputs"] == {"predictions": {"kind": "tensor", "dtype": "float32", "shape": [3]}}
+    assert spec["io"]["outputs"] == {
+        "predictions": {"kind": "tensor", "dtype": "float32", "shape": [3], "description": None}
+    }
     assert spec["model"] == {
         "code": {"dir": "code", "entry": None, "steps": "_servemi_steps"},
         "inference_args": {},
@@ -77,7 +79,9 @@ def test_named_columns_are_a_table_and_an_unnamed_column_a_python_list(work, run
     spec = spec_of(work, "pricer")
     assert spec["io"]["inputs"]["data"]["kind"] == "table"
     assert list(spec["io"]["inputs"]["data"]["columns"]) == ["area", "rooms"]
-    assert spec["io"]["outputs"] == {"predictions": {"kind": "python", "schema": {"type": "number"}}}
+    assert spec["io"]["outputs"] == {
+        "predictions": {"kind": "python", "schema": {"type": "number"}, "description": None}
+    }
     assert spec["environment"]["dependencies"] == ["mlflow==3.1.4", "scikit-learn>=1.5", "pandas>=2.1"] or (
         "scikit-learn>=1.5" in spec["environment"]["dependencies"]
     )

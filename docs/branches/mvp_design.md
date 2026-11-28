@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 21, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv` and `mvp-suggested-alignment`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 22, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment` and `mvp-io-descriptions`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1175,6 +1175,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) keep both forms; (b) the `#` always in column 0, then a space, then the line's indentation.
 - **Outcome:** (b). Every commented line reads `# ` + its real indentation + the line, so the indentation can be read through the comment and deleting the first two characters gives the exact YAML line. Live lines are unchanged.
 - **Revisit:** none expected.
+
+#### MVP-D-048 An undescribed input or output is an explicit `null`, with a warning
+- **Implements:** R-FUNC-SPEC-020, R-FUNC-IMP-005
+- **Context:** a field with no description had no `description` key in the spec, so nothing showed what was missing, while every other optional entry (`citation`, `index`, `response`) is written as an explicit `null`.
+- **Options:** (a) leave the key out; (b) write `description: null` on every input and output; (c) also list the missing descriptions in the suggested config; (d) warn at import.
+- **Outcome:** (b) and (d). Import's late defaults write `description: null` on each input and output (tensor, table and python kind) that has none, and the report names each one as a warning (`io.outputs.predictions: no description (set io.outputs.predictions.description)`) in place of the usual `default:` line. The models still accept a spec without the key, so hand-written specs and earlier specs stay valid; parameters, inference args and table columns are not covered. (c), and a short comment on every spec entry, are P3 (R-FUNC-IMP-028, R-FUNC-SPEC-021).
+- **Revisit:** with R-FUNC-IMP-028 and R-FUNC-SPEC-021.
 
 ### Versioning
 

@@ -103,7 +103,9 @@ class M:
         capsys=capsys,
     )
     assert code == 0, err
-    assert spec["io"]["inputs"] == {"x": {"kind": "tensor", "dtype": "float32", "shape": [3]}}
+    assert spec["io"]["inputs"] == {
+        "x": {"kind": "tensor", "dtype": "float32", "shape": [3], "description": None}
+    }
     assert spec["io"]["outputs"] == {
         "y": {"kind": "tensor", "dtype": "float32", "shape": [3], "description": "The result."}
     }
@@ -131,7 +133,11 @@ class M:
     )
     assert code == 0, err
     assert set(spec["io"]["inputs"]) == {"x", "label"}
-    assert spec["io"]["inputs"]["label"] == {"kind": "python", "schema": {"type": "string"}}
+    assert spec["io"]["inputs"]["label"] == {
+        "kind": "python",
+        "schema": {"type": "string"},
+        "description": None,
+    }
     assert list(spec["io"]["outputs"]) == ["predictions"]  # a bare output is named predictions
     steps = (latest(work, "shape-model") / "code" / "_servemi_steps.py").read_text()
     assert 'return {"predictions": raw}' in steps and '"x": inputs.x' in steps
@@ -145,7 +151,9 @@ def test_a_dict_return_takes_names_and_tensor_facts_from_the_example(work, capsy
         capsys=capsys,
     )
     assert code == 0, err
-    assert spec["io"]["outputs"] == {"y": {"kind": "tensor", "dtype": "float32", "shape": [3]}}
+    assert spec["io"]["outputs"] == {
+        "y": {"kind": "tensor", "dtype": "float32", "shape": [3], "description": None}
+    }
     assert "dict(raw)" in (latest(work, "shape-model") / "code" / "_servemi_steps.py").read_text()
 
 
@@ -362,7 +370,12 @@ def test_a_missing_annotation_is_a_gap_filled_from_the_example_when_it_is_a_tens
         capsys=capsys,
     )
     assert code == 0, err
-    assert spec["io"]["inputs"]["x"] == {"kind": "tensor", "dtype": "float32", "shape": [3]}
+    assert spec["io"]["inputs"]["x"] == {
+        "kind": "tensor",
+        "dtype": "float32",
+        "shape": [3],
+        "description": None,
+    }
 
 
 def test_extract_io_false_imports_from_config_and_examples_alone(work, capsys, do_import, latest):
@@ -774,3 +787,34 @@ def test_a_venv_with_nothing_the_code_imports_warns_and_suggests_no_dependencies
     assert code == 2
     assert "has no installed package that the code imports" in err
     assert "dependencies: []" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_an_undescribed_io_field_is_written_as_null_and_warned_about(work, capsys, do_import):
+    """MVP-D-048: the spec shows what has no description; the import says so."""
+    code, err, spec = do_import(
+        work,
+        {
+            "m.py": IMPORTS
+            + """
+class Inputs(BaseModel):
+    x: NDArray[Shape["3"], Float32] = Field(description="Three numbers")
+
+
+class M:
+    def predict(self, inputs: Inputs) -> NDArray[Shape["3"], Float32]: ...
+"""
+        },
+        """
+        examples:
+          - request: {inputs: {x: {file: examples/x.npy}}, parameters: {}}
+            response: {outputs: {predictions: {file: examples/x.npy}}}
+        """,
+        capsys=capsys,
+    )
+    assert code == 0, err
+    assert spec["io"]["inputs"]["x"]["description"] == "Three numbers"
+    assert spec["io"]["outputs"]["predictions"]["description"] is None
+    assert "WARNING: io.outputs.predictions: no description (set io.outputs.predictions.description)" in err
+    assert (
+        "io.inputs.x: no description" not in err and "default: io.outputs.predictions.description" not in err
+    )
