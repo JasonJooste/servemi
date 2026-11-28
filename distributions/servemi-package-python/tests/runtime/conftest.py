@@ -392,7 +392,7 @@ def table_spec(batched: bool) -> dict[str, Any]:
         "environment": {
             "name": None,
             "python": ">=3.11",
-            "dependencies": ["pandas>=2.1"],
+            "dependencies": ["pandas>=2.2.2"],
             "index": None,
             "devices": ["cpu"],
             "system": {"apt": [], "conda": []},

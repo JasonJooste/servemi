@@ -50,7 +50,7 @@ BASE_DEPENDENCIES = (
     "ruamel.yaml>=0.18",
 )
 TENSOR_DEPENDENCIES = ("numpy>=1.26",)
-TABLE_DEPENDENCIES = ("pandas>=2.1", "pandera>=0.24")
+TABLE_DEPENDENCIES = ("pandas>=2.2.2", "pandera>=0.24")
 
 #: Runtime files copied byte for byte, by the name they get in the package: (name, source module, file).
 RUNTIME_FILES = (
