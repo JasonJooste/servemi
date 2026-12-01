@@ -297,9 +297,12 @@ def run_import(request: ImportRequest) -> int:
         except ServemiError as error:
             outcome.problems.extend(error.messages)
             ok = False
-        if not ok:
-            for directory in ("code", "bundled", "examples"):
-                shutil.rmtree(workspace / directory, ignore_errors=True)
+    if not ok:
+        for directory in ("code", "bundled", "examples"):
+            shutil.rmtree(workspace / directory, ignore_errors=True)
+        # a stopgap (MVP-D-052): the example files the suggested config names by their workspace path
+        # (`examples/<name>`) are carried into the failed run, so passing it back finds them beside it
+        copy_files([c for c in copies if c.carried], workspace)
     previous = previous_successful(workspace.parent, workspace)
     generated_at = _generated_at(previous, integrity, now)
 

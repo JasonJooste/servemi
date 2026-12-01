@@ -577,3 +577,49 @@ def test_a_missing_relative_example_file_names_every_directory_searched(knn, cap
     code, _, err = run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
     assert code != 0 and "examples/first.npy is not a file in" in err
     assert str(knn["work"]) in err and str(knn["model"]) in err
+
+
+def test_a_failed_run_carries_the_example_files_its_suggested_config_names(
+    knn, capsys, latest, run, knn_config_text
+):
+    """MVP-D-052, a stopgap: an example file found beside a config is copied into a failed run too, so
+    each run's suggested config can be passed back, however many failed runs come between."""
+    import shutil
+
+    # a suggested config copied out with its examples/ folder, then edited: environment.python removed
+    config_dir = knn["work"] / "elsewhere"
+    (config_dir / "examples").mkdir(parents=True)
+    shutil.move(knn["model"] / "examples" / "first.npy", config_dir / "examples" / "first.npy")
+    config = config_dir / "suggested-config.yaml"
+    config.write_text(
+        "# Suggested config written by `servemi import python` at 2026-12-01T00:00:00Z.\n"
+        + knn_config_text.replace('  python: ">=3.11"\n', "")
+    )
+    for _ in range(2):  # each failed run's suggested config is the next run's only config
+        code, _, err = run(["import", "python", knn["model"], "--config", config], capsys)
+        assert code == 2 and "environment.python" in err, err  # still unset
+        workspace = latest(knn["work"])
+        assert workspace != config.parent  # a new failed run
+        assert (workspace / "examples" / "first.npy").is_file()
+        assert not (workspace / "code").exists() and not (workspace / "bundled").exists()
+        assert "file: examples/first.npy" in (workspace / "suggested-config.yaml").read_text()
+        config = workspace / "suggested-config.yaml"
+    shutil.rmtree(config_dir)  # only the last failed run's copy is left
+    code, _, err = run(
+        ["import", "python", knn["model"], "--config", config, "--environment.python", ">=3.11"], capsys
+    )
+    assert code == 0, err
+    workspace = latest(knn["work"])
+    assert (workspace / "examples" / "first.npy").is_file()
+    assert spec_of(workspace)["examples"][0]["request"]["inputs"]["features"]["file"] == "examples/first.npy"
+
+
+def test_a_failed_run_carries_no_example_file_from_the_model_directory(
+    knn, capsys, latest, run, knn_config_text
+):
+    """The model directory still holds its own example files, so a failed run needs no copy (MVP-D-052)."""
+    config = knn["work"] / "no-python.yaml"
+    config.write_text(knn_config_text.replace('  python: ">=3.11"\n', ""))
+    code, _, _ = run(["import", "python", knn["model"], "--config", config], capsys)
+    assert code == 2
+    assert not (latest(knn["work"]) / "examples").exists()
