@@ -25,6 +25,9 @@ __all__ = ["FileCopy", "copy_files", "resolve_files"]
 class FileCopy:
     source: Path
     destination: str  # relative to the workspace
+    # an example file the spec records at its workspace path (`examples/<name>`), because it came from
+    # beside a config or from an absolute path: a failed run keeps it too (MVP-D-052)
+    carried: bool = False
 
 
 def _resolve(
@@ -129,9 +132,8 @@ def resolve_files(
                     path = _resolve(root, f"{where}.file", value["file"], errors, extra_roots)
                 if path is None:
                     continue
-                if from_config or value["file"].startswith(
-                    "/"
-                ):  # copied under its name: the spec records that
+                carried = from_config or value["file"].startswith("/")
+                if carried:  # copied under its name: the spec records that
                     destination = f"examples/{path.name}"
                     if any(c.destination == destination and c.source != path for c in copies):
                         errors.append(f"{where}.file: another example file is already named {path.name}")
@@ -146,7 +148,7 @@ def resolve_files(
                     continue
                 _fill(value, "sha256", sha256_file(path), where, f"the file {value['file']}", errors)
                 total += size
-                copies.append(FileCopy(path, value["file"]))
+                copies.append(FileCopy(path, value["file"], carried))
     if total > BUNDLED_TOTAL_MAX:
         errors.append(
             f"artifacts: bundled and example files total {total} bytes "

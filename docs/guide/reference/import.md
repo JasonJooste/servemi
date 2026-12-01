@@ -54,7 +54,7 @@ specs/<spec name>/<UTC timestamp>/
 specs/<spec name>/latest    a symlink to the newest run, successful or not
 ```
 
-A failed run holds only the last two files, plus an `examples/` folder in one case: the model's inputs are complete and no example was given. Import then suggests an example request of zero-filled tensors and the smallest valid python values, and writes the tensors there; `--config` accepts those paths (and no absolute path outside the specs directory). The values are made up, so replace them with real data before you rely on them. At most `import.keep_failed_workspaces` (default 5) failed runs are
+A failed run holds only the last two files, plus an `examples/` folder in two cases. The first is when the model's inputs are complete and no example was given. Import then suggests an example request of zero-filled tensors and the smallest valid python values, and writes the tensors there; `--config` accepts those paths (and no absolute path outside the specs directory). The values are made up, so replace them with real data before you rely on them. The second is when a config gave example files from beside itself (or by such an absolute path). Import copies them there, so the run's suggested config can be passed back as it is. This is a stopgap: a later version keeps examples apart from import runs. At most `import.keep_failed_workspaces` (default 5) failed runs are
 kept per spec name. If the spec name isn't known, nothing is written.
 
 ## The suggested config
