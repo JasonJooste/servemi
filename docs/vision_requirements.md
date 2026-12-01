@@ -1,10 +1,10 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.10  
+Version 0.11  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-28
+2026-12-01
 
 > **Status:** Vision baseline. Only deliberately deferred questions remain open; they are marked `❓ OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions). The reasoning behind decisions is in the design decisions of [vision_design.md](vision_design.md) (`D-nnn`). Requirements are in table form. Each phase's requirements document cites the ones it covers by ID and adds what the vision leaves out: acceptance criteria, exact limits, edge cases and verification.
 
