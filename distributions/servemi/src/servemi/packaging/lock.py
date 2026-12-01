@@ -19,6 +19,7 @@ import rfc8785
 
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.interfaces import LockRequest
+from servemi.packaging.local_wheels import local_wheels, needs_local_wheels
 from servemi.packaging.uv import run_uv
 
 log = logging.getLogger("servemi")
@@ -61,8 +62,12 @@ def _table(request: LockRequest, digest: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def resolve(request: LockRequest, target: Path) -> None:
-    """Resolve ``request`` with ``uv pip compile`` for its Python and platform, into ``target``."""
+def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -> None:
+    """Resolve ``request`` with ``uv pip compile`` for its Python and platform, into ``target``.
+
+    With ``cache_dir``, ServeMI's own distributions are found as local wheels when they are installed
+    from a source tree (a stopgap until they are on an index, MVP-D-053).
+    """
     digest = inputs_hash(request.inputs())
     with tempfile.TemporaryDirectory(prefix="servemi-lock-") as tmp:
         requirements = Path(tmp) / "requirements.in"
@@ -83,6 +88,10 @@ def resolve(request: LockRequest, target: Path) -> None:
         ]
         if request.index is not None:
             args += ["--extra-index-url", request.index]
+        if cache_dir is not None and needs_local_wheels(request.dependencies):
+            wheels = local_wheels(cache_dir)
+            if wheels is not None:
+                args += ["--find-links", str(wheels)]
         run_uv(args)
         text = produced.read_text(encoding="utf-8")
     target.write_text(text.rstrip("\n") + "\n" + _table(request, digest), encoding="utf-8")
@@ -106,6 +115,7 @@ def lock_stage(
     run: Path,
     earlier: list[Path],
     given: list[Path],
+    cache_dir: Path | None = None,
 ) -> dict[str, Path]:
     """Write every lock the packager asked for into ``run``: from ``--lock`` files (a matching hash),
     from an earlier run (a matching hash, no resolver), or by resolving."""
@@ -137,7 +147,7 @@ def lock_stage(
                 log.info(f"lock: reusing {reused}")
             else:
                 log.info(f"lock: resolving {request.filename}")
-                resolve(request, target)
+                resolve(request, target, cache_dir)
         locks[request.filename] = target
     if errors:
         raise ServemiError(errors, exit_code=EXIT_INVALID)
