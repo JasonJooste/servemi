@@ -35,6 +35,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-060 (call examples are on the callables). | 0.4 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-005 (generated packages don't depend on numpydantic; MVP-D-049). | 0.5 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-003, D-004, D-007, D-008 and the vocabulary, design principle 2, V-006 and the distribution table (a generated package imports one runtime library, `servemi-inference-runtime`; MVP-D-050). | 0.6 |
+| Jason Jooste | 2026-12-01 | Added in the MVP phase, for P2: D-061 (IO groups are kept outside the spec). | 0.7 |
 
 ## 1. Introduction
 
@@ -475,6 +476,12 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** (a) a reference model corpus in CI; (b) a committed JSON Schema export with an additive-change check; (c) dogfooding through REST and ROS; (d) a published, versioned JSON Schema; (e) none yet: package real models early.
 - **Outcome:** (e) while the schema is still moving.
 - **Revisit:** before the first release that promises schema stability; (b) is cheap then.
+
+#### D-061 IO groups are kept outside the spec
+- **Context:** A model is often replaced by another with the same interface, and the caller hopes it just works. An example request depends only on the IO schema, yet a spec's examples belong to one model and one import. Raised in the MVP phase, where a suggested example (MVP-D-044) was lost between import runs.
+- **Options:** (a) a group name in the spec; (b) groups kept outside the specs, a spec's membership computed by matching its IO; (c) groups kept outside the specs, listing their members; (d) no groups: each spec carries its own examples.
+- **Outcome:** groups, kept outside the spec, planned for P2, whose bulk imports make the first families of models with one IO (such as ImageNet classifiers) (R-FUNC-SPEC-022, R-FUNC-IMP-029). A group is a relation between specs, not a fact about one model, as a separate table is in a database: (a) would make grouping need a re-import and change the integrity block, and would allow only one group per model. (d) keeps the MVP's behaviour, where a re-import of the same IO starts without the examples the last one suggested. Between (b) and (c), and whether members may extend a group, is open (OPEN-006), leaning to (b) with exact matches. A group holds example requests only, since responses differ between models, and leaves inference args out, since they are per-model setup.
+- **Revisit:** when P2 starts.
 
 ### Import
 
