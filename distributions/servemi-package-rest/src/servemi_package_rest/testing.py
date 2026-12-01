@@ -86,7 +86,7 @@ def check_rest_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) 
     wheels = sorted(dist.glob("*.whl"))
     if len(models) != 1 or len(wheels) != 1:
         return TestOutcome("not-tested", f"needs the model's deb and wheel beside {deb.name} in its dist/")
-    mounts = ["-v", f"{dist}:/dist:ro", *find_links_mounts()]
+    mounts = ["-v", f"{dist}:/dist:ro", *find_links_mounts(locks=run.glob("pylock*.toml"))]
     sources = ""
     if artifact_cache is not None and (artifact_cache / "artifacts").is_dir():
         mounts += ["-v", f"{(artifact_cache / 'artifacts').resolve()}:/servemi-artifacts:ro"]

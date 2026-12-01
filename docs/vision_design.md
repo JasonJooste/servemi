@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.7  
+Version 0.8  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-01
@@ -36,6 +36,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-005 (generated packages don't depend on numpydantic; MVP-D-049). | 0.5 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-003, D-004, D-007, D-008 and the vocabulary, design principle 2, V-006 and the distribution table (a generated package imports one runtime library, `servemi-inference-runtime`; MVP-D-050). | 0.6 |
 | Jason Jooste | 2026-12-01 | Added in the MVP phase, for P2: D-061 (IO groups are kept outside the spec). | 0.7 |
+| Jason Jooste | 2026-12-01 | Revised in the MVP phase: D-035 (ServeMI's own distributions built from a local source tree add a lock input; MVP-D-053); D-050 (the hosted index and mirror come first in P2). | 0.8 |
 
 ## 1. Introduction
 
@@ -585,6 +586,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Outcome:** (a). The **target environment** is what one package config targets: a Python version selected from the spec's range, plus the arch and OS release it sets. The lock stage of `servemi package` resolves the spec's ranges into the run's `pylock.toml`, keyed by a hash of its resolution inputs; a lock with the same hash from an earlier run under `packages/<spec name>/` is reused, and `--lock <file>` takes one the user keeps (CI, teams). The lock is the only pinned artifact: the deb, Docker and `servemi package test` install from it, and the `[pinned]` extra pins every entry with `==` (`uv tool install "<pkg>[pinned]"`), while the normal dependencies are the spec's ranges. Extras carry no index, so CUDA install commands still add it. There is no constraints file; the README gives system packages as one `sudo apt install …` command (P3). Ranges are claims in the MVP, with the tested combination stated in the README; from P2 `servemi package test` also tests the edges (lowest versions on the lowest Python, highest on the highest), which local runs may skip and publishing may not.
   - **Wider ranges for the archive (P2):** the bulk tooling, and nothing user-facing, searches ranges for a short curated list of key ML libraries (e.g. torch, numpy, transformers): downward from the locked version and across the Python range, running each model's examples with uv's `--resolution lowest-direct`, capped per library. It writes the ranges that pass into the model's config file, which import reads like any other. Other libraries get the version the source states (MLflow's `requirements.txt`, HF's `transformers_version`), or the locked one, as the floor, up to the next major. Options weighed: extraction plus a range policy; this verified search; static estimation from API usage (research tools such as PyEGo, none maintained; beyond CON-5); policy now and search later. Tools for which packages a model needs (pipreqs, pigar, deptry, FawltyDeps; vermin for the minimum Python) and for deprecated usage (TorchFix, Ruff's `NPY` rules, pyright or mypy with PEP 702) don't find a floor, but may prune the search later.
 - **To check in the MVP phase:** installer support for installing from `pylock.toml`.
+- *Revised in the MVP phase (MVP-D-053): until ServeMI's own distributions are published, they may be built from the local source tree ServeMI is installed from, and the hash of those sources is then one more resolution input, so a lock made from older sources is not reused.*
 
 #### D-036 `servemi package test` is a command of its own and gates publishing
 - **Options:** for the test: (a) its own command, required for publishing; (b) part of `assemble`, with `--no-check`; (c) its own step, run "always" only in pipelines. Its name: `check`; `test`, matching "tested" and the package's own `test`. For packages that couldn't be tested: count only tested packages towards the success criterion; don't publish them; publish them with a label; both count and label.
@@ -661,7 +663,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-050 `servemi-archive`: a static layout and one opinionated server
 - **Options:** (a) the layout and a publish command; (b) (a) plus one opinionated HTTP server; (c) existing servers in a compose file; (d) no archive tool in the MVP. Reviewed and not adopted as servers, since they add little over static files: pypiserver, devpi, MinIO/Garage, `registry:2`. aptly or reprepro may still build the static apt repository (D-052).
-- **Outcome:** (b), minimal: a static layout (`simple/`, `apt/`, `artifacts/sha256/`), published into by `servemi-archive`, reached through `file://` locally, with one opinionated server (e.g. nginx through compose). The layout is also a library `servemi` uses to write derived artifacts. It refuses to publish a distributable without a passing test result for its hash. It is a separate package because its audience runs the hosting. It may be rough in the MVP (e.g. an unsigned local apt repository). The production host is open (OPEN-002).
+- **Outcome:** (b), minimal: a static layout (`simple/`, `apt/`, `artifacts/sha256/`), published into by `servemi-archive`, reached through `file://` locally, with one opinionated server (e.g. nginx through compose). The layout is also a library `servemi` uses to write derived artifacts. It refuses to publish a distributable without a passing test result for its hash. It is a separate package because its audience runs the hosting. It may be rough in the MVP (e.g. an unsigned local apt repository). The production host is open (OPEN-002). *Revised in the MVP phase: P2 starts with the hosted index and mirror, before the bulk work, so generated packages install from a hosted index instead of local paths; OPEN-002 is answered first in P2.*
 
 #### D-051 Licences are extracted with their evidence and reviewed before publishing
 - **Options:** (a) automated licence classification; (b) manual review by the repository maintainer; (c) both, automation as a pre-filter. For a licence the source states: a suggestion only; extracted, with its evidence recorded.

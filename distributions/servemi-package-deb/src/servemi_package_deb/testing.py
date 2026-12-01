@@ -8,8 +8,9 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+from urllib.parse import unquote
 
 from servemi.interfaces import TestOutcome
 from servemi_spec.yamlconf import load_yaml_file, to_plain
@@ -35,16 +36,26 @@ def _last(text: str) -> str:
     return lines[-1] if lines else "no output"
 
 
-def find_links_mounts(env: Mapping[str, str] | None = None) -> list[str]:
-    """Mounts for the directories in ``UV_FIND_LINKS``, at the same paths.
+_LOCAL_WHEEL = re.compile(r'url = "file://([^"]+\.whl)"')
+
+
+def find_links_mounts(env: Mapping[str, str] | None = None, locks: Iterable[Path] = ()) -> list[str]:
+    """Mounts for the directories in ``UV_FIND_LINKS`` and those of the local wheels ``locks`` name, at
+    the same paths.
 
     Until the runtime library is on an index, a lock names its wheels by path, so the container needs them
-    there (MVP-D-050).
+    there (MVP-D-050); a lock made from ServeMI's own local wheels names a directory in the cache, which
+    ``UV_FIND_LINKS`` doesn't list (MVP-D-053).
     """
-    mounts: list[str] = []
+    found: list[Path] = []
     for item in (os.environ if env is None else env).get("UV_FIND_LINKS", "").split():
-        if Path(item).is_dir():
-            mounts += ["-v", f"{Path(item).resolve()}:{Path(item).resolve()}:ro"]
+        found.append(Path(item))
+    for lock in locks:
+        for match in _LOCAL_WHEEL.finditer(lock.read_text(encoding="utf-8")):
+            found.append(Path(unquote(match.group(1))).parent)
+    mounts: list[str] = []
+    for directory in dict.fromkeys(p.resolve() for p in found if p.is_dir()):
+        mounts += ["-v", f"{directory}:{directory}:ro"]
     return mounts
 
 
@@ -56,7 +67,7 @@ def check_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) -> Te
     package = str(config["package"]["name"])
     root = str(config["deb"]["install_root"])
     sources = ""
-    mounts = ["-v", f"{deb.parent.resolve()}:/dist:ro", *find_links_mounts()]
+    mounts = ["-v", f"{deb.parent.resolve()}:/dist:ro", *find_links_mounts(locks=run.glob("pylock*.toml"))]
     if artifact_cache is not None and (artifact_cache / "artifacts").is_dir():
         mounts += ["-v", f"{(artifact_cache / 'artifacts').resolve()}:/servemi-artifacts:ro"]
         sources = "artifact_sources: [file:///servemi-artifacts]\n"

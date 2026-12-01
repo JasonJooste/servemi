@@ -1,7 +1,8 @@
 """The lock stage (MVP-V-007, MVP-D-019): one ``pylock.toml`` per resolution, keyed by its inputs.
 
 The inputs hash is the sha256 of the RFC 8785 canonical JSON of ``{dependencies, python, index,
-platform}``. A lock is reused, whatever run it came from, when its hash matches; ``--lock`` names one
+platform}``, plus ``local_wheels`` while ServeMI's own distributions are built from a checkout
+(MVP-D-053). A lock is reused, whatever run it came from, when its hash matches; ``--lock`` names one
 the user keeps. ServeMI appends a ``[tool.servemi]`` table to what uv writes; the uv version is not
 an input.
 """
@@ -19,12 +20,12 @@ import rfc8785
 
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.interfaces import LockRequest
-from servemi.packaging.local_wheels import local_wheels, needs_local_wheels
+from servemi.packaging.local_wheels import local_sources_digest, local_wheels, needs_local_wheels
 from servemi.packaging.uv import run_uv
 
 log = logging.getLogger("servemi")
 
-__all__ = ["inputs_hash", "lock_inputs", "lock_stage", "resolve"]
+__all__ = ["inputs_hash", "lock_inputs", "lock_request_inputs", "lock_stage", "resolve"]
 
 
 def inputs_hash(inputs: dict[str, Any]) -> str:
@@ -51,14 +52,25 @@ def _toml_string(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _table(request: LockRequest, digest: str) -> str:
+def lock_request_inputs(request: LockRequest, local: str | None = None) -> dict[str, Any]:
+    """The request's resolution inputs, plus ``local_wheels`` (the hash of the source trees its local
+    wheels are built from) when ServeMI's own distributions come from a checkout (MVP-D-053)."""
     inputs = request.inputs()
+    if local is not None:
+        inputs["local_wheels"] = local
+    return inputs
+
+
+def _table(request: LockRequest, digest: str, local: str | None = None) -> str:
+    inputs = lock_request_inputs(request, local)
     lines = ["", "[tool.servemi]", f"inputs_hash = {_toml_string(digest)}", "", "[tool.servemi.inputs]"]
     lines.append("dependencies = [" + ", ".join(_toml_string(d) for d in inputs["dependencies"]) + "]")
     lines.append(f"python = {_toml_string(inputs['python'])}")
     if inputs["index"] is not None:  # TOML has no null: a missing index is no index
         lines.append(f"index = {_toml_string(inputs['index'])}")
     lines.append(f"platform = {_toml_string(inputs['platform'])}")
+    if local is not None:
+        lines.append(f"local_wheels = {_toml_string(local)}")
     return "\n".join(lines) + "\n"
 
 
@@ -68,7 +80,8 @@ def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -
     With ``cache_dir``, ServeMI's own distributions are found as local wheels when they are installed
     from a source tree (a stopgap until they are on an index, MVP-D-053).
     """
-    digest = inputs_hash(request.inputs())
+    local = _local(request, cache_dir)
+    digest = inputs_hash(lock_request_inputs(request, local))
     with tempfile.TemporaryDirectory(prefix="servemi-lock-") as tmp:
         requirements = Path(tmp) / "requirements.in"
         requirements.write_text("".join(f"{dep}\n" for dep in request.dependencies), encoding="utf-8")
@@ -88,25 +101,34 @@ def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -
         ]
         if request.index is not None:
             args += ["--extra-index-url", request.index]
-        if cache_dir is not None and needs_local_wheels(request.dependencies):
+        if local is not None:
+            assert cache_dir is not None
             wheels = local_wheels(cache_dir)
             if wheels is not None:
                 args += ["--find-links", str(wheels)]
         run_uv(args)
         text = produced.read_text(encoding="utf-8")
-    target.write_text(text.rstrip("\n") + "\n" + _table(request, digest), encoding="utf-8")
+    target.write_text(text.rstrip("\n") + "\n" + _table(request, digest, local), encoding="utf-8")
 
 
-def _stale(path: Path, request: LockRequest) -> list[str]:
+def _local(request: LockRequest, cache_dir: Path | None) -> str | None:
+    if cache_dir is None or not needs_local_wheels(request.dependencies):
+        return None
+    return local_sources_digest()
+
+
+def _stale(path: Path, request: LockRequest, local: str | None = None) -> list[str]:
     found = lock_inputs(path)
-    wanted = request.inputs()
+    wanted = lock_request_inputs(request, local)
     if found is None:
         return [f"stale lock: {path} has no consistent [tool.servemi] table, so its inputs are not known"]
     _, inputs = found
     lines = []
-    for key in ("dependencies", "python", "index", "platform"):
-        if inputs.get(key) != wanted[key]:
-            lines.append(f"stale lock: {key} changed (was {inputs.get(key)!r}, now {wanted[key]!r}): {path}")
+    for key in ("dependencies", "python", "index", "platform", "local_wheels"):
+        if inputs.get(key) != wanted.get(key):
+            lines.append(
+                f"stale lock: {key} changed (was {inputs.get(key)!r}, now {wanted.get(key)!r}): {path}"
+            )
     return lines
 
 
@@ -127,13 +149,14 @@ def lock_stage(
     locks: dict[str, Path] = {}
     errors: list[str] = []
     for request in requests:
-        digest = inputs_hash(request.inputs())
+        local = _local(request, cache_dir)
+        digest = inputs_hash(lock_request_inputs(request, local))
         target = run / request.filename
         chosen = by_hash.get(digest)
         if chosen is None and given:
             # the lock the user passed for this request: the one with its file name, or the only one
             mine = [g for g in given if g.name == request.filename] or (given if len(given) == 1 else [])
-            errors.extend(line for g in mine for line in _stale(g, request))
+            errors.extend(line for g in mine for line in _stale(g, request, local))
             if not mine:
                 errors.append(f"stale lock: no --lock file has the inputs of {request.filename} ({digest})")
             continue

@@ -61,8 +61,11 @@ def fake(monkeypatch):
 
     def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -> None:
         resolved.append(request)
-        digest = lock_module.inputs_hash(request.inputs())
-        target.write_text("lock-version = '1.0'\n" + lock_module._table(request, digest), encoding="utf-8")
+        local = lock_module._local(request, cache_dir)
+        digest = lock_module.inputs_hash(lock_module.lock_request_inputs(request, local))
+        target.write_text(
+            "lock-version = '1.0'\n" + lock_module._table(request, digest, local), encoding="utf-8"
+        )
 
     monkeypatch.setattr("servemi.packaging.pipeline.load_packager", lambda name: FakePackager())
     monkeypatch.setattr("servemi.packaging.testing.load_packager", lambda name: FakePackager())
