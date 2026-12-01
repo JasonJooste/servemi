@@ -87,7 +87,7 @@ package and `rest` a REST server (see [the packagers](reference/packagers.md)).
 
 ## Test
 
-Until `servemi-spec` and `servemi-inference-runtime` are on an index, point `UV_FIND_LINKS` at a directory with their wheels (`uv build --wheel --out-dir <dir> distributions/servemi-spec distributions/servemi-inference-runtime`) before packaging.
+`servemi-spec` and `servemi-inference-runtime` are on no index yet. While ServeMI is installed from a checkout, `servemi package` builds their wheels from it into `<cache_dir>/local-wheels/` and locks against those, so packaging needs no setup. This is a stopgap until they are published. To use wheels of your own instead, point `UV_FIND_LINKS` at their directory (`uv build --wheel --out-dir <dir> distributions/servemi-spec distributions/servemi-inference-runtime`); it then wins.
 
 `servemi package test` installs the wheel into a clean environment from the lock, runs the spec's
 examples through it and records the result next to the package.

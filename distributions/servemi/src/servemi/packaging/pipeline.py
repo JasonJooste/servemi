@@ -197,7 +197,13 @@ def _run(
     config = result.config
     # 4 lock
     requests = packager.lock_requests(spec, config)
-    locks = lock_stage(requests, run, earlier_locks(request.settings.packages_dir / name), list(request.lock))
+    locks = lock_stage(
+        requests,
+        run,
+        earlier_locks(request.settings.packages_dir / name),
+        list(request.lock),
+        request.settings.cache_dir,
+    )
     # 5 generate
     src = run / "src"
     sidecar = workspace / SPEC_SIDECAR

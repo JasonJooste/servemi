@@ -59,7 +59,7 @@ def fake(monkeypatch):
     FakePackager.outcome = TestOutcome("passed", examples=(("first", "passed"),))
     resolved: list[LockRequest] = []
 
-    def resolve(request: LockRequest, target: Path) -> None:
+    def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -> None:
         resolved.append(request)
         digest = lock_module.inputs_hash(request.inputs())
         target.write_text("lock-version = '1.0'\n" + lock_module._table(request, digest), encoding="utf-8")
