@@ -79,6 +79,17 @@ def test_settings_flags_go_before_or_after_the_command_and_after_wins(echo):
     assert run.returncode == 0, run.stderr  # the one after the command wins
 
 
+def test_config_files_before_and_after_the_command_are_all_read_in_order(echo, tmp_path):
+    request = '{"inputs": {"text": "ab"}}'
+    first, second = tmp_path / "a.yaml", tmp_path / "b.yaml"
+    first.write_text("log: {level: nope}\n")  # invalid alone
+    second.write_text("log: {format: json}\n")
+    assert echo.cli("--config", str(first), "predict", "--config", str(second), stdin=request).returncode != 0
+    second.write_text("log: {level: debug}\n")
+    run = echo.cli("--config", str(first), "predict", "--config", str(second), stdin=request)
+    assert run.returncode == 0, run.stderr  # the later file wins over the earlier one
+
+
 def test_unknown_option_exits_2(echo):
     assert echo.cli("predict", "--nope").returncode == 2
     assert echo.cli().returncode == 2

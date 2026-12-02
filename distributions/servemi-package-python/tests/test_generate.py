@@ -305,3 +305,18 @@ def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, gener
     _, _, out = generate(workspaces("table-model"))
     (schema,) = out.rglob("_schema.py")
     assert "np.ndarray" in schema.read_text()
+
+
+def test_the_settings_flags_are_every_settable_field_of_the_package_config():
+    from pydantic import BaseModel
+    from servemi_inference_runtime.config import SETTABLE, PackageSettings
+    from servemi_package_python.generate import SETTINGS_FLAGS
+
+    expected = set()
+    for name in sorted(SETTABLE - {"inference_args"}):  # inference args are added per spec
+        annotation = PackageSettings.model_fields[name].annotation
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            expected |= {f"--{name}.{sub}".replace("_", "-") for sub in annotation.model_fields}
+        else:
+            expected.add(f"--{name}".replace("_", "-"))
+    assert {flag for flag, _ in SETTINGS_FLAGS} == expected

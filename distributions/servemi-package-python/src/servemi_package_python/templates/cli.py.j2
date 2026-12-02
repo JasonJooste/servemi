@@ -26,22 +26,28 @@ SETTINGS = {
 HIDDEN = {"--env.reject-unknown"}
 
 
-def parser() -> argparse.ArgumentParser:
-    # The settings go before or after the command (after it wins); unset ones stay out of args.
+def settings_parser(config_dest: str) -> argparse.ArgumentParser:
+    """The settings, which go before or after the command: a flag after it wins, and the
+    ``--config`` files before it are read first, then those after it. Unset flags stay out of args."""
     settings = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     title = "settings (also in a config file or as {{ env_prefix }}__<SETTING>)"
     group = settings.add_argument_group(title)
-    group.add_argument("--config", action="append", metavar="FILE", help="a config file")
+    text = "a config file (repeatable, later wins)"
+    group.add_argument("--config", dest=config_dest, action="append", metavar="FILE", help=text)
     for flag, flag_text in SETTINGS.items():
         shown = argparse.SUPPRESS if flag in HIDDEN else flag_text
         group.add_argument(flag, dest=flag, metavar="VALUE", help=shown)
+    return settings
 
+
+def parser() -> argparse.ArgumentParser:
     main = cli.ArgumentParser(
         prog=PACKAGE,
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        parents=[settings],
+        parents=[settings_parser("config")],
     )
+    settings = settings_parser("config_after_command")
     main.add_argument("--version", action="store_true", help="print the package's identity")
     commands = main.add_subparsers(
         dest="command", metavar="<command>", parser_class=cli.ArgumentParser
@@ -77,7 +83,8 @@ def run(args: argparse.Namespace) -> int:
     if args.command is None:
         parser().print_help()
         return 2
-    config = cli.configure(Config, getattr(args, "config", []), cli.settings_flags(args, SETTINGS))
+    files = [*getattr(args, "config", []), *getattr(args, "config_after_command", [])]
+    config = cli.configure(Config, files, cli.settings_flags(args, SETTINGS))
 
     if args.command == "fetch":
         Model.fetch(config, replacements=cli.artifact_replacements(args.artifact))

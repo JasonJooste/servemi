@@ -33,7 +33,7 @@ Every generated package has the same names: `Model`, its `Config`, and the IO cl
 (`import knn_model as knn` keeps two models apart). `from_env` reads the [settings](settings.md);
 `predict` takes the generated `Inputs` (and `Params`) and returns `Outputs`. `predict_batch` takes
 `InputsBatch` and returns `OutputsBatch`. Every class has a docstring with the fields, their types
-and bounds, and a call example (`help(Model.predict)`). An invalid value is an error before the
+and bounds; `Model`, `predict` and `predict_batch` also have a call example (`help(Model.predict)`). An invalid value is an error before the
 model runs.
 
 The package's `__init__.py` shows what `Model` does: `__init__` checks the artifacts and calls the
