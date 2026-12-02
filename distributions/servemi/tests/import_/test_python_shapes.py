@@ -818,3 +818,42 @@ class M:
     assert (
         "io.inputs.x: no description" not in err and "default: io.outputs.predictions.description" not in err
     )
+
+
+def test_a_venv_in_the_model_directory_is_found_without_being_named(work, capsys, run, write_files, latest):
+    """MVP-D-064: `.venv`, then `venv`, are read when `importer.venv` isn't set, and the path is written down."""
+    model, config = _venv_import(work, run, write_files, None)
+    _fake_venv(model / "venv", version="3.11.9")
+    _fake_venv(model / ".venv")
+    code, _, err = run(["import", "python", model, "--config", config], capsys)
+    assert code == 2
+    assert "using the virtual environment at" in err and ".venv; set importer.venv to choose another" in err
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    assert ">=3.12,<3.13" in text and "numpy==2.0.1" in text  # `.venv` first
+    assert f"venv: {model}/.venv" in text and "# extracted" in text
+
+
+def test_the_second_name_is_used_when_the_first_is_missing(work, capsys, run, write_files, latest):
+    model, config = _venv_import(work, run, write_files, None)
+    _fake_venv(model / "venv")
+    assert run(["import", "python", model, "--config", config], capsys)[0] == 2
+    assert f"venv: {model}/venv" in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_a_named_venv_wins_over_the_one_in_the_directory(work, capsys, run, write_files, latest):
+    model, config = _venv_import(work, run, write_files, None)
+    _fake_venv(model / ".venv", version="3.11.9")
+    _fake_venv(work / "env")
+    code, _, err = run(
+        ["import", "python", model, "--config", config, "--importer.venv", work / "env"], capsys
+    )
+    assert code == 2 and "using the virtual environment" not in err
+    assert ">=3.12,<3.13" in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_a_directory_without_a_pyvenv_cfg_is_not_a_venv(work, capsys, run, write_files, latest):
+    model, config = _venv_import(work, run, write_files, None)
+    (model / ".venv").mkdir()
+    code, _, err = run(["import", "python", model, "--config", config], capsys)
+    assert code == 2 and "virtual environment" not in err
+    assert "numpy==" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()

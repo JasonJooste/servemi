@@ -1,7 +1,7 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.17  
+Version 0.18  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-03
@@ -55,6 +55,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-CFG-002, R-FUNC-CFG-008, R-FUNC-IMP-009 and the vocabulary ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.15 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-SPEC-011 and R-FUNC-REPO-004 (the distribution, import name, command and system paths of a package carry the prefix `servemi-model-`; D-063, MVP-D-059). | 0.16 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-INT-001, R-FUNC-IMP-001 and R-FUNC-PKG-020 (the packager is a word after `package`, as the importer is after `import`; each importer and packager is also a command of its own; D-064, MVP-D-060). | 0.17 |
+| Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-IMP-027 (split: a `.venv` or `venv` in the model's directory is found in the MVP, the active environment stays P3; MVP-D-064). | 0.18 |
 
 ## 1. Introduction
 
@@ -391,7 +392,7 @@ Functional IDs carry a feature sub-prefix: `R-FUNC-<GROUP>-NNN`, numbered from 0
 | R-FUNC-IMP-024 | ServeMI shall import `.onnx` models: the IO schema is extracted from the model's signature, the `.onnx` file becomes an artifact, and the steps module runs it with onnxruntime. | P6 | T |
 | R-FUNC-IMP-025 | Import shall warn when the code of a pure-Python model's `__init__` opens a file by a relative or literal path, instead of taking it from `artifact_paths`, pointing to the declaration (`artifacts` in the spec and `artifact_paths` in the signature). The check reads the code with `ast`, never running it, and is a heuristic: it warns, and never fails an import. | P3 | T |
 | R-FUNC-IMP-026 | The suggested config (R-FUNC-IMP-007) shall show each key once when nothing differs between its entries: an empty mapping that import only extracted (e.g. `artifacts: {}`) shall not appear as a commented line beside the same key holding a missing field or a suggestion. P3 also reviews how the file is built (merged leaves, missing fields and suggestions are three sources joined in `render`, and the tree allows several entries per key) and simplifies it where the reviewed behaviour allows. | P3 | T |
-| R-FUNC-IMP-027 | Import shall find a virtual environment of the model without being told (a `.venv` or `venv` in the model's directory, or the active environment), say which it used, and suggest the environment from it as `importer.venv` does in the MVP (design MVP-D-046), by reading its files and never running it. | P3 | T |
+| R-FUNC-IMP-027 | Import shall find a virtual environment of the model without being told: a `.venv` or `venv` in the model's directory (MVP), or the active environment (P3; it makes the result depend on the shell it runs from, against the rule that behaviour doesn't depend on the environment). It shall say which it used, write it into the suggested config as `importer.venv`, and suggest the environment from it, by reading its files and never running it (design MVP-D-046, MVP-D-064). | MVP (model directory) / P3 (active environment) | T |
 | R-FUNC-IMP-028 | The suggested config (R-FUNC-IMP-007) shall list each optional field import left empty (a missing description first) as a hint line with a short explanation, `description:   # optional: what this field is`, that the user can fill in. | P3 | I |
 | R-FUNC-IMP-029 | Import shall find the IO groups (R-FUNC-SPEC-022) the spec's IO belongs to and suggest their example requests when the spec has none, so that an example outlives the import run that made it and serves every model with the same interface. A group example that a member's IO schema rejects fails that member's import, naming the group. | P2 | T |
 

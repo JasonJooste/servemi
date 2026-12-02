@@ -366,11 +366,24 @@ class _Extractor:
                     found.append(entry)
         return found
 
+    def _found_venv(self) -> str | None:
+        """``.venv``, then ``venv``, in the model's directory, the first with a ``pyvenv.cfg`` (MVP-D-064).
+        The active environment isn't looked at: the import's result mustn't depend on the shell."""
+        for name in (".venv", "venv"):
+            if (self.root / name / "pyvenv.cfg").is_file():
+                found = str(self.root / name)
+                log.info(f"using the virtual environment at {found}; set importer.venv to choose another")
+                self.out.importer.append(Assignment(("importer", "venv"), found, EXTRACTED))
+                return found
+        return None
+
     def _suggest_environment(self) -> None:
         """The Python range and the dependencies a virtual environment shows (MVP-D-046)."""
         venv = self.config.venv
         if venv is None:
-            return
+            venv = self._found_venv()
+            if venv is None:
+                return
         try:
             facts = read_venv(Path(venv).expanduser(), imported_modules(self._code_files()))
         except ValueError as error:

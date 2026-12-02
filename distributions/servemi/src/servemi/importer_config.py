@@ -36,8 +36,9 @@ class PythonImporterConfig(_Config):
     )
     venv: str | None = Field(
         None,
-        description="A virtual environment of the model: its Python version and installed packages are "
-        "suggested as `environment.python` and `environment.dependencies`.",
+        description="A virtual environment of the model (default: `.venv` or `venv` in its directory): its "
+        "Python version and installed packages are suggested as `environment.python` and "
+        "`environment.dependencies`.",
     )
 
 
