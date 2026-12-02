@@ -58,14 +58,14 @@ def check_interactive_args(args: list[str]) -> None:
 
 
 def importer_help(source: str | None) -> str:
-    """The importer's settings, as flags, for ``servemi import <source> --help`` (every importer's,
+    """The importer's config, as flags, for ``servemi import <source> --help`` (every importer's,
     each labelled, when no known source is named)."""
-    from servemi.importer_settings import IMPORTER_SETTINGS
-    from servemi.settings import setting_rows
+    from servemi.config import setting_rows
+    from servemi.importer_config import IMPORTER_CONFIG
 
-    chosen = {source: IMPORTER_SETTINGS[source]} if source in IMPORTER_SETTINGS else IMPORTER_SETTINGS
-    what = f"the {source} importer" if source in IMPORTER_SETTINGS else "each importer"
-    lines = ["", f"Settings of {what} (also an `importer:` section, SERVEMI__IMPORTER__<SETTING>):"]
+    chosen = {source: IMPORTER_CONFIG[source]} if source in IMPORTER_CONFIG else IMPORTER_CONFIG
+    what = f"the {source} importer" if source in IMPORTER_CONFIG else "each importer"
+    lines = ["", f"Config of {what} (also an `importer:` section, SERVEMI__IMPORTER__<SETTING>):"]
     for name, model in chosen.items():
         for path, kind, default, _, description in setting_rows(model):
             value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
@@ -77,7 +77,7 @@ def importer_help(source: str | None) -> str:
 def run(options: ImportOptions, levels: Any) -> int:
     from servemi.importing.pipeline import ImportRequest, run_import
 
-    assert levels.settings is not None
+    assert levels.config is not None
     return run_import(
         ImportRequest(
             source=options.source,
@@ -87,7 +87,7 @@ def run(options: ImportOptions, levels: Any) -> int:
             importer_flags=levels.flags.get("importer", Level("flags")),
             spec_files=levels.files.get("spec", []),
             importer_files=levels.files.get("importer", []),
-            settings=levels.settings,
+            servemi_config=levels.config,
             environ=os.environ,
         )
     )

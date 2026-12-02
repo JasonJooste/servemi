@@ -16,32 +16,32 @@ from servemi_inference_runtime import cli
 
 from . import DIRECTORY, PACKAGE, Config, Inputs, Model, answer
 
-#: The settings flags. Each sets the config field of the same path, above the config files and
+#: The config flags. Each sets the config field of the same path, above the config files and
 #: the {{ env_prefix }}__<SETTING> variables; a value is YAML ("[a, b]" is a list).
-SETTINGS = {
-{% for flag, text in settings %}
+CONFIG_FLAGS = {
+{% for flag, text in config %}
     {{ flag | tojson }}: {{ text | tojson }},
 {% endfor %}
 }
-#: Advanced settings flags, accepted but left out of --help (R-FUNC-CFG-008).
+#: Advanced config flags, accepted but left out of --help (R-FUNC-CFG-008).
 HIDDEN = {"--env.reject-unknown"}
 
 
-def settings_parser(after: str = "") -> argparse.ArgumentParser:
-    """The settings, which go before or after the command (``after`` names the second set). A
-    settings flag is given once, on either side; the ``--config`` files before the command are
+def config_parser(after: str = "") -> argparse.ArgumentParser:
+    """The config, which go before or after the command (``after`` names the second set). A
+    config flag is given once, on either side; the ``--config`` files before the command are
     read first, then those after it. Unset flags stay out of args."""
-    settings = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
-    title = "settings (also in a config file or as {{ env_prefix }}__<SETTING>)"
-    group = settings.add_argument_group(title)
+    config = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
+    title = "config (also in a config file or as {{ env_prefix }}__<SETTING>)"
+    group = config.add_argument_group(title)
     text = "a config file (repeatable, later wins)"
     dest = f"config{after}"
     group.add_argument("--config", dest=dest, action="append", metavar="FILE", help=text)
-    for flag, flag_text in SETTINGS.items():
+    for flag, flag_text in CONFIG_FLAGS.items():
         shown = argparse.SUPPRESS if flag in HIDDEN else flag_text
         dest = f"{flag}{after}"
         group.add_argument(flag, dest=dest, action="append", metavar="VALUE", help=shown)
-    return settings
+    return config
 
 
 def parser() -> argparse.ArgumentParser:
@@ -49,16 +49,16 @@ def parser() -> argparse.ArgumentParser:
         prog=PACKAGE,
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        parents=[settings_parser()],
+        parents=[config_parser()],
     )
-    settings = settings_parser(cli.AFTER)
+    config = config_parser(cli.AFTER)
     main.add_argument("--version", action="store_true", help="print the package's identity")
     commands = main.add_subparsers(
         dest="command", metavar="<command>", parser_class=cli.ArgumentParser
     )
 
     text = "read a request from stdin or a file, write one JSON response"
-    predict = commands.add_parser("predict", parents=[settings], help=text)
+    predict = commands.add_parser("predict", parents=[config], help=text)
     predict.add_argument("--batch", action="store_true", help="the request is a batch")
     predict.add_argument("--input-json", metavar="PATH", help="read the request from PATH")
     text = "a bytes input from a file"
@@ -67,16 +67,16 @@ def parser() -> argparse.ArgumentParser:
     )
 
     text = "serve length-prefixed requests on stdin and stdout"
-    serve = commands.add_parser("serve", parents=[settings], help=text)
+    serve = commands.add_parser("serve", parents=[config], help=text)
     serve.add_argument("--stdio", action="store_true", required=True, help="frames on stdin")
 
     text = "download and verify the artifacts"
-    fetch = commands.add_parser("fetch", parents=[settings], help=text)
+    fetch = commands.add_parser("fetch", parents=[config], help=text)
     text = "use a local file or directory for an artifact"
     fetch.add_argument("--artifact", action="append", default=[], metavar="NAME=PATH", help=text)
 
     text = "run the spec's examples: PASS or FAIL per example"
-    commands.add_parser("test", parents=[settings], help=text)
+    commands.add_parser("test", parents=[config], help=text)
     return main
 
 
@@ -88,7 +88,7 @@ def run(args: argparse.Namespace) -> int:
         parser().print_help()
         return 2
     files = [*getattr(args, "config", []), *getattr(args, "config" + cli.AFTER, [])]
-    config = cli.configure(Config, files, cli.settings_flags(args, SETTINGS))
+    config = cli.configure(Config, files, cli.config_flags(args, CONFIG_FLAGS))
 
     if args.command == "fetch":
         Model.fetch(config, replacements=cli.artifact_replacements(args.artifact))

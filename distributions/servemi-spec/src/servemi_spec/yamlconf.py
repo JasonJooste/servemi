@@ -17,7 +17,7 @@ lowest first, by one rule, which also records the origin of every value. The las
 of what each kind of configuration holds, so that every document says the same thing about a field
 that belongs elsewhere. Its "scopes" are the three configuration scopes of R-FUNC-CFG-003 that are
 documents (the spec, the package config, runtime config) and ServeMI's two other kinds of setting
-(its own settings, an importer's settings); request parameters are never configuration.
+(its own config, an importer's config); request parameters are never configuration.
 """
 
 from __future__ import annotations

@@ -87,7 +87,7 @@ def wheels(tmp_path_factory):
 
 @pytest.fixture
 def work(tmp_path, wheels):
-    """A working directory whose ServeMI settings, caches and XDG directories are all its own."""
+    """A working directory whose ServeMI config, caches and XDG directories are all its own."""
     root = tmp_path / "work"
     root.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SERVEMI__", "XDG_"))}

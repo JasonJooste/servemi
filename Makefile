@@ -8,7 +8,7 @@
 #   make hooks         turn on the git hooks that have an LLM check the documents
 #                      (CONTRIBUTING.md, "Automatic checks"); run once in every clone
 #   make docs          regenerate the generated guide pages, then build the site into site/
-#   make docs-gen      regenerate the generated guide pages (the settings reference)
+#   make docs-gen      regenerate the generated guide pages (the config reference)
 #   make docs-check    fail if a generated page is out of date
 #   make docs-serve    serve the guide locally with live reload
 #   make docs-test     run the guide's code blocks (Sybil); needs uv and the network
@@ -31,7 +31,7 @@ hooks:
 	git config merge.ff false
 	git config pull.ff true
 
-# The settings reference is generated from the settings modules (design MVP-D-038).
+# The config reference is generated from the config modules (design MVP-D-038).
 docs-gen:
 	$(PYTHON) scripts/gen_docs.py
 

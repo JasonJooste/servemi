@@ -15,7 +15,7 @@ PACKAGE={{ package }}
 
 if [ ! -e "/etc/$PACKAGE/config.yaml" ]; then
     mkdir -p "/etc/$PACKAGE"
-    printf '# settings of %s: host, port, model_command and log\n' "$PACKAGE" > "/etc/$PACKAGE/config.yaml"
+    printf '# config of %s: host, port, model_command and log\n' "$PACKAGE" > "/etc/$PACKAGE/config.yaml"
 fi
 
 cat > "$ROOT/bin/$PACKAGE" <<LAUNCHER

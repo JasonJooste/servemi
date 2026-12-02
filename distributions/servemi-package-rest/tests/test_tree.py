@@ -38,8 +38,8 @@ def test_the_tree_holds_the_app_the_lock_and_a_disabled_service(workspaces, gene
     rest = config.rest.name
     app = tree / "opt" / rest / "app"
     names = {p.name for p in app.iterdir()}
-    assert {"__init__.py", "__main__.py", "app.py", "session.py", "_schema.py", "_settings.py"} <= names
-    assert not names & {"_config.py", "_yamlconf.py", "_wire.py", "_wire_tensor.py", "_codec_json.py"}
+    assert {"__init__.py", "__main__.py", "app.py", "session.py", "_schema.py", "_config.py"} <= names
+    assert not names & {"_yamlconf.py", "_wire.py", "_wire_tensor.py", "_codec_json.py"}
     assert (tree / "opt" / rest / "share" / "pylock.rest.toml").is_file()
     unit = (tree / "usr/lib/systemd/system" / f"{rest}.service").read_text()
     assert f"ExecStart=/usr/bin/{rest}" in unit and "WantedBy=multi-user.target" in unit
@@ -90,12 +90,12 @@ def test_the_rendered_files_of_the_app_pass_the_generated_code_checks(workspaces
 
     _, config, tree = tree_of(generate_rest, workspaces)
     app = tree / "opt" / config.rest.name / "app"
-    files = [str(app / name) for name in ("__init__.py", "__main__.py", "_schema.py", "_settings.py")]
-    settings = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml"
+    files = [str(app / name) for name in ("__init__.py", "__main__.py", "_schema.py", "_config.py")]
+    config = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml"
     ruff = shutil.which("ruff") or str(Path(sys.executable).with_name("ruff"))
     for args in (["check"], ["format", "--check", "--diff"]):
         done = subprocess.run(
-            [ruff, *args, "--config", str(settings), "--no-cache", *files],
+            [ruff, *args, "--config", str(config), "--no-cache", *files],
             capture_output=True,
             text=True,
             check=False,

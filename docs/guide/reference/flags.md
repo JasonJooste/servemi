@@ -14,8 +14,8 @@ imported knn-model into specs/knn-model/...
 ...
 ```
 
-The flags of the spec and the package config are not in `--help`; ServeMI's own settings are listed
-at the end of every command's `--help`, and the importers' settings at the end of
+The flags of the spec and the package config fields are not in `--help`; ServeMI's own config fields are listed
+at the end of every command's `--help`, and the importers' config at the end of
 `servemi import --help`. Field flags are the highest
 precedence level: they override `--config` files, environment variables, values extracted from the
 model and every default.
@@ -61,9 +61,9 @@ its leaves, as in a file: `--io.inputs.image.shape[1] "{max: 64}"` changes `max`
 
 | Command | Field flags for |
 |---------|-----------------|
-| `servemi import`, `servemi import-and-package` | the spec, the importer's settings, ServeMI's settings |
-| `servemi package`, `servemi import-and-package` | the package config (but not `packager`, which is `--packager`), ServeMI's settings |
-| every other command | ServeMI's settings |
+| `servemi import`, `servemi import-and-package` | the spec, the importer's config, ServeMI's config |
+| `servemi package`, `servemi import-and-package` | the package config (but not `packager`, which is `--packager`), ServeMI's config |
+| every other command | ServeMI's config |
 
 A flag for a field of another scope fails and says where that field belongs, for example
 `--device` given to `servemi import` is a runtime setting of the generated package. No flag can set

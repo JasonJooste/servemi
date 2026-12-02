@@ -24,5 +24,5 @@ class PackageTestOptions(BaseModel):
 def run(options: PackageTestOptions, levels: Any) -> int:
     from servemi.packaging.testing import TestRequest, run_package_test
 
-    assert levels.settings is not None
-    return run_package_test(TestRequest(distributable=options.distributable, settings=levels.settings))
+    assert levels.config is not None
+    return run_package_test(TestRequest(distributable=options.distributable, config=levels.config))

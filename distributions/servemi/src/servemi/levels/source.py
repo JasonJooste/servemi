@@ -1,7 +1,7 @@
-"""The one pydantic-settings source of every ServeMI settings class (MVP-D-025).
+"""The one pydantic-settings source of every ServeMI config class (MVP-D-025).
 
 pydantic-settings' own env and CLI sources are not used: the level loader (``yamlconf``) reads every
-level, merges them by the one rule and knows where each value came from. A settings class is built
+level, merges them by the one rule and knows where each value came from. A config class is built
 inside :func:`using`, and its only source hands over the merged data.
 """
 
@@ -20,7 +20,7 @@ _MERGED: ContextVar[dict[str, Any] | None] = ContextVar("servemi_merged_levels",
 
 @contextmanager
 def using(data: dict[str, Any]) -> Iterator[None]:
-    """Build settings classes in this block from ``data``, the merged levels."""
+    """Build config classes in this block from ``data``, the merged levels."""
     token = _MERGED.set(data)
     try:
         yield

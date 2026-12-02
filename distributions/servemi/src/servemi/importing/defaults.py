@@ -13,8 +13,8 @@ from typing import Any
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
-from servemi.config.documents import load_config_files, spec_document
-from servemi.settings import user_config_dir
+from servemi.config import user_config_dir
+from servemi.levels.documents import load_config_files, spec_document
 from servemi_spec import INDEX_TABLE, SPEC_VERSION
 from servemi_spec.yamlconf import Assignment, FieldPath, Level, Merged
 

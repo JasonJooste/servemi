@@ -1,6 +1,6 @@
 """``servemi import``: the stages of MVP-V-005, in order.
 
-settings → download → extract → levels → merge → workspace → validate → canonicalise → integrity →
+config → download → extract → levels → merge → workspace → validate → canonicalise → integrity →
 finish. A failure after the spec name is known still writes a workspace, with the incomplete
 suggested config and the sidecar and nothing else (R-FUNC-IMP-014).
 """
@@ -22,8 +22,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from servemi import __version__
-from servemi.config.builders import build_spec_checked
-from servemi.config.documents import check_assignments, env_level, importer_document, spec_document
+from servemi.config import ServemiConfig
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.importers import load_importer
 from servemi.importing.defaults import field_defaults, late_defaults, user_defaults_level
@@ -37,7 +36,8 @@ from servemi.importing.workspace import (
     set_latest,
 )
 from servemi.interfaces import ArtifactCache, Extraction, Source
-from servemi.settings import ServemiSettings
+from servemi.levels.builders import build_spec_checked
+from servemi.levels.documents import check_assignments, env_level, importer_document, spec_document
 from servemi_spec import Spec, check_workspace, make_integrity, spec_data
 from servemi_spec.names import ENVIRONMENT_NAME_MAX, KEBAB_NAME, METADATA_NAME_MAX
 from servemi_spec.workspace import SPEC_FILE
@@ -74,7 +74,7 @@ class ImportRequest:
     importer_flags: Level
     spec_files: Sequence[Level]
     importer_files: Sequence[Level]
-    settings: ServemiSettings
+    servemi_config: ServemiConfig
     environ: Mapping[str, str]
     command: str = "import"
     stdout: Any = field(default_factory=lambda: sys.stdout)
@@ -96,15 +96,15 @@ def _env_assignments(document: Any, environ: Mapping[str, str]) -> Level:
     return Level(level.name, [a for a in level.assignments if id(a) not in bad])
 
 
-# --- importer settings --------------------------------------------------------------------------
+# --- importer config --------------------------------------------------------------------------
 
 
 def _importer_levels(
-    request: ImportRequest, settings_model: type[BaseModel], extracted: Sequence[Assignment]
+    request: ImportRequest, config_model: type[BaseModel], extracted: Sequence[Assignment]
 ) -> list[Level]:
     defaults = [
         Assignment(("importer", name), info.default, "default")
-        for name, info in settings_model.model_fields.items()
+        for name, info in config_model.model_fields.items()
         if info.default is not None and info.default is not ...
     ]
     document = importer_document(request.source)
@@ -117,7 +117,7 @@ def _importer_levels(
     ]
 
 
-def _importer_settings(model: type[BaseModel], merged: Merged) -> BaseModel:
+def _importer_config(model: type[BaseModel], merged: Merged) -> BaseModel:
     try:
         return model.model_validate(merged.data.get("importer", {}))
     except ValidationError as error:
@@ -217,16 +217,16 @@ def _importer_gaps(extraction: Extraction, merged: Merged) -> list[FieldPath]:
 
 def run_import(request: ImportRequest) -> int:
     importer = load_importer(request.source)
-    settings = request.settings
-    cache = ArtifactCache(settings.cache_dir)
+    config = request.servemi_config
+    cache = ArtifactCache(config.cache_dir)
 
-    # 1 settings
-    pre = _importer_levels(request, importer.settings_model, [])
-    importer_settings = _importer_settings(importer.settings_model, _merge(pre))
+    # 1 config
+    pre = _importer_levels(request, importer.config_model, [])
+    importer_config = _importer_config(importer.config_model, _merge(pre))
     # 2 download
-    source = importer.download(request.ref, importer_settings, cache)
+    source = importer.download(request.ref, importer_config, cache)
     source = dataclasses.replace(
-        source, skip=tuple(p.resolve() for p in (settings.specs_dir, settings.packages_dir))
+        source, skip=tuple(p.resolve() for p in (config.specs_dir, config.packages_dir))
     )
 
     # 3 extract: the examples the other levels give are what it reads besides the code
@@ -240,7 +240,7 @@ def run_import(request: ImportRequest) -> int:
         *request.spec_files,
         request.spec_flags,
     ]
-    extraction = importer.extract(source, importer_settings, _given(others))
+    extraction = importer.extract(source, importer_config, _given(others))
 
     # 4 levels, 5 merge
     applied = {a.path: (a.value, reason) for a, reason in [*shared_defaults, *extraction.defaults]}
@@ -253,15 +253,15 @@ def run_import(request: ImportRequest) -> int:
         request.spec_flags,
     ]
     merged = _merge(levels)
-    importer_merged = _merge(_importer_levels(request, importer.settings_model, extraction.importer))
-    importer_settings = _importer_settings(importer.settings_model, importer_merged)
+    importer_merged = _merge(_importer_levels(request, importer.config_model, extraction.importer))
+    importer_config = _importer_config(importer.config_model, importer_merged)
     for path, value, reason in late_defaults(merged):
         applied[path] = (value, reason)
     _report_environment(merged)
     _report_defaults(merged, applied)
 
     copies, file_errors = resolve_files(
-        merged.data, source.root, (settings.specs_dir,), [p.resolve().parent for p in request.config]
+        merged.data, source.root, (config.specs_dir,), [p.resolve().parent for p in request.config]
     )
     spec, outcome = _validate(merged, extraction, importer, file_errors)
     importer_gaps = _importer_gaps(extraction, importer_merged)
@@ -273,7 +273,7 @@ def run_import(request: ImportRequest) -> int:
         raise ServemiError(_failure_lines(outcome, extraction, None, 0), exit_code=EXIT_INVALID)
 
     now = datetime.now(UTC)
-    workspace = create_workspace(settings.specs_dir, name, now)
+    workspace = create_workspace(config.specs_dir, name, now)
     suggested_files = _suggested_files(request.config)
     ok = spec is not None and not outcome.problems and not outcome.gaps
     integrity: dict[str, Any] | None = None
@@ -288,7 +288,7 @@ def run_import(request: ImportRequest) -> int:
             )
             source = dataclasses.replace(source, declared=declared)
             code = workspace / spec.model.code.dir
-            importer.canonicalise(source, importer_settings, spec, code, extraction)
+            importer.canonicalise(source, importer_config, spec, code, extraction)
             copy_files(copies, workspace)
             data = spec_data(spec)
             integrity = make_integrity(data, code)
@@ -331,7 +331,7 @@ def run_import(request: ImportRequest) -> int:
     )
     (workspace / SUGGESTED).write_text(suggested.text, encoding="utf-8")
     (workspace / SIDECAR).write_text(
-        _sidecar(request, importer, importer_settings, source, extraction, integrity, generated_at),
+        _sidecar(request, importer, importer_config, source, extraction, integrity, generated_at),
         encoding="utf-8",
     )
     if ok:
@@ -342,7 +342,7 @@ def run_import(request: ImportRequest) -> int:
             raise RuntimeError("the written workspace doesn't validate: " + "; ".join(problems))
         _report_changes(previous, workspace)
     set_latest(workspace)
-    prune_failed(workspace.parent, settings.import_.keep_failed_workspaces)
+    prune_failed(workspace.parent, config.import_.keep_failed_workspaces)
 
     shown = _display(workspace)
     if ok:
@@ -461,7 +461,7 @@ def _generated_at(previous: Path | None, integrity: Mapping[str, Any] | None, no
 def _sidecar(
     request: ImportRequest,
     importer: Any,
-    importer_settings: BaseModel,
+    importer_config: BaseModel,
     source: Source,
     extraction: Extraction,
     integrity: Mapping[str, Any] | None,
@@ -470,7 +470,7 @@ def _sidecar(
     meta = {
         "servemi_version": __version__,
         "importer": {"name": importer.name, "distribution": importer.distribution, "version": __version__},
-        "importer_settings": importer_settings.model_dump(mode="json"),
+        "importer_config": importer_config.model_dump(mode="json"),
         "model_ref": source.ref,
         "resolved_revision": source.revision,
         "python": platform.python_version(),

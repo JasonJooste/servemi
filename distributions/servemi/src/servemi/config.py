@@ -1,8 +1,8 @@
-"""ServeMI's settings (MVP-V-006): the one place each is defined, with its default and description.
+"""ServeMI's config (MVP-V-006): the one place each is defined, with its default and description.
 
 Precedence, lowest to highest (R-FUNC-CFG-002): defaults, ``$XDG_CONFIG_HOME/servemi/config.yaml``,
-``SERVEMI__<SETTING>`` environment variables, the settings part of ``--config`` files, flags. The
-docs' settings reference is generated from the classes below (:func:`settings_reference`).
+``SERVEMI__<SETTING>`` environment variables, the config part of ``--config`` files, flags. The
+docs' config reference is generated from the classes below (:func:`config_reference`).
 """
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from servemi.config.source import level_sources
+from servemi.levels.source import level_sources
 
 __all__ = [
-    "ServemiSettings",
-    "settings_reference",
+    "ServemiConfig",
+    "config_reference",
     "user_config_dir",
     "user_data_dir",
 ]
@@ -53,38 +53,38 @@ class _Section(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
-class LogSettings(_Section):
+class LogConfig(_Section):
     level: Literal["debug", "info", "warning", "error"] = Field(
         "info", description="The least severe message logged."
     )
     format: Literal["text", "json"] = Field("text", description="Log lines as plain text or as JSON objects.")
 
 
-class ImportSettings(_Section):
+class ImportConfig(_Section):
     keep_failed_workspaces: int = Field(
         5, ge=0, description="How many failed spec workspaces `servemi import` keeps, oldest pruned first."
     )
 
 
-class PackagingSettings(_Section):
+class PackagingConfig(_Section):
     keep_failed_runs: int = Field(
         5, ge=0, description="How many failed package runs `servemi package` keeps, oldest pruned first."
     )
 
 
-class EnvSettings(_Section):
+class EnvConfig(_Section):
     reject_unknown: bool = Field(
         True,
         description="Fail on a SERVEMI__ environment variable that matches no field; false only warns.",
     )
 
 
-class ServemiSettings(BaseSettings):
+class ServemiConfig(BaseSettings):
     """Every setting of the ``servemi`` command line."""
 
     model_config = SettingsConfigDict(extra="forbid", validate_default=True, protected_namespaces=())
 
-    log: LogSettings = Field(default_factory=LogSettings, description="Logging, to stderr.")
+    log: LogConfig = Field(default_factory=LogConfig, description="Logging, to stderr.")
     specs_dir: Path = Field(
         Path("specs"),
         description="Where `servemi import` writes spec workspaces.",
@@ -105,9 +105,9 @@ class ServemiSettings(BaseSettings):
         description="ServeMI's cache; downloaded artifacts are kept in `<cache_dir>/artifacts/sha256/`.",
         json_schema_extra={"default_text": "$XDG_CACHE_HOME/servemi"},
     )
-    import_: ImportSettings = Field(default_factory=ImportSettings, alias="import", description="Import.")
-    packaging: PackagingSettings = Field(default_factory=PackagingSettings, description="Packaging.")
-    env: EnvSettings = Field(default_factory=EnvSettings, description="Environment variables.")
+    import_: ImportConfig = Field(default_factory=ImportConfig, alias="import", description="Import.")
+    packaging: PackagingConfig = Field(default_factory=PackagingConfig, description="Packaging.")
+    env: EnvConfig = Field(default_factory=EnvConfig, description="Environment variables.")
 
     @classmethod
     def settings_customise_sources(
@@ -123,7 +123,7 @@ class ServemiSettings(BaseSettings):
 
 ENV_PREFIX = "SERVEMI"
 
-#: Advanced settings: they work like any other but are left out of ``--help`` (R-FUNC-CFG-008).
+#: Advanced config: they work like any other but are left out of ``--help`` (R-FUNC-CFG-008).
 HIDDEN_FROM_HELP = frozenset({"env.reject_unknown"})
 
 Row = tuple[str, str, str, str, str]  # path, type, default, environment variable, description
@@ -174,9 +174,9 @@ def setting_rows(model: type[BaseModel], env_prefix: str = ENV_PREFIX) -> list[R
 
 
 def help_text() -> str:
-    """ServeMI's settings as flags, as they appear at the end of every command's ``--help``."""
-    lines = ["", "ServeMI settings (also SERVEMI__<SETTING> variables and ~/.config/servemi/config.yaml):"]
-    for path, kind, default, _, description in setting_rows(ServemiSettings):
+    """ServeMI's config as flags, as they appear at the end of every command's ``--help``."""
+    lines = ["", "ServeMI config (also SERVEMI__<SETTING> variables and ~/.config/servemi/config.yaml):"]
+    for path, kind, default, _, description in setting_rows(ServemiConfig):
         if path in HIDDEN_FROM_HELP:
             continue
         value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
@@ -185,9 +185,9 @@ def help_text() -> str:
     return "\n".join(lines) + "\n"
 
 
-def settings_reference() -> str:
-    """The settings reference page (R-FUNC-CFG-001): ServeMI's settings, then each importer's."""
-    from servemi.importer_settings import IMPORTER_SETTINGS
+def config_reference() -> str:
+    """The config reference page (R-FUNC-CFG-001): ServeMI's config, then each importer's."""
+    from servemi.importer_config import IMPORTER_CONFIG
 
     header = [
         "| Setting | Type | Default | Environment variable | Description |",
@@ -197,14 +197,14 @@ def settings_reference() -> str:
     def table(rows: list[Row]) -> list[str]:
         return header + [f"| `{a}` | {b} | `{c}` | `{d}` | {e} |" for a, b, c, d, e in rows]
 
-    lines = ["## ServeMI settings", "", *table(setting_rows(ServemiSettings))]
-    for name, model in IMPORTER_SETTINGS.items():
+    lines = ["## ServeMI config", "", *table(setting_rows(ServemiConfig))]
+    for name, model in IMPORTER_CONFIG.items():
         rows = [
             (f"importer.{a}", b, c, d, e) for a, b, c, d, e in setting_rows(model, f"{ENV_PREFIX}__IMPORTER")
         ]
-        lines += ["", f"## Importer settings: `{name}`", "", *table(rows)]
+        lines += ["", f"## Importer config: `{name}`", "", *table(rows)]
     return "\n".join(lines) + "\n"
 
 
-if __name__ == "__main__":  # python -m servemi.settings: print the reference page
-    sys.stdout.write(settings_reference())
+if __name__ == "__main__":  # python -m servemi.config: print the reference page
+    sys.stdout.write(config_reference())

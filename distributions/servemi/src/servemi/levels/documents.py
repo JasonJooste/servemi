@@ -1,7 +1,7 @@
 """The documents ServeMI builds from levels, and the checks every level goes through.
 
 A *document* is a pydantic model that levels write into: the spec, the package config, the
-importer's settings, and ServeMI's own settings. Each level (a file, the environment, flags) is
+importer's config, and ServeMI's own config. Each level (a file, the environment, flags) is
 checked on its own before the merge: every path must exist, and a path that exists in another
 scope is explained as such (R-FUNC-CFG-003). Values are validated once, on the merged result
 (R-FUNC-IMP-011).
@@ -16,8 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from servemi.config.paths import path_exists, string_mode
 from servemi.errors import ServemiError
+from servemi.levels.paths import path_exists, string_mode
 from servemi_spec.partial import make_partial
 from servemi_spec.yamlconf import (
     Assignment,
@@ -36,7 +36,7 @@ from servemi_spec.yamlconf import (
 )
 
 ENV_PREFIX = "SERVEMI"
-#: The second segment of an environment variable that belongs to a document, not to the settings.
+#: The second segment of an environment variable that belongs to a document, not to the config.
 DOCUMENT_SEGMENTS = {"spec": "SPEC", "package": "PACKAGE", "importer": "IMPORTER"}
 
 
@@ -92,18 +92,18 @@ def package_document() -> Document:
 
 
 def importer_document(source: str | None = None) -> Document:
-    """The ``importer:`` section: the named importer's settings, or any importer's when ``source``
+    """The ``importer:`` section: the named importer's config, or any importer's when ``source``
     is None or not an importer (that is reported by the import itself)."""
-    from servemi.importer_settings import ImporterDocument, importer_document_model
+    from servemi.importer_config import ImporterDocument, importer_document_model
 
     model = importer_document_model(source)
     return Document("importer", (model if model is not None else ImporterDocument,))
 
 
-def settings_document() -> Document:
-    from servemi.settings import ServemiSettings
+def config_document() -> Document:
+    from servemi.config import ServemiConfig
 
-    return Document("servemi", (ServemiSettings,))
+    return Document("servemi", (ServemiConfig,))
 
 
 def describe_origin(origin: str) -> str:
@@ -191,7 +191,7 @@ def load_config_files(
     """Read ``--config`` files; each top-level key goes to the document that has it.
 
     A key no document has fails, naming the scope it belongs to when it belongs to one: ``device``
-    in a spec, ``log`` next to an importer's settings (R-FUNC-CFG-003).
+    in a spec, ``log`` next to an importer's config (R-FUNC-CFG-003).
     """
     levels: dict[str, list[Level]] = {scope: [] for scope in documents}
     errors: list[str] = []

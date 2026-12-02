@@ -13,8 +13,8 @@ from typing import Any
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from servemi.config.source import level_sources, using
 from servemi.errors import ServemiError
+from servemi.levels.source import level_sources, using
 from servemi_spec import Spec
 from servemi_spec.errors import format_errors
 from servemi_spec.yamlconf import Level, LevelError, Merged, merge_levels

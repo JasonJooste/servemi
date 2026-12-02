@@ -152,9 +152,9 @@ def _mirror(archive: str, sha256: str) -> str:
     return f"{archive.rstrip('/')}/artifacts/sha256/{sha256}"
 
 
-#: The settings flags every package's command line has (MVP-V-006, MVP-V-008), with their help;
+#: The config flags every package's command line has (MVP-V-006, MVP-V-008), with their help;
 #: ``--inference-args.<name>`` flags follow, one per inference argument of the spec.
-SETTINGS_FLAGS = [
+CONFIG_FLAGS = [
     ("--device", "the device the model runs on (cpu in the MVP)"),
     ("--codec", "the wire codec of requests and responses (json)"),
     ("--artifacts-dir", "where the artifacts are"),
@@ -171,9 +171,9 @@ def _steps_import(steps: str) -> tuple[str, str]:
     return (f"._model.{parent}" if parent else "._model"), name
 
 
-def settings_flags(spec: Spec) -> list[tuple[str, str]]:
-    """Every settings flag of the package's command line, with its help text."""
-    flags = list(SETTINGS_FLAGS)
+def config_flags(spec: Spec) -> list[tuple[str, str]]:
+    """Every config flag of the package's command line, with its help text."""
+    flags = list(CONFIG_FLAGS)
     for name, schema in spec.model.inference_args.items():
         if name == "device":
             continue
@@ -334,10 +334,10 @@ def generate_source(
         ),
         root / "__main__.py": env.get_template("__main__.py.j2").render(**common),
         root / "cli.py": env.get_template("cli.py.j2").render(
-            **common, env_prefix=config.package.env_prefix, settings=settings_flags(spec)
+            **common, env_prefix=config.package.env_prefix, config=config_flags(spec)
         ),
         root / "_schema.py": env.get_template("_schema.py.j2").render(**common, ctx=ctx),
-        root / "_settings.py": env.get_template("_settings.py.j2").render(
+        root / "_config.py": env.get_template("_config.py.j2").render(
             **common,
             env_prefix=config.package.env_prefix,
             inference_args=ctx.inference_args_config,

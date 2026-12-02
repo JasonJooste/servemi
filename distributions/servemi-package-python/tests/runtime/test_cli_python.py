@@ -71,7 +71,7 @@ def test_help_hides_the_advanced_flag_but_accepts_it(echo):
     assert echo.cli("--env.reject-unknown", "false", "--version").returncode == 0
 
 
-def test_settings_flags_go_before_or_after_the_command_once(echo):
+def test_config_flags_go_before_or_after_the_command_once(echo):
     import json
 
     request = '{"inputs": {"text": "ab"}}'

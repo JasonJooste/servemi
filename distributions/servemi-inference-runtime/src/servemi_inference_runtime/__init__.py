@@ -3,12 +3,12 @@
 A generated package's ``Model`` and ``cli.py`` are written out in the package and call these
 functions by name (MVP-D-054, MVP-D-055): the steps of building and running a model
 (:mod:`.model`), the batching helpers (:mod:`.predict`), the command-line helpers (:mod:`.cli`),
-serve sessions (:mod:`.serve`) and the example runner (:mod:`.testing`). The settings base class
+serve sessions (:mod:`.serve`) and the example runner (:mod:`.testing`). The config base class
 and the IO field types (``Tensor``, ``Table``, ``Base64Bytes``, ``NonFiniteText``) are imported by the
-generated ``_settings.py`` and ``_schema.py``; the JSON forms are :mod:`.codec_json`'s.
+generated ``_config.py`` and ``_schema.py``; the JSON forms are :mod:`.codec_json`'s.
 """
 
-from servemi_inference_runtime.config import PackageSettings
+from servemi_inference_runtime.config import RuntimeConfig
 from servemi_inference_runtime.model import (
     check_artifacts,
     config_from,
@@ -40,7 +40,7 @@ __all__ = [
     "Base64Bytes",
     "Dim",
     "NonFiniteText",
-    "PackageSettings",
+    "RuntimeConfig",
     "Table",
     "Tensor",
     "TestReport",

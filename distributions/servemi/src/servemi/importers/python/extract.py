@@ -159,9 +159,9 @@ def _observe_examples(examples: Any, root: Path) -> tuple[dict[str, Fact], dict[
 
 
 class _Extractor:
-    def __init__(self, root: Path, settings: Any, given: dict[str, Any], skip: tuple[Path, ...]) -> None:
+    def __init__(self, root: Path, config: Any, given: dict[str, Any], skip: tuple[Path, ...]) -> None:
         self.root = root
-        self.settings = settings
+        self.config = config
         self.out = Extraction()
         self.errors = self.out.errors
         self.skip = skip
@@ -196,7 +196,7 @@ class _Extractor:
         ]
 
     def _entry_class(self, modules: griffe.ModulesCollection) -> Any:
-        entry = self.settings.entry
+        entry = self.config.entry
         try:
             if entry is not None:
                 if not ENTRY_PATTERN.match(entry):
@@ -254,7 +254,7 @@ class _Extractor:
         if predict is None:
             raise Unrepresentable(f"{mapper.where(cls)}: `{cls.name}` has no `predict` method")
         init = self._method(cls, "__init__")
-        read = self.settings.extract_io
+        read = self.config.extract_io
 
         self._init(init, read)
         inputs_info, parameters_info = self._predict_arguments(predict)
@@ -368,7 +368,7 @@ class _Extractor:
 
     def _suggest_environment(self) -> None:
         """The Python range and the dependencies a virtual environment shows (MVP-D-046)."""
-        venv = self.settings.venv
+        venv = self.config.venv
         if venv is None:
             return
         try:
@@ -607,7 +607,7 @@ class _Extractor:
     def _outputs(self, predict: Any, read: bool) -> None:
         mapper, out, shape = self.mapper, self.out, self.shape
         assert shape is not None
-        wanted = self.settings.return_form
+        wanted = self.config.return_form
         form: str | None = None
         infos: list[FieldInfo] = []
         reason = "extract_io is false" if not read else "`predict` has no return annotation"
@@ -682,7 +682,7 @@ class _Extractor:
             self._from_fact(("io", "outputs", name), fact, f"the type of `{name}` isn't in the code")
 
 
-def extract(root: Path, settings: Any, given: dict[str, Any], skip: tuple[Path, ...]) -> Extraction:
-    extraction = _Extractor(root, settings, given, skip).run()
+def extract(root: Path, config: Any, given: dict[str, Any], skip: tuple[Path, ...]) -> Extraction:
+    extraction = _Extractor(root, config, given, skip).run()
     extraction.meta["libraries"] = {"griffe": griffe_version()}
     return extraction

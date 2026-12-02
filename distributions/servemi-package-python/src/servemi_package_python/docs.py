@@ -313,7 +313,7 @@ def describe_docs(spec: Spec, module: str) -> Docs:
             "",
             *intro,
             "",
-            "Settings are read from ``/etc/<package>/config.yaml``, the user's config file and the",
+            "Config are read from ``/etc/<package>/config.yaml``, the user's config file and the",
             "``<PREFIX>__<SETTING>`` variables; ``fields`` are set above all of them. An unknown",
             "variable is an error.",
             "",

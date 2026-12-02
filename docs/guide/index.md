@@ -132,6 +132,6 @@ knn_model-1.0.0-py3-none-any.whl: passed
 - [The spec](reference/spec.md), the one document everything is generated from.
 - [The wire format](reference/wire-format.md) every interface speaks.
 - [The generated package](reference/generated-package.md): its command line and Python API.
-- [Settings](reference/settings.md), [`servemi import`](reference/import.md) and
+- [Config](reference/config.md), [`servemi import`](reference/import.md) and
   [field flags](reference/flags.md).
 - [Security](security.md): when your code runs.

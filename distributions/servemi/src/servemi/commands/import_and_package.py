@@ -41,7 +41,7 @@ def run(options: ImportAndPackageOptions, levels: Any) -> int:
     from servemi.packaging.pipeline import PackageRequest, run_package
     from servemi.packaging.testing import TestRequest, run_package_test
 
-    assert levels.settings is not None
+    assert levels.config is not None
     imported = ImportRequest(
         source=options.source,
         ref=options.ref,
@@ -50,7 +50,7 @@ def run(options: ImportAndPackageOptions, levels: Any) -> int:
         importer_flags=levels.flags.get("importer", Level("flags")),
         spec_files=levels.files.get("spec", []),
         importer_files=levels.files.get("importer", []),
-        settings=levels.settings,
+        servemi_config=levels.config,
         environ=os.environ,
     )
     code = run_import(imported)
@@ -63,7 +63,7 @@ def run(options: ImportAndPackageOptions, levels: Any) -> int:
         lock=options.lock,
         flags=levels.flags.get("package", Level("flags")),
         files=levels.files.get("package", []),
-        settings=levels.settings,
+        config=levels.config,
         environ=os.environ,
     )
     code = run_package(packaged)
@@ -71,6 +71,6 @@ def run(options: ImportAndPackageOptions, levels: Any) -> int:
         return code
     code = 0
     for distributable in packaged.outcome["built"]:
-        result = run_package_test(TestRequest(distributable=distributable, settings=levels.settings))
+        result = run_package_test(TestRequest(distributable=distributable, config=levels.config))
         code = code or result  # the first distributable that didn't pass decides the exit code
     return code

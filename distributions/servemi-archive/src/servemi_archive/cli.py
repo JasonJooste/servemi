@@ -32,11 +32,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _archive_dir(given: Path | None) -> tuple[Path, Path]:
-    """The archive directory and ServeMI's cache directory, from the settings when not given."""
-    from servemi.config.startup import load_settings
+    """The archive directory and ServeMI's cache directory, from the config when not given."""
+    from servemi.levels.startup import load_config
 
-    settings = load_settings().settings
-    return (given if given is not None else settings.archive_dir), settings.cache_dir
+    config = load_config().config
+    return (given if given is not None else config.archive_dir), config.cache_dir
 
 
 def main(argv: Sequence[str] | None = None) -> int:

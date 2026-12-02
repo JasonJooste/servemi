@@ -16,5 +16,5 @@ nav:
       - The packagers: reference/packagers.md
       - Importing: reference/import.md
       - Field flags: reference/flags.md
-      - Settings: reference/settings.md
+      - Config: reference/config.md
   - Security: security.md

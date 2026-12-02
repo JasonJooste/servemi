@@ -14,6 +14,7 @@ from typing import Any, Self
 
 import servemi_inference_runtime as runtime
 
+from ._config import Config
 from ._schema import (
     ArtifactPaths,
     BatchRequest,
@@ -27,7 +28,6 @@ from ._schema import (
     Request,
     Response,
 )
-from ._settings import Config
 
 __version__ = {{ version | tojson }}
 __all__ = ["Config", "Inputs", "InputsBatch", "Model", "Outputs", "OutputsBatch", "Params"]

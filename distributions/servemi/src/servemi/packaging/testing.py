@@ -10,12 +10,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from servemi.config.documents import check_package_config_integrity
+from servemi.config import ServemiConfig
 from servemi.errors import EXIT_ENVIRONMENT, EXIT_INVALID, EXIT_MODEL, ServemiError
+from servemi.levels.documents import check_package_config_integrity
 from servemi.packagers import load_packager
 from servemi.packaging.config_stage import now_utc
 from servemi.packaging.uv import uv_version
-from servemi.settings import ServemiSettings
 from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 __all__ = ["RESULT_FILE", "TestRequest", "record_result", "run_package_test"]
@@ -29,7 +29,7 @@ class TestRequest:
     __test__ = False  # not a pytest class
 
     distributable: Path
-    settings: ServemiSettings
+    config: ServemiConfig
     stdout: Any = field(default_factory=lambda: sys.stdout)
 
 
@@ -87,7 +87,7 @@ def run_package_test(request: TestRequest) -> int:
     packager = load_packager(_packager_name(run))
     from servemi import __version__
 
-    cache = request.settings.cache_dir
+    cache = request.config.cache_dir
     outcome = packager.test(request.distributable.resolve(), run, artifact_cache=cache)
     entry = {
         "distributable": request.distributable.name,
