@@ -284,7 +284,7 @@ integrity:
 deb:
   release: noble                        # MVP: only noble (default)
   arch: amd64                           # MVP: only amd64 (default)
-  install_root: /opt/knn-model          # default: /opt/<pkg>; the model deb's only (the REST deb uses /opt/<rest>/)
+  install_root: /opt/servemi-model-knn-model # default: /opt/<pkg>; the model deb's only (the REST deb uses /opt/<rest>/)
   maintainer: Ada Example <ada@example.org>   # required: Debian's Maintainer field
   package_source:                       # required, exactly one key
     index: https://example.org/simple/  # a PEP 503 index (file:// allowed)
@@ -564,7 +564,7 @@ class Model:                                                 # the same names in
 **CLI** (`cli.py`, `argparse`, MVP-D-055): `<pkg> predict [--batch] [--input-json PATH] [--input-file FIELD=PATH]…`, `<pkg> serve --stdio`, `<pkg> fetch [--artifact NAME=PATH]…`, `<pkg> test`, `<pkg> --version` (before any command; `<pkg> predict --version` is an unknown option); `--config FILE` (repeatable) and the config flags go before or after the command: a config flag is given once, on either side, and given twice (on one side or both) it fails naming both values, as two assignments of one path in one level do (MVP-V-006); every `--config` file is read, those before the command first, then those after it, later winning (R-FUNC-CFG-002; the parser keeps the values given after the command under names ending in `@after`, `runtime.cli.AFTER`, and `cli.config_flags` joins them). The config flags are listed in `cli.py`'s `CONFIG_FLAGS` with their help: `--device`, `--codec`, `--artifacts-dir`, `--artifact-sources`, `--log.level`, `--log.format`, `--env.reject-unknown`, and one `--inference-args.<name>` per inference argument of the spec but `device`; a value is YAML flow (`--artifact-sources "[a, b]"`), and an indexed flag (`--artifact-sources[0]`) is not accepted. A usage error exits 2. Exit codes are R-INT-021's (0–4). On failure `predict` still writes one JSON error document (MVP-V-012) to stdout and a one-line message to stderr. `--version` prints:
 
 ```
-knn-model 1.0.0
+servemi-model-knn-model 1.0.0
 model: knn-model 1.0.0 (servemi_spec 0)
 servemi 0.1.0; importer python 0.1.0; model revision git:3c1d2e0
 spec sha256:5e8f…  package config sha256:a1b2…  lock sha256:77c0…
@@ -1254,7 +1254,7 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Implements:** R-INT-022, R-INT-026
 - **Context:** the package wrapper and its config class were named after the model (`KnnModelV2`, `KnnModelV2Config`) while the IO classes were generic (`Inputs`, `Outputs`), so an import read `from knn_model_v2 import KnnModelV2, Inputs`: half named, half not.
 - **Options:** (a) all generic, the module as the namespace; (b) all named (`KnnModelV2Inputs`…); (c) one named class with the others nested on it (`KnnModelV2.Inputs`).
-- **Outcome:** (a): `Model`, `Config`, `Inputs`, `InputsBatch`, `Params`, `Outputs`, `OutputsBatch` in every package, and the package name says which model it is (`import knn_model_v2 as knn; knn.Model.from_env()`). Code and documentation for one package carry over to another by changing the import, and the templates and docstrings need no name. The docstrings follow (R-INT-026): the model-card pointer is on `Model` only, and the parameters section is headed "Parameters:". (b) makes long, repetitive names; (c) is uncommon Python, and nested classes lose their outer name in schema titles and errors. Vision D-048 records the revision.
+- **Outcome:** (a): `Model`, `Config`, `Inputs`, `InputsBatch`, `Params`, `Outputs`, `OutputsBatch` in every package, and the package name says which model it is (`import servemi_model_knn_model_v2 as knn; knn.Model.from_env()`). Code and documentation for one package carry over to another by changing the import, and the templates and docstrings need no name. The docstrings follow (R-INT-026): the model-card pointer is on `Model` only, and the parameters section is headed "Parameters:". (b) makes long, repetitive names; (c) is uncommon Python, and nested classes lose their outer name in schema titles and errors. Vision D-048 records the revision.
 - **Revisit:** if users commonly import two packages' names into one namespace.
 
 #### MVP-D-057 The IO classes check in-memory values; the JSON codec alone knows the wire format; the spec says what is cast

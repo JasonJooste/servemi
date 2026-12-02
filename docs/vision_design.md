@@ -229,7 +229,7 @@ packager: deb
 package: {name: resnet50-imagenet-cu124, version: 1.0.0+servemi1, env_prefix: RESNET50_IMAGENET}
 environment: {python: "3.12"}               # a selection from the spec's range (CON-9)
 archive: "file:///home/<user>/.local/share/servemi/archive/"    # target archive (D-049)
-deb: {release: noble, arch: amd64, install_root: /opt/resnet50-imagenet-cu124}
+deb: {release: noble, arch: amd64, install_root: /opt/servemi-model-resnet50-imagenet-cu124}
 integrity: {package_config: "<sha256>"}
 ```
 
@@ -318,10 +318,10 @@ servemi-docker packages/<name>/deb/latest/dist/<pkg>.deb                      �
 - **Representation:** illustrative.
 
 ```
-resnet50_imagenet_cu124/
+servemi_model_resnet50_imagenet_cu124/
 ├── pyproject.toml            # name, version, licence, ranges, the [pinned] and [test] extras
 ├── README.md                 # install commands, usage, model card
-├── src/resnet50_imagenet_cu124/
+├── src/servemi_model_resnet50_imagenet_cu124/
 │   ├── __init__.py           # the package wrapper Model (its steps written out: typed predict, predict_batch), Config; Inputs, Params, Outputs (D-048)
 │   ├── _model/               # the workspace's code/: user code and steps module, imports rewritten (D-029)
 │   ├── _schema.py            # pydantic IO models, single and batch forms, with docstrings (generated)
@@ -660,7 +660,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** caller API: a `load()` function; a decorator on the user's class; a package object; a named wrapper class; a class written at import, made public. Prediction methods: (a) only the canonical `predict(inputs, parameters)`; (b) also accepting dicts, with generated `TypedDict`s; (c) a keyword-only `__call__`; (d) a named keyword method (`run`); (e) (b) and (c). Config resolution: implicit in the constructor; explicit plus `resolve_config()`; explicit plus `from_env()` (also named `from_config`, `from_config` or `load`); config required. What the explicit constructor reads: nothing at all; config but not platform locations; `artifacts_dir` required; a default baked in at install.
 - **Outcome:** a **package wrapper** named after `metadata.name` (`knn-model-v2` → `KnnModelV2`; the name rules guarantee a valid identifier), the one model class a generated package exposes, next to its config class and the IO classes. Its constructor resolves runtime config, verifies the artifacts, builds `artifact_paths`, fills `device` and calls the steps module's `load`. Its only prediction methods are (a): `predict(inputs: Inputs, parameters: Params | None = None) -> Outputs` for one item and `predict_batch` with the batch forms; `Inputs`, `Params` and `Outputs` are re-exported from the package. The CLI, serve sessions and REST decode requests into the same classes and call the same methods, so no separate request method is needed. `fetch` is a classmethod (construction fails while artifacts are missing) and `test` an instance method. `KnnModelV2(**fields)` reads no config files or config env vars but resolves platform locations (XDG, `HOME`) as usual, e.g. for the default `artifacts_dir`, since loading its weights is part of building a model. `from_env(**fields)` reads the precedence levels first, as the CLI does: "environment" in the pydantic-settings sense of everything ambient, config files included, which its docstring says. Every public name carries a docstring generated from the spec (R-INT-026). The config class (`KnnModelV2Config`) is a plain pydantic model with `validate_assignment` and the same public `from_env`, and may be passed as `config=`. Request parameter defaults come only from the spec; there are no deployment-level ones.
 - **Revisit:** if library users ask for keyword calls; (c) is the next step, with a rule that no input and parameter share a name.
-  - **Revised in the MVP phase (MVP-D-054, MVP-D-056):** the names are the same in every package: the package wrapper is `Model` and its config class `Config`, beside `Inputs`, `Params`, `Outputs` and the batch forms, and the module name says which model it is (`import knn_model_v2 as knn`). A half-named API (`KnnModelV2` beside a generic `Inputs`) was inconsistent; all names carrying the model's (`KnnModelV2Inputs`) were rejected as long and repetitive, and IO classes nested on the wrapper (`KnnModelV2.Inputs`) as uncommon Python. `Model` is a plain class, not a subclass of a runtime base class: its constructor and `predict` write out their steps and call the runtime by name.
+  - **Revised in the MVP phase (MVP-D-054, MVP-D-056):** the names are the same in every package: the package wrapper is `Model` and its config class `Config`, beside `Inputs`, `Params`, `Outputs` and the batch forms, and the module name says which model it is (`import servemi_model_knn_model_v2 as knn`). A half-named API (`KnnModelV2` beside a generic `Inputs`) was inconsistent; all names carrying the model's (`KnnModelV2Inputs`) were rejected as long and repetitive, and IO classes nested on the wrapper (`KnnModelV2.Inputs`) as uncommon Python. `Model` is a plain class, not a subclass of a runtime base class: its constructor and `predict` write out their steps and call the runtime by name.
 
 #### D-062 The spec defines the runtime's behaviour: one casting rule, strict IO classes
 - **Context:** Reviewing the generated package (2026-12-02) showed a package accepting more than its spec declared: tensors cast by a rule no spec mentioned, and python-kind values converted by pydantic's lax mode (`"1"` for an `int`). A spec that is the single source of truth (principle 1) should also say how strict the package is. A first plan to make up for numpydantic's gaps put a series of pre-validation steps into the generated code and the spec, which was rejected (MVP-D-057).
