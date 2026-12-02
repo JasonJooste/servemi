@@ -106,3 +106,8 @@ def test_a_file_that_is_not_in_a_run_or_missing_is_refused(work, run, capsys, tm
     assert code == 2 and "not in the dist/ of a package run" in err
     code, _, err = run(["package", "test", tmp_path / "gone.whl"], capsys)
     assert code == 2 and "no such distributable" in err
+
+
+def test_the_interactive_flag_is_refused_before_the_importer_is_named(run, capsys):
+    code, _, err = run(["import", "-i"], capsys)
+    assert code == 2 and "interactive" in err and "name the importer" not in err

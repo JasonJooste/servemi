@@ -208,9 +208,9 @@ def main(argv: Sequence[str] | None = None, *, prog: str | None = None) -> int:
     rest = args[len(name.split()) :]
     label = prog or f"servemi {name}"
     try:
-        chosen, rest = _take_words(command, rest)
         if command.precheck is not None:
-            command.precheck(rest)
+            command.precheck(rest)  # -i first, before even the importer's name is read (R-INT-002)
+        chosen, rest = _take_words(command, rest)
         flags, remaining = split_field_flags(rest, _scopes(command))
         options = _parse(command, remaining, chosen, prog or " ".join(["servemi", name, *chosen.values()]))
         if options is None:
