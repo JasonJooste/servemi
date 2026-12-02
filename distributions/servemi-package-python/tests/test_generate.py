@@ -309,6 +309,7 @@ def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, gener
 
 def test_the_settings_flags_are_every_settable_field_of_the_package_config():
     from pydantic import BaseModel
+
     from servemi_inference_runtime.config import SETTABLE, PackageSettings
     from servemi_package_python.generate import SETTINGS_FLAGS
 
