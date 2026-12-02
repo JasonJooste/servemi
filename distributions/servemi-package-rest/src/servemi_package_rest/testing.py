@@ -91,14 +91,14 @@ def check_rest_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) 
     if artifact_cache is not None and (artifact_cache / "artifacts").is_dir():
         mounts += ["-v", f"{(artifact_cache / 'artifacts').resolve()}:/servemi-artifacts:ro"]
         sources = "artifact_sources: [file:///servemi-artifacts]\n"
-    model_settings = f"artifacts_dir: {root}/artifacts\n{sources}"
+    model_config = f"artifacts_dir: {root}/artifacts\n{sources}"
     script = "\n".join(
         [
             "set -eu",
             "export DEBIAN_FRONTEND=noninteractive",
             "apt-get update -qq >/dev/null",
             f"mkdir -p /etc/{package} /etc/{rest}",
-            f"printf %s {shlex.quote(model_settings)} > /etc/{package}/config.yaml",
+            f"printf %s {shlex.quote(model_config)} > /etc/{package}/config.yaml",
             f"printf %s {shlex.quote('host: 0.0.0.0' + chr(10))} > /etc/{rest}/config.yaml",
             f"SERVEMI_DEB_WHEELS=/dist apt-get install -y -qq /dist/{shlex.quote(models[0].name)} "
             f"/dist/{shlex.quote(deb.name)} >&2",

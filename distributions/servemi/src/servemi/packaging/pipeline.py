@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from servemi.config import ServemiConfig
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.importing.suggested import is_suggested_config
 from servemi.importing.workspace import create_run, prune_failed, set_latest
@@ -28,7 +29,6 @@ from servemi.packaging.config_stage import (
     provenance_text,
 )
 from servemi.packaging.lock import earlier_locks, lock_stage
-from servemi.settings import ServemiSettings
 from servemi_spec import Spec, check_workspace, is_development_source
 from servemi_spec.models import FileArtifact
 from servemi_spec.workspace import SPEC_FILE
@@ -62,7 +62,7 @@ class PackageRequest:
     lock: Sequence[Path]
     flags: Level
     files: Sequence[Level]
-    settings: ServemiSettings
+    config: ServemiConfig
     environ: Mapping[str, str]
     stdout: Any = field(default_factory=lambda: sys.stdout)
     outcome: dict[str, Any] = field(default_factory=dict)  # filled in: ``run`` and ``built``
@@ -130,7 +130,7 @@ def development_sources(spec: Spec) -> list[str]:
 
 
 def run_package(request: PackageRequest) -> int:
-    settings = request.settings
+    config = request.config
     workspace, spec = check_spec(request.spec)  # 1 check
     for found in development_sources(spec):
         log.warning(f"artifact {found} has a development source: the package is not fit to publish")
@@ -138,12 +138,12 @@ def run_package(request: PackageRequest) -> int:
     name = package_name_of(spec)
 
     now = now_utc()
-    run = create_run(settings.packages_dir, name, packager.name, now=now)  # 2 run
+    run = create_run(config.packages_dir, name, packager.name, now=now)  # 2 run
     set_latest(run)
     try:
         return _run(request, packager, workspace, spec, name, run, now)
     finally:
-        prune_failed(run.parent, settings.packaging.keep_failed_runs, is_successful_run)
+        prune_failed(run.parent, config.packaging.keep_failed_runs, is_successful_run)
 
 
 def _run(
@@ -158,7 +158,7 @@ def _run(
         packager_defaults=packager.config_defaults(spec),
         spec=spec,
         spec_name=name,
-        settings=request.settings,
+        config=request.config,
         environ=request.environ,
         files=request.files,
         flags=request.flags,
@@ -200,9 +200,9 @@ def _run(
     locks = lock_stage(
         requests,
         run,
-        earlier_locks(request.settings.packages_dir / name),
+        earlier_locks(request.config.packages_dir / name),
         list(request.lock),
-        request.settings.cache_dir,
+        request.config.cache_dir,
     )
     # 5 generate
     src = run / "src"

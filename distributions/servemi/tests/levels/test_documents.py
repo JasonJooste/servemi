@@ -2,21 +2,21 @@
 
 import pytest
 
-from servemi.config.builders import build_spec, merge
-from servemi.config.documents import (
+from servemi.errors import ServemiError
+from servemi.levels.builders import build_spec, merge
+from servemi.levels.documents import (
     check_assignments,
+    config_document,
     env_level,
     flag_level,
     load_config_files,
     package_document,
-    settings_document,
     spec_document,
 )
-from servemi.errors import ServemiError
 from servemi_spec import spec_data
 from servemi_spec.yamlconf import Level, assignments_from_mapping, dump_yaml
 
-DOCS = {"spec": spec_document(), "servemi": settings_document()}
+DOCS = {"spec": spec_document(), "servemi": config_document()}
 
 
 def write(tmp_path, name, data):
@@ -116,7 +116,7 @@ def test_integrity_can_not_be_set_by_any_level(tmp_path):
     ],
 )
 def test_a_field_of_another_scope_fails_naming_that_scope(document, data, scope_text):
-    doc = {"spec": spec_document, "package": package_document, "servemi": settings_document}[document]()
+    doc = {"spec": spec_document, "package": package_document, "servemi": config_document}[document]()
     bad = check_assignments(doc, assignments_from_mapping(data, "file:x.yaml"))
     assert len(bad) == 1 and scope_text in bad[0][1], bad
 
@@ -169,7 +169,7 @@ def test_package_env_values_and_precedence():
 
 
 def test_importer_env_vars_take_string_values_as_text():
-    from servemi.config.documents import importer_document
+    from servemi.levels.documents import importer_document
 
     level = env_level(
         importer_document(), {"SERVEMI__IMPORTER__ENTRY": "a: b", "SERVEMI__IMPORTER__EXTRACT_IO": "false"}

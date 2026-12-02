@@ -1,4 +1,4 @@
-"""The REST app over a stand-in session (MVP-V-015): routes, errors, OpenAPI, settings."""
+"""The REST app over a stand-in session (MVP-V-015): routes, errors, OpenAPI, config."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def load_app(out: Path, rest: str, name: str):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
-    for submodule in ("app", "_settings", "_schema"):
+    for submodule in ("app", "_config", "_schema"):
         importlib.import_module(f"{name}.{submodule}")
     return module
 
@@ -44,8 +44,8 @@ def server(workspaces, generate_rest, tmp_path, monkeypatch):
         for key, value in env.items():
             monkeypatch.setenv(key, value)
         package = load_app(out, config.rest.name, f"rest_app_{next(COUNTER)}")
-        settings = package._settings.RestConfig(model_command=[sys.executable, str(FAKE)])
-        client = TestClient(package.app.create_app(settings))
+        rest_config = package._config.RestConfig(model_command=[sys.executable, str(FAKE)])
+        client = TestClient(package.app.create_app(rest_config))
         client.__enter__()
         clients.append(client)
         deadline = time.monotonic() + 20
@@ -113,7 +113,7 @@ def test_health_and_metadata(server):
 def test_before_the_ready_frame_everything_answers_503(server):
     client, package, _ = server()
     backend = package.app.Backend(lambda: None)  # never started: still loading
-    cold = TestClient(package.app.create_app(package._settings.RestConfig(), backend))
+    cold = TestClient(package.app.create_app(package._config.RestConfig(), backend))
     for path in ("/health", "/metadata"):
         answer = cold.get(path)
         assert answer.status_code == 503 and answer.json()["error"]["code"] == "environment_error"
@@ -127,8 +127,8 @@ def test_a_model_that_cannot_load_makes_the_server_unhealthy_with_the_reason(
     monkeypatch.setenv("FAKE_START", "fail")
     spec, config, out = generate_rest(workspaces("minimal"))
     package = load_app(out, config.rest.name, f"rest_app_{next(COUNTER)}")
-    settings = package._settings.RestConfig(model_command=[sys.executable, str(FAKE)])
-    with TestClient(package.app.create_app(settings)) as client:
+    rest_config = package._config.RestConfig(model_command=[sys.executable, str(FAKE)])
+    with TestClient(package.app.create_app(rest_config)) as client:
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline and client.get("/health").json()["error"]["message"].endswith(
             "loading"
@@ -185,28 +185,30 @@ def test_the_openapi_schemas_are_the_exported_json_schemas(server):
     assert body["schema"] == {"$ref": "#/components/schemas/BatchRequest"}
 
 
-def test_the_settings_default_to_the_loopback_and_come_from_the_environment(server):
+def test_the_config_default_to_the_loopback_and_come_from_the_environment(server):
     from importlib import import_module
 
     _, package, _ = server()
     config_module = import_module("servemi_inference_runtime.config")
-    settings = package._settings
-    config, _ = config_module.load_config(settings.RestConfig, environ={}, read_files=False)
+    generated = package._config
+    config, _ = config_module.load_config(generated.RestConfig, environ={}, read_files=False)
     assert (config.host, config.port) == ("127.0.0.1", 8000)
     assert config.model_command == ["/usr/bin/m", "serve", "--stdio"]
-    prefix = settings.ENV_PREFIX
+    prefix = generated.ENV_PREFIX
     config, _ = config_module.load_config(
-        settings.RestConfig,
+        generated.RestConfig,
         environ={f"{prefix}__PORT": "9000", f"{prefix}__HOST": "0.0.0.0"},
         read_files=False,
     )
     assert (config.host, config.port) == ("0.0.0.0", 9000)
     with pytest.raises(Exception, match="unknown environment variable"):
-        config_module.load_config(settings.RestConfig, environ={f"{prefix}__DEVICE": "cpu"}, read_files=False)
+        config_module.load_config(
+            generated.RestConfig, environ={f"{prefix}__DEVICE": "cpu"}, read_files=False
+        )
 
 
-def test_the_settings_page_lists_the_rest_settings_as_the_class_has_them(server):
-    """``scripts/gen_docs.py`` lists the REST settings itself (design MVP-D-038): keep it in step."""
+def test_the_config_page_lists_the_rest_config_as_the_class_has_them(server):
+    """``scripts/gen_docs.py`` lists the REST config itself (design MVP-D-038): keep it in step."""
     import importlib.util
 
     _, package, _ = server()
@@ -214,7 +216,7 @@ def test_the_settings_page_lists_the_rest_settings_as_the_class_has_them(server)
     spec = importlib.util.spec_from_file_location("gen_docs", root)
     gen = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gen)
-    fields = package._settings.RestConfig.model_fields
+    fields = package._config.RestConfig.model_fields
     rows = {name: (default, text) for name, _, default, text in gen.REST_ROWS}
     for name in ("host", "port", "model_command"):
         assert fields[name].description == rows[name][1]

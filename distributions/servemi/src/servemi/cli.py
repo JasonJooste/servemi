@@ -4,7 +4,7 @@ Every command runs with only flags and files and never prompts. Field-path flags
 (``--metadata.version 1.2.0``) are taken out of the arguments first, by ServeMI's own parser
 (MVP-D-013); the rest are the command's options, a pydantic model parsed by pydantic-settings'
 ``CliApp``. The spec's and the package config's field flags never appear in ``--help``; ServeMI's
-settings and the running importer's settings are listed after the options (MVP-D-029).
+config and the running importer's config fields are listed after the options (MVP-D-029).
 """
 
 from __future__ import annotations
@@ -19,23 +19,23 @@ from pydantic import BaseModel
 from pydantic_settings import CliApp
 
 from servemi import __version__
-from servemi.config.documents import (
+from servemi.config import ServemiConfig, help_text
+from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
+from servemi.importer_config import importer_of
+from servemi.levels.documents import (
     Document,
     check_assignments,
     check_package_config_integrity,
+    config_document,
     env_level,
     flag_level,
     importer_document,
     load_config_files,
     package_document,
-    settings_document,
     spec_document,
 )
-from servemi.config.flags import split_field_flags
-from servemi.config.startup import configure_logging, load_settings, log
-from servemi.errors import EXIT_INTERNAL, EXIT_INVALID, ServemiError
-from servemi.importer_settings import importer_of
-from servemi.settings import ServemiSettings, help_text
+from servemi.levels.flags import split_field_flags
+from servemi.levels.startup import configure_logging, load_config, log
 from servemi_spec.yamlconf import SCOPE_TOP_LEVEL, Level, explain_unknown, format_path, parse_path
 
 
@@ -45,7 +45,7 @@ class Command:
     summary: str
     options: type[BaseModel]
     run: Callable[[Any, CommandLevels], int]
-    documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's settings
+    documents: tuple[str, ...]  # the scopes whose field flags it takes, besides ServeMI's config
     precheck: Callable[[list[str]], None] | None = None  # on the raw arguments, before anything is read
     help_extra: Callable[[str | None], str] | None = None  # appended to --help; gets the first positional
     config_option: str = "config"  # the option that names the config files
@@ -127,11 +127,11 @@ class CommandLevels:
 
     flags: dict[str, Level]
     files: dict[str, list[Level]]
-    settings: ServemiSettings | None = None
+    config: ServemiConfig | None = None
 
 
 def _scopes(command: Command) -> dict[str, frozenset[str]]:
-    scopes = {"servemi": settings_document().first_segments()}
+    scopes = {"servemi": config_document().first_segments()}
     for scope in command.documents:
         scopes[scope] = _document(scope).first_segments()
     # Fields of the scopes this command doesn't build: refused, saying where they belong (R-FUNC-CFG-003).
@@ -200,11 +200,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         levels = _document_flag_levels(command, flags, options)
         files = _config_file_levels(command, options)
         _check_importer_env(command, options)
-        startup = load_settings(extra_levels=files.pop("servemi", []), flags=flags.pop("servemi"))
-        configure_logging(startup.settings)
+        startup = load_config(extra_levels=files.pop("servemi", []), flags=flags.pop("servemi"))
+        configure_logging(startup.config)
         for warning in startup.warnings:
             log.warning(warning)
-        return command.run(options, CommandLevels(levels, files, startup.settings))
+        return command.run(options, CommandLevels(levels, files, startup.config))
     except ServemiError as error:
         for message in error.messages:
             sys.stderr.write(f"servemi {name}: {message}\n")
@@ -217,14 +217,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[Level]]:
-    """The command's ``--config`` files, split between its documents and ServeMI's settings."""
+    """The command's ``--config`` files, split between its documents and ServeMI's config."""
     sets = command.config_options or ((command.config_option, command.documents, command.integrity),)
     levels: dict[str, list[Level]] = {}
     errors: list[str] = []
     for option, scopes, integrity in sets:
         paths = getattr(options, option, None) or []
         documents = {scope: _document(scope, options) for scope in scopes}
-        documents["servemi"] = settings_document()
+        documents["servemi"] = config_document()
         found = load_config_files(
             paths, documents, verify_integrity=check_package_config_integrity if integrity else None
         )
@@ -259,7 +259,7 @@ def _checked(document: Document, assignments: Sequence[Any], options: BaseModel)
 
 
 def _check_importer_env(command: Command, options: BaseModel) -> None:
-    """``SERVEMI__IMPORTER__…`` must be settings of the importer that runs (the start-up check has
+    """``SERVEMI__IMPORTER__…`` must be config of the importer that runs (the start-up check has
     already made sure each is some importer's)."""
     if "importer" not in command.documents:
         return

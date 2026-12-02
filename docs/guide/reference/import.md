@@ -49,7 +49,7 @@ specs/<spec name>/<UTC timestamp>/
     spec.yaml               the spec, with its integrity block (only when the import succeeded)
     code/                   your code and _servemi_steps.py
     bundled/  examples/     the files the spec points at
-    spec-provenance.yaml    what produced it: versions, importer settings, revision, generated_at
+    spec-provenance.yaml    what produced it: versions, importer config, revision, generated_at
     suggested-config.yaml   what shaped it, as a file to feed back with --config
 specs/<spec name>/latest    a symlink to the newest run, successful or not
 ```

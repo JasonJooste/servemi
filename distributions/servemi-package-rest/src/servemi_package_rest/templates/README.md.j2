@@ -14,7 +14,7 @@ The service is installed but not enabled:
 sudo systemctl enable --now {{ package }}
 ```
 
-or run it in the foreground with `{{ package }}`. Settings (`host`, `port`, `model_command`, `log`)
+or run it in the foreground with `{{ package }}`. Config (`host`, `port`, `model_command`, `log`)
 are in `/etc/{{ package }}/config.yaml`, or in `{{ env_prefix }}__HOST`, `{{ env_prefix }}__PORT` and the like.
 
 ## Routes

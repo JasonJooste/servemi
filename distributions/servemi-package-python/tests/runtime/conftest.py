@@ -610,7 +610,7 @@ CONFIG_SPEC: dict[str, Any] = {
 
 @pytest.fixture
 def configured(build):
-    """A model with inference args, to see what the settings levels give it."""
+    """A model with inference args, to see what the config levels give it."""
     return build("rt-conf", spec=CONFIG_SPEC, steps=CONFIG_STEPS)
 
 

@@ -1,6 +1,6 @@
 """The helpers a generated ``cli.py`` calls (MVP-V-008, MVP-D-055).
 
-The command line itself (its commands, options and settings flags, parsed with ``argparse``) is
+The command line itself (its commands, options and config flags, parsed with ``argparse``) is
 written out in each package's ``cli.py``. This module holds what is the same for every package:
 an ``ArgumentParser`` whose usage errors are wire errors (exit 2), loading the config from its
 levels and setting up logging, reading a ``predict`` request, keeping stdout for the response,
@@ -20,7 +20,7 @@ from typing import Any, NoReturn, TypeVar
 
 from pydantic import BaseModel
 
-from .config import PackageSettings, load_config
+from .config import RuntimeConfig, load_config
 from .wire import InternalFailure, InvalidInput, WireError, dumps, error_document, loads
 
 __all__ = [
@@ -30,12 +30,12 @@ __all__ = [
     "fail",
     "own_stdout",
     "read_request",
-    "settings_flags",
+    "config_flags",
 ]
 
 log = logging.getLogger("servemi.package")
 
-C = TypeVar("C", bound=PackageSettings)
+C = TypeVar("C", bound=RuntimeConfig)
 
 
 class ArgumentParser(argparse.ArgumentParser):
@@ -55,13 +55,13 @@ class ArgumentParser(argparse.ArgumentParser):
         raise InvalidInput(f"{message}; see --help")
 
 
-#: The suffix of the names under which the package's ``cli.py`` keeps the settings given after the
+#: The suffix of the names under which the package's ``cli.py`` keeps the config given after the
 #: command, apart from those given before it.
 AFTER = "@after"
 
 
-def settings_flags(args: argparse.Namespace, flags: Sequence[str]) -> list[tuple[str, str]]:
-    """The ``(flag, value)`` pairs of the settings flags given on the command line, before or after
+def config_flags(args: argparse.Namespace, flags: Sequence[str]) -> list[tuple[str, str]]:
+    """The ``(flag, value)`` pairs of the config flags given on the command line, before or after
     the command. A flag given twice is an error, as two assignments of one path in one level are
     (MVP-V-006)."""
     given = vars(args)
@@ -75,7 +75,7 @@ def settings_flags(args: argparse.Namespace, flags: Sequence[str]) -> list[tuple
     return pairs
 
 
-def _configure_logging(config: PackageSettings) -> None:
+def _configure_logging(config: RuntimeConfig) -> None:
     class JsonFormatter(logging.Formatter):
         def format(self, record: logging.LogRecord) -> str:
             return json.dumps(

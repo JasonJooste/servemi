@@ -17,7 +17,7 @@ from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel
 
 from servemi.errors import ServemiError
-from servemi.importer_settings import MlflowImporterSettings
+from servemi.importer_config import MlflowImporterConfig
 from servemi.interfaces import ArtifactCache, Extraction, Source
 from servemi_import_mlflow.signature import IoRead, read_signature
 from servemi_import_mlflow.sources import MlflowSource, resolve
@@ -94,12 +94,12 @@ def _literal(value: Any, indent: int = 0) -> str:
 class MlflowImporter:
     name: ClassVar[str] = "mlflow"
     distribution: ClassVar[str] = "servemi-import-mlflow"
-    settings_model: ClassVar[type[BaseModel]] = MlflowImporterSettings
+    config_model: ClassVar[type[BaseModel]] = MlflowImporterConfig
 
-    def download(self, ref: str, settings: BaseModel, cache: ArtifactCache) -> Source:
+    def download(self, ref: str, config: BaseModel, cache: ArtifactCache) -> Source:
         return resolve(ref, cache)
 
-    def extract(self, source: Source, settings: BaseModel, given: dict[str, Any]) -> Extraction:
+    def extract(self, source: Source, config: BaseModel, given: dict[str, Any]) -> Extraction:
         assert isinstance(source, MlflowSource)
         out = Extraction()
         root = source.root
@@ -195,7 +195,7 @@ class MlflowImporter:
         return []
 
     def canonicalise(
-        self, source: Source, settings: BaseModel, spec: Spec, code: Path, extraction: Extraction
+        self, source: Source, config: BaseModel, spec: Spec, code: Path, extraction: Extraction
     ) -> None:
         io = extraction.state
         assert isinstance(io, IoRead)
@@ -212,7 +212,7 @@ class MlflowImporter:
             "input_map": {name: io.input_names.get(name, name) for name in spec.io.inputs},
             "parameters": {name: io.parameter_names.get(name, name) for name in spec.io.parameters},
             "outputs": outputs,
-            "output_form": getattr(settings, "output_form", "unknown"),
+            "output_form": getattr(config, "output_form", "unknown"),
         }
         body = _BODY.read_text(encoding="utf-8")
         marker = "CONFIG: dict[str, Any] = {}  # replaced by the importer"

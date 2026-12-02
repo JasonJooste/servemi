@@ -26,5 +26,5 @@ can use the model. Its routes:
 | `GET /openapi.json` | the OpenAPI document, with the spec's schemas |
 
 The deb installs a systemd unit and does not enable it: `sudo systemctl enable --now <package>-rest`.
-Requests are handled one at a time. Its [settings](settings.md) are `host`, `port`, `model_command`
-and the log settings.
+Requests are handled one at a time. Its [config](config.md) are `host`, `port`, `model_command`
+and the log config.

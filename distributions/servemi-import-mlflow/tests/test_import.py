@@ -66,7 +66,7 @@ def test_the_steps_module_holds_the_signature_and_the_output_form(work, run, con
     )
     assert '"inputs_form": "named-tensors"' in steps and '"output_form": "ndarray"' in steps
     sidecar = to_plain(load_yaml_file(latest(work, "scaler") / "spec-provenance.yaml"))["meta"]
-    assert sidecar["importer"]["name"] == "mlflow" and sidecar["importer_settings"] == {
+    assert sidecar["importer"]["name"] == "mlflow" and sidecar["importer_config"] == {
         "output_form": "ndarray"
     }
     assert sidecar["libraries"]["mlflow"] == "3.1.4"
@@ -205,7 +205,7 @@ def test_the_rendered_steps_module_passes_the_checks_of_generated_packages(work,
     import sys
 
     ruff = shutil.which("ruff") or str(Path(sys.executable).with_name("ruff"))
-    settings = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml"
+    ruff_config = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml"
     for model, text, name in (
         ("ref-mlflow-tensor", TENSOR, "scaler"),
         ("ref-mlflow-sklearn", SKLEARN, "pricer"),
@@ -214,7 +214,7 @@ def test_the_rendered_steps_module_passes_the_checks_of_generated_packages(work,
         steps = latest(work, name) / "code" / "_servemi_steps.py"
         for args in (["check"], ["format", "--check", "--diff"]):
             done = subprocess.run(
-                [ruff, *args, "--config", str(settings), "--no-cache", str(steps)],
+                [ruff, *args, "--config", str(ruff_config), "--no-cache", str(steps)],
                 capture_output=True, text=True, check=False,
             )  # fmt: skip
             assert done.returncode == 0, done.stdout + done.stderr

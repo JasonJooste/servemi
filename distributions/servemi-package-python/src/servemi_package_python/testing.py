@@ -28,7 +28,7 @@ def _target_python(lock: Path) -> str:
 
 
 def _isolated(home: Path) -> dict[str, str]:
-    """The environment of the package's own commands: nothing of the user's settings reaches them."""
+    """The environment of the package's own commands: nothing of the user's config reaches them."""
     env = {k: v for k, v in os.environ.items() if "__" not in k or not k.isupper()}
     env.update(
         HOME=str(home),

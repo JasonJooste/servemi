@@ -30,7 +30,7 @@ print(outputs.echo)
 
 Every generated package has the same names: `Model`, its `Config`, and the IO classes `Inputs`,
 `InputsBatch`, `Params`, `Outputs` and `OutputsBatch`; the package name says which model it is
-(`import knn_model as knn` keeps two models apart). `from_env` reads the [settings](settings.md);
+(`import knn_model as knn` keeps two models apart). `from_env` reads the [config](config.md);
 `predict` takes the generated `Inputs` (and `Params`) and returns `Outputs`. `predict_batch` takes
 `InputsBatch` and returns `OutputsBatch`. Every class has a docstring with the fields, their types
 and bounds; `Model`, `predict` and `predict_batch` also have a call example (`help(Model.predict)`). The classes
@@ -58,7 +58,7 @@ knn-model 1.0.0
 ```
 
 The commands are `predict`, `serve --stdio`, `fetch` and `test`; `--help` lists them and the
-settings flags, which go before or after the command. The exit codes are 0 success, 1 internal
+config flags, which go before or after the command. The exit codes are 0 success, 1 internal
 error, 2 invalid input or usage, 3 model error and 4 environment error. `predict` writes
 one JSON document to standard output; everything the model prints goes to standard error.
 

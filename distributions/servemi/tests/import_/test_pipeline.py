@@ -294,7 +294,7 @@ def test_the_sidecar_records_the_run(knn, capsys, latest, run):
     workspace = latest(knn["work"])
     meta = to_plain(load_yaml_file(workspace / "spec-provenance.yaml"))["meta"]
     assert meta["importer"] == {"name": "python", "distribution": "servemi", "version": "0.1.0"}
-    assert meta["importer_settings"] == {
+    assert meta["importer_config"] == {
         "entry": "knn.model:KnnModel",
         "extract_io": True,
         "return_form": None,

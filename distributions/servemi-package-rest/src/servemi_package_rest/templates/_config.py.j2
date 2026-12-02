@@ -1,10 +1,10 @@
 {# SPDX-License-Identifier: MIT-0 #}
-"""The settings of {{ package }} (generated, do not edit)."""
+"""The config of {{ package }} (generated, do not edit)."""
 
 from typing import ClassVar
 
 from pydantic import Field
-from servemi_inference_runtime import PackageSettings
+from servemi_inference_runtime import RuntimeConfig
 
 __all__ = ["ENV_PREFIX", "MODEL_COMMAND", "MODEL_PACKAGE", "PACKAGE", "VERSION", "RestConfig"]
 
@@ -15,7 +15,7 @@ MODEL_PACKAGE = {{ model_package | tojson }}
 MODEL_COMMAND = ({{ model_command | map('tojson') | join(', ') }})
 
 
-class RestConfig(PackageSettings):
+class RestConfig(RuntimeConfig):
     """The configuration of {{ package }}: where it listens and how it reaches the model."""
 
     settable: ClassVar[frozenset[str]] = frozenset({"host", "port", "model_command", "log", "env"})

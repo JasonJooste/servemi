@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from servemi.config.documents import check_package_config_integrity
+from servemi.levels.documents import check_package_config_integrity
 from servemi_spec import spec_hash
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 

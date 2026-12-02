@@ -28,7 +28,7 @@ def package_dir(out: Path, name: str) -> Path:
 def rendered_files(out: Path) -> list[Path]:
     """The files ServeMI renders: what the generated-code checks apply to (MVP-V-009)."""
     root = next((out / "src").iterdir())
-    names = ["__init__.py", "__main__.py", "cli.py", "_schema.py", "_settings.py", "tests/test_examples.py"]
+    names = ["__init__.py", "__main__.py", "cli.py", "_schema.py", "_config.py", "tests/test_examples.py"]
     return [root / n for n in names] + [root / "_model" / "_servemi_steps.py"]
 
 
@@ -104,7 +104,7 @@ def test_the_layout_of_a_python_package(workspaces, generate):
         "src/knn_model/__main__.py",
         "src/knn_model/cli.py",
         "src/knn_model/_schema.py",
-        "src/knn_model/_settings.py",
+        "src/knn_model/_config.py",
         "src/knn_model/_artifacts.json",
         "src/knn_model/_model/__init__.py",
         "src/knn_model/_model/knn/model.py",
@@ -127,7 +127,7 @@ def test_the_layout_of_a_python_package(workspaces, generate):
 def test_no_runtime_file_is_copied_into_the_package(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"))
     names = {p.name for p in package_dir(out, "knn-model").iterdir()}
-    assert not names & {"_yamlconf.py", "_codec_json.py", "_wire.py", "_cli.py", "_wrapper.py", "_config.py"}
+    assert not names & {"_yamlconf.py", "_codec_json.py", "_wire.py", "_cli.py", "_wrapper.py"}
     data = tomllib.loads((out / "pyproject.toml").read_text())
     assert "servemi-inference-runtime>=0.1.0" in data["project"]["dependencies"]
 
@@ -309,17 +309,17 @@ def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, gener
     assert "np.ndarray" in schema.read_text()
 
 
-def test_the_settings_flags_are_every_settable_field_of_the_package_config():
+def test_the_config_flags_are_every_settable_field_of_the_package_config():
     from pydantic import BaseModel
 
-    from servemi_inference_runtime.config import SETTABLE, PackageSettings
-    from servemi_package_python.generate import SETTINGS_FLAGS
+    from servemi_inference_runtime.config import SETTABLE, RuntimeConfig
+    from servemi_package_python.generate import CONFIG_FLAGS
 
     expected = set()
     for name in sorted(SETTABLE - {"inference_args"}):  # inference args are added per spec
-        annotation = PackageSettings.model_fields[name].annotation
+        annotation = RuntimeConfig.model_fields[name].annotation
         if isinstance(annotation, type) and issubclass(annotation, BaseModel):
             expected |= {f"--{name}.{sub}".replace("_", "-") for sub in annotation.model_fields}
         else:
             expected.add(f"--{name}".replace("_", "-"))
-    assert {flag for flag, _ in SETTINGS_FLAGS} == expected
+    assert {flag for flag, _ in CONFIG_FLAGS} == expected

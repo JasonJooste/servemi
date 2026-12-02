@@ -1,4 +1,4 @@
-"""A generated package's settings: levels, names, scopes, the Python API (R-FUNC-CFG-002, -003, -008, R-INT-010, -011, -022, R-OBS-001)."""
+"""A generated package's config: levels, names, scopes, the Python API (R-FUNC-CFG-002, -003, -008, R-INT-010, -011, -022, R-OBS-001)."""
 
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ def test_logging_goes_to_stderr_in_the_chosen_format(configured):
     assert json.loads(run.stdout)  # stdout stays one document
 
 
-def test_the_constructor_reads_no_settings_and_from_env_does(configured):
+def test_the_constructor_reads_no_config_and_from_env_does(configured):
     module = configured.load()
     import os
 

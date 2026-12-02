@@ -30,7 +30,7 @@ class PackageOptions(BaseModel):
 def run(options: PackageOptions, levels: Any) -> int:
     from servemi.packaging.pipeline import PackageRequest, run_package
 
-    assert levels.settings is not None
+    assert levels.config is not None
     return run_package(
         PackageRequest(
             spec=options.spec,
@@ -39,7 +39,7 @@ def run(options: PackageOptions, levels: Any) -> int:
             lock=options.lock,
             flags=levels.flags.get("package", Level("flags")),
             files=levels.files.get("package", []),
-            settings=levels.settings,
+            config=levels.config,
             environ=os.environ,
         )
     )

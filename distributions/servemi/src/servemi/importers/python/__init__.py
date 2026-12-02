@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel
 
 from servemi.errors import ServemiError
-from servemi.importer_settings import PythonImporterSettings
+from servemi.importer_config import PythonImporterConfig
 from servemi.importers.python.code import copy_code
 from servemi.importers.python.extract import STEPS_MODULE, CallShape, extract
 from servemi.importers.python.steps import render_steps
@@ -41,9 +41,9 @@ def _revision(root: Path) -> str | None:
 class PythonImporter:
     name: ClassVar[str] = "python"
     distribution: ClassVar[str] = "servemi"
-    settings_model: ClassVar[type[BaseModel]] = PythonImporterSettings
+    config_model: ClassVar[type[BaseModel]] = PythonImporterConfig
 
-    def download(self, ref: str, settings: BaseModel, cache: ArtifactCache) -> Source:
+    def download(self, ref: str, config: BaseModel, cache: ArtifactCache) -> Source:
         root = Path(ref)
         if not root.is_dir():
             raise ServemiError(
@@ -52,11 +52,11 @@ class PythonImporter:
         root = root.resolve()
         return Source(root=root, ref=ref, revision=_revision(root))
 
-    def extract(self, source: Source, settings: BaseModel, given: dict[str, Any]) -> Extraction:
-        return extract(source.root, settings, given, source.skip)
+    def extract(self, source: Source, config: BaseModel, given: dict[str, Any]) -> Extraction:
+        return extract(source.root, config, given, source.skip)
 
     def canonicalise(
-        self, source: Source, settings: BaseModel, spec: Spec, code: Path, extraction: Extraction
+        self, source: Source, config: BaseModel, spec: Spec, code: Path, extraction: Extraction
     ) -> None:
         shape = extraction.state
         assert isinstance(shape, CallShape)

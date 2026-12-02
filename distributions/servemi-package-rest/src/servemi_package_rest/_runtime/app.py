@@ -36,7 +36,7 @@ from servemi_inference_runtime.wire import (
 )
 
 from . import _schema as schema
-from ._settings import MODEL_PACKAGE, PACKAGE, VERSION, RestConfig
+from ._config import MODEL_PACKAGE, PACKAGE, VERSION, RestConfig
 from .session import SessionClient, SessionExited, SessionFailed, SessionProtocolError
 
 __all__ = ["Backend", "create_app", "main"]

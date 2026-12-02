@@ -24,8 +24,8 @@ def test_help_lists_the_commands_and_no_field_flags(capsys):
     assert "import" in out and "--metadata" not in out
 
 
-def test_a_command_help_shows_its_options_and_the_settings_but_no_document_fields(capsys):
-    """R-INT-005: spec and package-config flags are hidden; ServeMI's settings are shown, apart from
+def test_a_command_help_shows_its_options_and_the_config_but_no_document_fields(capsys):
+    """R-INT-005: spec and package-config flags are hidden; ServeMI's config fields are shown, apart from
     the advanced env.reject_unknown (R-FUNC-CFG-008)."""
     assert main(["import", "--help"]) == 0
     out = capsys.readouterr().out
@@ -38,15 +38,15 @@ def test_a_command_help_shows_its_options_and_the_settings_but_no_document_field
         assert shown in out
     for hidden in ("--metadata", "--io.", "--env.reject-unknown"):
         assert hidden not in out
-    # with no source named, every importer's settings, each labelled (MVP-D-029)
+    # with no source named, every importer's config, each labelled (MVP-D-029)
     assert "--importer.entry STRING" in out and "--importer.output-form {dataframe," in out
 
 
-def test_an_importers_help_lists_only_its_settings(capsys):
+def test_an_importers_help_lists_only_its_config(capsys):
     """Per-importer flags live on `servemi import <source>` (vision R-FUNC-IMP-001)."""
     assert main(["import", "python", "--help"]) == 0
     out = capsys.readouterr().out
-    assert "Settings of the python importer" in out and "--importer.entry STRING" in out
+    assert "Config of the python importer" in out and "--importer.entry STRING" in out
     assert "--importer.output-form" not in out
     assert main(["import", "mlflow", "--help"]) == 0
     out = capsys.readouterr().out
@@ -175,7 +175,7 @@ def test_reject_unknown_false_warns_on_stderr():
     assert result.stdout == ""
 
 
-def test_importer_settings_flags_go_to_the_importer(monkeypatch):
+def test_importer_config_flags_go_to_the_importer(monkeypatch):
     seen = {}
 
     def fake_run(options, levels):
@@ -192,8 +192,8 @@ def test_importer_settings_flags_go_to_the_importer(monkeypatch):
     assert seen == {("importer", "entry"): "knn.model:Knn", ("importer", "extract_io"): False}
 
 
-def test_the_settings_part_of_a_config_file_is_used(tmp_path, monkeypatch, capsys):
-    """--config files are split: ServeMI's settings go to the settings (R-FUNC-CFG-002, MVP-D-029)."""
+def test_the_config_part_of_a_config_file_is_used(tmp_path, monkeypatch, capsys):
+    """--config files are split: ServeMI's config go to the config (R-FUNC-CFG-002, MVP-D-029)."""
     seen = {}
 
     def fake_run(options, levels):

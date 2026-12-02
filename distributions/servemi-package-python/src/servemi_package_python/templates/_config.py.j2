@@ -1,10 +1,10 @@
 {# SPDX-License-Identifier: MIT-0 #}
-"""The settings of {{ package }} (generated, do not edit)."""
+"""The config of {{ package }} (generated, do not edit)."""
 
 from typing import Annotated, Any, Literal  # noqa: F401
 
 from pydantic import BaseModel, ConfigDict, Field
-from servemi_inference_runtime import PackageSettings
+from servemi_inference_runtime import RuntimeConfig
 
 __all__ = ["Config"]
 
@@ -21,7 +21,7 @@ class InferenceArgsConfig(BaseModel):
 {% endfor %}
 
 
-class Config(PackageSettings):
+class Config(RuntimeConfig):
     """The configuration of {{ package }}."""
 
     package: str = {{ package | tojson }}

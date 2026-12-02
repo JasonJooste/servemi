@@ -20,11 +20,11 @@ from typing import Any
 from pydantic import ValidationError
 
 from servemi import __version__
-from servemi.config.documents import check_assignments, env_level, package_document
+from servemi.config import ServemiConfig
 from servemi.errors import ServemiError
 from servemi.importing.suggested import SuggestedConfig, render
+from servemi.levels.documents import check_assignments, env_level, package_document
 from servemi.package_config import PACKAGE_CONFIG_MODELS, PythonConfig, derive_env_prefix
-from servemi.settings import ServemiSettings
 from servemi_spec import Spec, format_errors, spec_hash
 from servemi_spec.yamlconf import (
     Assignment,
@@ -116,7 +116,7 @@ def build_config(
     packager_defaults: Mapping[FieldPath, Any],
     spec: Spec,
     spec_name: str,
-    settings: ServemiSettings,
+    config: ServemiConfig,
     environ: Mapping[str, str],
     files: Sequence[Level],
     flags: Level,
@@ -131,7 +131,7 @@ def build_config(
     env_items = [a for a in env.assignments if id(a) not in bad]
     env_items = _scope_filter(packager, document, env_items)
     levels = [
-        _defaults(packager, spec, settings.archive_dir, packager_defaults),
+        _defaults(packager, spec, config.archive_dir, packager_defaults),
         Level(env.name, env_items),
         *files,
         flags,

@@ -41,7 +41,7 @@ def test_a_distribution_that_drifts_is_reported(tmp_path):
     assert any("b depends on 'a==0.9.0', expected a==1.0.0" in p for p in found)
 
 
-@pytest.mark.parametrize("page", ["docs/guide/reference/settings.md"])
+@pytest.mark.parametrize("page", ["docs/guide/reference/config.md"])
 def test_a_generated_page_is_current(page):
     gen = script("gen_docs")
     assert (ROOT / page).read_text(encoding="utf-8") == getattr(gen, gen.PAGES[page])()

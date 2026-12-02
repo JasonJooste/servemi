@@ -49,7 +49,7 @@ class Extraction:
     """What an importer read from a source, level by level (MVP-V-005).
 
     ``extracted`` and ``defaults`` are assignments on the spec; ``importer`` holds the importer's own
-    settings it worked out (the pure-Python entry class). ``notes`` give the reason a field is a gap:
+    config it worked out (the pure-Python entry class). ``notes`` give the reason a field is a gap:
     the field is reported when no level fills it. ``suggestions`` are only ever written to the
     suggested config. ``errors`` are problems that can't be fixed by filling a field (an annotation
     that can't be represented); ``state`` is what ``canonicalise`` needs from ``extract``.
@@ -69,12 +69,12 @@ class Extraction:
 class Importer(Protocol):
     name: ClassVar[str]
     distribution: ClassVar[str]
-    settings_model: ClassVar[type[BaseModel]]
+    config_model: ClassVar[type[BaseModel]]
 
-    def download(self, ref: str, settings: BaseModel, cache: ArtifactCache) -> Source:
+    def download(self, ref: str, config: BaseModel, cache: ArtifactCache) -> Source:
         """Resolve ``ref`` and its revision; download remote files into the cache; never runs model code."""
 
-    def extract(self, source: Source, settings: BaseModel, given: dict[str, Any]) -> Extraction:
+    def extract(self, source: Source, config: BaseModel, given: dict[str, Any]) -> Extraction:
         """Read the source. ``given`` is the part of the spec that levels other than the extracted one
         set and that extraction needs: ``{"examples": [...]}``."""
 
@@ -82,7 +82,7 @@ class Importer(Protocol):
         """What the merged data must satisfy that only the importer's source knows."""
 
     def canonicalise(
-        self, source: Source, settings: BaseModel, spec: Spec, code: Path, extraction: Extraction
+        self, source: Source, config: BaseModel, spec: Spec, code: Path, extraction: Extraction
     ) -> None:
         """After a successful merge: copy user code into ``code`` and write the steps module there."""
 

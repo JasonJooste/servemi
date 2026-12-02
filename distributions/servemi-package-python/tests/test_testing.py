@@ -13,7 +13,7 @@ def test_the_target_python_is_the_locks_major_minor(tmp_path):
     assert _target_python(lock) == "3.11"
 
 
-def test_the_package_commands_get_none_of_the_users_settings(tmp_path, monkeypatch):
+def test_the_package_commands_get_none_of_the_users_config(tmp_path, monkeypatch):
     monkeypatch.setenv("KNN__LOG__LEVEL", "debug")
     monkeypatch.setenv("PYTHONPATH", "/somewhere")
     monkeypatch.setenv("PATH", "/usr/bin")

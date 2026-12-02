@@ -1,4 +1,4 @@
-"""A generated package's settings (MVP-V-006): levels, the merge rule and unknown names.
+"""A generated package's config (MVP-V-006): levels, the merge rule and unknown names.
 
 The levels, lowest first, are the defaults, the config files read automatically
 (``/etc/<pkg>/config.yaml``, then ``$XDG_CONFIG_HOME/<pkg>/config.yaml``), the environment
@@ -38,9 +38,9 @@ from servemi_spec.yamlconf import (
 from .wire import EnvironmentFailure, errors_from_validation
 
 __all__ = [
-    "EnvSettings",
-    "LogSettings",
-    "PackageSettings",
+    "EnvConfig",
+    "LogConfig",
+    "RuntimeConfig",
     "SETTABLE",
     "default_artifacts_dir",
     "load_config",
@@ -72,7 +72,7 @@ class _LevelSource(PydanticBaseSettingsSource):
         return dict(_MERGED.get() or {})
 
 
-class LogSettings(BaseModel):
+class LogConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
     level: Literal["debug", "info", "warning", "error"] = Field(
@@ -81,7 +81,7 @@ class LogSettings(BaseModel):
     format: Literal["text", "json"] = Field(default="text", description="Log lines as text or as JSON.")
 
 
-class EnvSettings(BaseModel):
+class EnvConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
     reject_unknown: bool = Field(
@@ -101,13 +101,13 @@ def default_artifacts_dir(package: str, version: str, environ: Mapping[str, str]
 log = logging.getLogger("servemi.package")
 
 
-class PackageSettings(BaseSettings):
-    """The settings every generated package has; the generated class adds the constants and
+class RuntimeConfig(BaseSettings):
+    """The config every generated package has; the generated class adds the constants and
     ``inference_args``."""
 
     model_config = SettingsConfigDict(extra="forbid", protected_namespaces=(), validate_assignment=True)
 
-    #: The first segments of the names a level can set; a class that adds settings (the REST
+    #: The first segments of the names a level can set; a class that adds config (the REST
     #: server's) names its own.
     settable: ClassVar[frozenset[str]] = SETTABLE
 
@@ -135,8 +135,8 @@ class PackageSettings(BaseSettings):
         default_factory=list,
         description="URL prefixes tried before an artifact's own source when it is fetched.",
     )
-    log: LogSettings = Field(default_factory=LogSettings)
-    env: EnvSettings = Field(default_factory=EnvSettings)
+    log: LogConfig = Field(default_factory=LogConfig)
+    env: EnvConfig = Field(default_factory=EnvConfig)
 
     @classmethod
     def settings_customise_sources(
@@ -254,7 +254,7 @@ def _file_level(path: Path, *, required: bool) -> Level | None:
     if data is None:
         return None
     if not isinstance(data, dict):
-        raise EnvironmentFailure(f"{path}: a config file is a mapping of settings")
+        raise EnvironmentFailure(f"{path}: a config file is a mapping of config")
     return Level(f"file {path}", assignments_from_mapping(to_plain(data), f"file:{path}"))
 
 
@@ -265,7 +265,7 @@ def auto_files(package: str, environ: Mapping[str, str]) -> list[Path]:
 
 
 def load_config(
-    cls: type[PackageSettings],
+    cls: type[RuntimeConfig],
     *,
     environ: Mapping[str, str] | None = None,
     config_files: Sequence[Path | str] = (),
@@ -273,8 +273,8 @@ def load_config(
     read_files: bool = True,
     read_env: bool = True,
     fields: Mapping[str, Any] | None = None,
-) -> tuple[PackageSettings, list[str]]:
-    """The settings from every level, and the warnings (unknown variables with ``reject_unknown``
+) -> tuple[RuntimeConfig, list[str]]:
+    """The config from every level, and the warnings (unknown variables with ``reject_unknown``
     false). Fails with :class:`EnvironmentFailure` naming every problem (exit 4)."""
     environ = os.environ if environ is None else environ
     package = cls.model_fields["package"].default
