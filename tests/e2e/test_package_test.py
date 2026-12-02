@@ -25,7 +25,7 @@ def tree(path, skip=()):
 
 def test_import_and_package_imports_packages_and_tests(work):
     model, config = work.write_model()
-    done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
+    done = work.servemi("import-and-package", "python", "python", model, "--config", config)
     assert done.returncode == 0, done.stderr
     assert "servemi_model_shout-1.0.0-py3-none-any.whl: passed" in done.stdout
     (run,) = work.runs()
@@ -41,12 +41,7 @@ def test_import_and_package_imports_packages_and_tests(work):
 
 def test_the_three_commands_one_after_another_give_the_same_result(work, tmp_path):
     model, config = work.write_model()
-    assert (
-        work.servemi(
-            "import-and-package", "python", model, "--config", config, "--packager", "python"
-        ).returncode
-        == 0
-    )
+    assert work.servemi("import-and-package", "python", "python", model, "--config", config).returncode == 0
     (chained,) = work.runs()
     spec_chained = next((work.root / "specs" / "shout").glob("2*")).resolve()
     separate = type(work)(tmp_path / "separate", work.env)
@@ -54,7 +49,7 @@ def test_the_three_commands_one_after_another_give_the_same_result(work, tmp_pat
     model2, config2 = separate.write_model()
     assert separate.servemi("import", "python", model2, "--config", config2).returncode == 0
     spec_dir = next((separate.root / "specs" / "shout").glob("2*"))
-    assert separate.servemi("package", spec_dir, "--packager", "python").returncode == 0
+    assert separate.servemi("package", "python", spec_dir).returncode == 0
     (run,) = separate.runs()
     wheel = next((run / "dist").glob("*.whl"))
     assert separate.servemi("package", "test", wheel).returncode == 0
@@ -72,7 +67,7 @@ def test_the_three_commands_one_after_another_give_the_same_result(work, tmp_pat
 
 def test_a_failing_example_gives_failed_and_exit_3(work):
     model, config = work.write_model(expected="WRONG")
-    done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
+    done = work.servemi("import-and-package", "python", "python", model, "--config", config)
     assert done.returncode == 3, done.stderr
     assert "servemi_model_shout-1.0.0-py3-none-any.whl: failed" in done.stdout
     (entry,) = results(work.runs()[0])
@@ -85,7 +80,7 @@ def test_a_new_test_replaces_the_entry_for_the_same_file(work):
     model, config = work.write_model()
     work.servemi("import", "python", model, "--config", config)
     spec_dir = next((work.root / "specs" / "shout").glob("2*"))
-    assert work.servemi("package", spec_dir, "--packager", "python").returncode == 0
+    assert work.servemi("package", "python", spec_dir).returncode == 0
     wheel = next((work.runs()[0] / "dist").glob("*.whl"))
     assert work.servemi("package", "test", wheel).returncode == 0
     assert work.servemi("package", "test", wheel).returncode == 0
@@ -95,7 +90,7 @@ def test_a_new_test_replaces_the_entry_for_the_same_file(work):
 def test_the_environment_it_tests_in_has_only_the_runtime_and_its_spec_library(work):
     # the package passes `test` in an environment built from the lock and the wheel alone (R-FUNC-PKG-002)
     model, config = work.write_model()
-    done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
+    done = work.servemi("import-and-package", "python", "python", model, "--config", config)
     assert done.returncode == 0, done.stderr
     lock = (work.runs()[0] / "pylock.toml").read_text()
     names = set(re.findall(r'name = "(servemi[^"]*)"', lock))
@@ -104,7 +99,7 @@ def test_the_environment_it_tests_in_has_only_the_runtime_and_its_spec_library(w
 
 def test_an_edited_package_config_is_refused_before_anything_is_installed(work):
     model, config = work.write_model()
-    work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
+    work.servemi("import-and-package", "python", "python", model, "--config", config)
     run = work.runs()[0]
     path = run / "package-config.yaml"
     path.write_text(path.read_text().replace("1.0.0", "9.9.9", 1))
@@ -126,7 +121,7 @@ def test_a_distributable_that_cannot_be_tested_is_not_tested_and_exits_4(work):
     model, config = work.write_model()
     work.servemi("import", "python", model, "--config", config)
     spec_dir = next((work.root / "specs" / "shout").glob("2*"))
-    work.servemi("package", spec_dir, "--packager", "python")
+    work.servemi("package", "python", spec_dir)
     run = work.runs()[0]
     deb = run / "dist" / "servemi-model-shout_1.0.0_amd64.deb"
     deb.write_bytes(b"not a real deb")

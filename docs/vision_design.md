@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.12  
+Version 0.13  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-03
@@ -41,6 +41,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-02 | Added in the MVP phase: design principle 13 and D-062 (the spec defines the runtime's behaviour: one casting rule). Revised: V-003, D-005 and D-047 (numpydantic's round-trip form for tensors, implemented by ServeMI's codec; no numpydantic in generated packages; MVP-D-057). | 0.10 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-003, D-019, D-023, D-030, design principles 5 and 7, V-004 and V-006 ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.11 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
+| Jason Jooste | 2026-12-03 | Added in the MVP phase: D-064 (each importer and packager is a command named after its distribution; `servemi import <importer>` and `servemi package <packager>` dispatch to them; MVP-D-060). Revised: D-045 and the commands overview. | 0.13 |
 
 ## 1. Introduction
 
@@ -304,10 +305,11 @@ The commands, each reading files and writing new ones:
 servemi import python ./resnet_wrap [--config my.yaml …] [--<field> value …]   → a new spec run; latest moves to it
 servemi import python ./resnet_wrap --config specs/<name>/latest/suggested-config.yaml   (re-import)
 servemi spec validate specs/<name>/latest/spec.yaml
-servemi package --packager python <spec> [--package-config p.yaml …] [--lock my-pylock.toml]
+servemi package python <spec> [--package-config p.yaml …] [--lock my-pylock.toml]
                                         → a new packages/<name>/python/<run>/: config, lock, src/, dist/
 servemi package test packages/<name>/python/latest/dist/<pkg>.whl             → test-result.yaml in that run
-servemi import-and-package python ./resnet_wrap --packager python [--config …] [--package-config …]
+servemi import-and-package python python ./resnet_wrap [--config …] [--package-config …]   (importer, packager, model)
+servemi-import-python ./resnet_wrap, servemi-package-deb <spec>   the same commands under the names of their distributions
 servemi-archive publish packages/<name>/python/latest/dist/<pkg>.whl          → the archive (needs a passing test)
 servemi-docker packages/<name>/deb/latest/dist/<pkg>.deb                      → a Dockerfile and context (P3)
 ```
@@ -641,7 +643,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 #### D-045 Packaging is one command; `import-and-package` chains everything
 - **Context:** Packaging has stages that always run in order (config, lock, generate, assemble), and a test whose input is a distributable. They never run out of order.
 - **Options:** (a) one command per stage (`package init`, `lock`, `generate`, `assemble`, `check`, `validate`); (b) one `servemi package` command, with the test separate; (c) one command including the test, with `--no-check`; (d) `prepare` (config and lock), `make` (generate and assemble) and the test. For chaining import and packaging: no command; one in a later phase; one in the MVP, named `build` (overloaded: wheels, Docker, CI) or `import-and-package`.
-- **Outcome:** (b), and `import-and-package` in the MVP. `servemi package <spec> --packager <p>` runs config, lock, generate and assemble into a new package run (D-026). Committing a lock or reading the generated source needs no separate command: the run keeps `pylock.toml` and `src/`. A stale `--lock` is reported by `servemi package`; there is no `package validate`. `servemi package test` (D-036) stays separate, because it may run on other hardware or be re-run after fixing it. (c) would make local iteration slow and is close to D-036's rejected (b). `import-and-package` runs import, `servemi package` and `servemi package test`, passing `--config` to import and `--package-config` to packaging. The stages stay separate internal functions, so tests and bulk tooling can call them one at a time.
+- **Outcome:** (b), and `import-and-package` in the MVP. `servemi package <packager> <spec>` runs config, lock, generate and assemble into a new package run (D-026). Committing a lock or reading the generated source needs no separate command: the run keeps `pylock.toml` and `src/`. A stale `--lock` is reported by `servemi package`; there is no `package validate`. `servemi package test` (D-036) stays separate, because it may run on other hardware or be re-run after fixing it. (c) would make local iteration slow and is close to D-036's rejected (b). `import-and-package` runs import, `servemi package` and `servemi package test`, passing `--config` to import and `--package-config` to packaging. The stages stay separate internal functions, so tests and bulk tooling can call them one at a time.
 
 ### Inference
 
@@ -674,6 +676,12 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Outcome:** (b). The distribution (`servemi-model-knn-model`), the import name (`servemi_model_knn_model`), the command (`/usr/bin/servemi-model-knn-model`), the deb, `/opt/…`, `/etc/…`, `~/.config/…` and `$XDG_CACHE_HOME/…` all carry the prefix, and so does the REST deb (`servemi-model-knn-model-rest`). `package.name` in the package config stays the bare name (by default the spec's name) and the prefix is always added, so no package drops it by accident. The environment prefix is unchanged (`KNN_MODEL__…`). ServeMI never ships a distribution of its own starting with `servemi-model-`. A model named `servemi` would get ServeMI's own environment prefix `SERVEMI`: the package config rejects it, and the model needs another `package.env_prefix`.
 - **Rejected:** forcing ServeMI's index in every install command (only addresses squatting on PyPI, which matters once ServeMI is well known; revisit then).
 - **Revisit:** when ServeMI is well known, for the index; P3 shows the alias import in generated examples (`import servemi_model_knn_model as knn_model`).
+
+#### D-064 Each importer and packager is a command named after its distribution; `servemi` dispatches
+- **Context:** the review of the generated package (2026-12-02) found the command line inconsistent: the importer was a positional word (`servemi import python`) while the packager was an option (`--packager python`), `import-and-package` didn't say which positional was which, and no command matched a distribution a user installs.
+- **Options:** (a) one `servemi` command, made consistent (the packager a positional word); (b) one command per distribution and no umbrella (no overview, no install hint, chaining left to the user); (c) (b) plus `servemi` as a thin git-style front end; (d) per-distribution commands chained by a pipe, with no `import-and-package` (stdout becomes a stable interface; errors mid-pipe are harder to read).
+- **Outcome:** (c). `servemi-import-python`, `servemi-import-mlflow`, `servemi-package-python`, `servemi-package-deb` and `servemi-package-rest` each work alone and from other tools, next to `servemi-archive`. `servemi import <importer> …` and `servemi package <packager> …` run the same commands, found through the fixed first-party tables (D-006: no search of `$PATH`, no plugin interface), and a missing tool names the distribution to install. `servemi import-and-package <importer> <packager> <model>` names the importer, then the packager, then the model. `servemi package test <file>` stays one shared command: it calls each packager's `install`. The pure-Python importer ships in `servemi`, which provides its command `servemi-import-python`; moving it into its own distribution would end `uv tool install servemi` giving a working importer (R-INST-001).
+- **Revisit:** if the pure-Python importer becomes a distribution of its own.
 
 ### Artifacts and repositories
 

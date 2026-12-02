@@ -8,7 +8,7 @@ from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def package(run, capsys, imported, *args, packager="python"):
-    return run(["package", imported, "--packager", packager, *args], capsys)
+    return run(["package", packager, imported, *args], capsys)
 
 
 def test_a_run_holds_the_config_files_lock_source_and_dist(work, imported, fake, run, capsys):
@@ -65,7 +65,7 @@ def test_the_spec_sidecar_is_copied_verbatim(work, imported, fake, run, capsys):
 
 
 def test_missing_spec_is_rejected(work, fake, run, capsys):
-    code, _, err = run(["package", work / "nowhere", "--packager", "python"], capsys)
+    code, _, err = run(["package", "python", work / "nowhere"], capsys)
     assert code == 2
     assert "nowhere: no such file or directory" in err
 
@@ -91,7 +91,7 @@ def test_an_incomplete_spec_workspace_names_the_suggested_config(work, knn, run,
     config.write_text(config.read_text().replace("  license: MIT\n", ""))
     assert run(["import", "python", knn["model"], "--config", config], capsys)[0] == 2
     workspace = (work / "specs" / "knn-model" / "latest").resolve()
-    code, _, err = run(["package", workspace, "--packager", "python"], capsys)
+    code, _, err = run(["package", "python", workspace], capsys)
     assert code == 2
     assert "spec.yaml: no such file" in err
     assert "suggested-config.yaml" in err

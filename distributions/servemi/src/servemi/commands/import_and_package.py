@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
-from pydantic_settings import CliPositionalArg, SettingsConfigDict
+from pydantic_settings import CliPositionalArg, CliSuppress, SettingsConfigDict
 
 from servemi_spec.yamlconf import Level
 
@@ -23,9 +23,9 @@ class ImportAndPackageOptions(BaseModel):
         extra="forbid",
     )
 
-    source: CliPositionalArg[str] = Field(description="The importer: python or mlflow.")
+    source: CliSuppress[str] = Field("", description="The importer, named before the options.")
     ref: CliPositionalArg[str] = Field(description="What to import: a directory, an MLflow URI.")
-    packager: str = Field(description="The packager: python, deb or rest.")
+    packager: CliSuppress[str] = Field("", description="The packager, named before the options.")
     config: list[Path] = Field(
         default_factory=list, description="An import config file; repeatable, later files win."
     )

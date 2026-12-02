@@ -64,7 +64,7 @@ def packaged(work):
     (model / "m.py").write_text(MODEL, encoding="utf-8")
     config = work.root / "config.yaml"
     config.write_text(CONFIG, encoding="utf-8")
-    done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
+    done = work.servemi("import-and-package", "python", "python", model, "--config", config)
     assert done.returncode == 0, done.stdout + done.stderr
     run_dir = sorted((work.root / "packages" / "sized" / "python").glob("2*"))[0]
     return next((run_dir / "dist").glob("*.whl"))

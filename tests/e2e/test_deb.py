@@ -55,7 +55,7 @@ def test_a_deb_installs_runs_reinstalls_and_purges_cleanly(work):
     package_config.write_text(PACKAGE_CONFIG)
     assert work.servemi("import", "python", model, "--config", config).returncode == 0
     spec = next((work.root / "specs" / "shout").glob("2*"))
-    packaged = work.servemi("package", spec, "--packager", "deb", "--package-config", package_config)
+    packaged = work.servemi("package", "deb", spec, "--package-config", package_config)
     assert packaged.returncode == 0, packaged.stderr
     (run,) = work.runs("deb")
     dist = run / "dist"
@@ -102,9 +102,7 @@ def test_a_deb_is_tested_and_the_result_recorded(work):
     package_config.write_text(PACKAGE_CONFIG)
     assert work.servemi("import", "python", model, "--config", config).returncode == 0
     spec = next((work.root / "specs" / "shout").glob("2*"))
-    assert (
-        work.servemi("package", spec, "--packager", "deb", "--package-config", package_config).returncode == 0
-    )
+    assert work.servemi("package", "deb", spec, "--package-config", package_config).returncode == 0
     (run,) = work.runs("deb")
     done = work.servemi("package", "test", run / "dist" / "servemi-model-shout_1.0.0_amd64.deb")
     assert done.returncode == 0, done.stdout + done.stderr
@@ -127,9 +125,7 @@ def test_a_published_deb_is_usable_as_a_flat_apt_repository(work):
     package_config.write_text(PACKAGE_CONFIG)
     assert work.servemi("import", "python", model, "--config", config).returncode == 0
     spec = next((work.root / "specs" / "shout").glob("2*"))
-    assert (
-        work.servemi("package", spec, "--packager", "deb", "--package-config", package_config).returncode == 0
-    )
+    assert work.servemi("package", "deb", spec, "--package-config", package_config).returncode == 0
     (run,) = work.runs("deb")
     deb = run / "dist" / "servemi-model-shout_1.0.0_amd64.deb"
     assert work.servemi("package", "test", deb).returncode == 0

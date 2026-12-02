@@ -62,7 +62,7 @@ its leaves, as in a file: `--io.inputs.image.shape[1] "{max: 64}"` changes `max`
 | Command | Field flags for |
 |---------|-----------------|
 | `servemi import`, `servemi import-and-package` | the spec, the importer's config, ServeMI's config |
-| `servemi package`, `servemi import-and-package` | the package config (but not `packager`, which is `--packager`), ServeMI's config |
+| `servemi package`, `servemi import-and-package` | the package config (but not `packager`, which is named after the command: `servemi package deb`), ServeMI's config |
 | every other command | ServeMI's config |
 
 A flag for a field of another scope fails and says where that field belongs, for example

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
-from pydantic_settings import CliApp
+from pydantic_settings import CliApp, CliSettingsSource
 
 from servemi import __version__
 from servemi.config import ServemiConfig, help_text
@@ -53,6 +53,9 @@ class Command:
     #: several config options, each with the scopes its files hold and whether they carry an integrity
     #: block: (option, scopes, integrity); replaces ``config_option`` and ``integrity`` when set
     config_options: tuple[tuple[str, tuple[str, ...], bool], ...] = ()
+    #: the words that follow the command, each naming one of the fixed first-party tools: the field of
+    #: the options each fills and the table of names it comes from (MVP-D-060)
+    words: tuple[tuple[str, str], ...] = ()
 
 
 def _commands() -> dict[str, Command]:
@@ -67,6 +70,7 @@ def _commands() -> dict[str, Command]:
             ("spec", "importer"),
             precheck=import_.check_interactive_args,
             help_extra=import_.importer_help,
+            words=(("source", "importer"),),
         ),
         Command(
             "package",
@@ -76,6 +80,7 @@ def _commands() -> dict[str, Command]:
             ("package",),
             config_option="package_config",
             integrity=True,
+            words=(("packager", "packager"),),
         ),
         Command(
             "package test",
@@ -93,6 +98,7 @@ def _commands() -> dict[str, Command]:
             precheck=import_.check_interactive_args,
             help_extra=import_.importer_help,
             config_options=(("config", ("spec", "importer"), False), ("package_config", ("package",), True)),
+            words=(("source", "importer"), ("packager", "packager")),
         ),
         Command(
             "spec validate",
@@ -106,10 +112,20 @@ def _commands() -> dict[str, Command]:
 
 
 def _help(commands: dict[str, Command]) -> str:
-    width = max(len(name) for name in commands) + 2
+    shown = {
+        name: name + "".join(f" <{kind}>" for _, kind in command.words) for name, command in commands.items()
+    }
+    width = max(len(text) for text in shown.values()) + 2
     lines = ["usage: servemi <command> [options]", "", "commands:"]
-    lines += [f"  {name.ljust(width)}{command.summary}" for name, command in commands.items()]
-    lines += ["", "Run `servemi <command> --help` for a command's options."]
+    lines += [f"  {shown[name].ljust(width)}{command.summary}" for name, command in commands.items()]
+    lines += [
+        "",
+        "Every importer and packager is also a command of its own, named after its distribution:",
+        "servemi-import-python, servemi-import-mlflow, servemi-package-python, servemi-package-deb and",
+        "servemi-package-rest (`servemi package deb <spec>` is `servemi-package-deb <spec>`).",
+        "",
+        "Run `servemi <command> --help` for a command's options.",
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -174,7 +190,8 @@ def _document_flag_levels(
     return levels
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, prog: str | None = None) -> int:
+    """``prog`` is the name of a per-distribution command (``servemi-package-deb``) that runs this one."""
     args = list(sys.argv[1:] if argv is None else argv)
     commands = _commands()
     if not args or args[0] in ("-h", "--help"):
@@ -189,11 +206,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stderr.write(f"servemi: unknown command '{args[0]}'\n\n{_help(commands)}")
         return EXIT_INVALID
     rest = args[len(name.split()) :]
+    label = prog or f"servemi {name}"
     try:
+        chosen, rest = _take_words(command, rest)
         if command.precheck is not None:
             command.precheck(rest)
         flags, remaining = split_field_flags(rest, _scopes(command))
-        options = _parse(command, remaining)
+        options = _parse(command, remaining, chosen, prog or " ".join(["servemi", name, *chosen.values()]))
         if options is None:
             return 0
         _foreign(command, flags.pop("foreign"))
@@ -207,13 +226,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         return command.run(options, CommandLevels(levels, files, startup.config))
     except ServemiError as error:
         for message in error.messages:
-            sys.stderr.write(f"servemi {name}: {message}\n")
+            sys.stderr.write(f"{label}: {message}\n")
         return error.exit_code
     except SystemExit as exit_:  # argparse inside CliApp: usage errors and --help
         return exit_.code if isinstance(exit_.code, int) else EXIT_INVALID
     except Exception as error:  # noqa: BLE001 - one line, not a traceback, for an internal error
-        sys.stderr.write(f"servemi {name}: internal error: {type(error).__name__}: {error}\n")
+        sys.stderr.write(f"{label}: internal error: {type(error).__name__}: {error}\n")
         return EXIT_INTERNAL
+
+
+def run_tool(label: str, *words: str) -> int:
+    """A per-distribution command (``servemi-package-deb``) is ``servemi package deb`` under its own name
+    (MVP-D-060)."""
+    return main([*words, *sys.argv[1:]], prog=label)
+
+
+def import_python() -> int:
+    """The ``servemi-import-python`` command: the pure-Python importer ships in ``servemi`` itself."""
+    return run_tool("servemi-import-python", "import", "python")
 
 
 def _config_file_levels(command: Command, options: BaseModel) -> dict[str, list[Level]]:
@@ -273,15 +303,41 @@ def _check_importer_env(command: Command, options: BaseModel) -> None:
         raise ServemiError(errors)
 
 
-def _parse(command: Command, args: list[str]) -> BaseModel | None:
+def _take_words(command: Command, args: list[str]) -> tuple[dict[str, str], list[str]]:
+    """The importer and packager names that follow the command (``servemi package deb <spec>``)."""
+    from servemi.importers import IMPORTERS
+    from servemi.packagers import PACKAGERS
+
+    tables = {"importer": IMPORTERS, "packager": PACKAGERS}
+    chosen: dict[str, str] = {}
+    for field, kind in command.words:
+        if not args or args[0].startswith("-"):
+            if any(arg in ("-h", "--help") for arg in args):
+                break
+            raise ServemiError(
+                f"name the {kind} first: {', '.join(tables[kind])} (e.g. `servemi {command.name} "
+                f"{next(iter(tables[kind]))} …`)",
+                exit_code=EXIT_INVALID,
+            )
+        if args[0] not in tables[kind]:
+            raise ServemiError(
+                f"no {kind} '{args[0]}'; available: {', '.join(tables[kind])}",
+                exit_code=EXIT_INVALID,
+            )
+        chosen[field], args = args[0], args[1:]
+    return chosen, args
+
+
+def _parse(command: Command, args: list[str], chosen: dict[str, str], prog: str) -> BaseModel | None:
+    source = CliSettingsSource(command.options, cli_prog_name=prog)
     if any(arg in ("-h", "--help") for arg in args):
         try:
-            CliApp.run(command.options, cli_args=["--help"])  # prints the command's options, then exits
+            CliApp.run(command.options, cli_args=["--help"], cli_settings_source=source)
         except SystemExit:
             pass
         sys.stdout.write(help_text())
         if command.help_extra is not None:
-            positional = next((arg for arg in args if not arg.startswith("-")), None)
-            sys.stdout.write(command.help_extra(positional))
+            sys.stdout.write(command.help_extra(chosen.get("source")))
         return None
-    return CliApp.run(command.options, cli_args=args)
+    given = [item for field, value in chosen.items() for item in (f"--{field}", value)]
+    return CliApp.run(command.options, cli_args=[*given, *args], cli_settings_source=source)

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
-from pydantic_settings import CliPositionalArg, SettingsConfigDict
+from pydantic_settings import CliPositionalArg, CliSuppress, SettingsConfigDict
 
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi_spec.yamlconf import Level
@@ -28,7 +28,7 @@ class ImportOptions(BaseModel):
         extra="forbid",
     )
 
-    source: CliPositionalArg[str] = Field(description="The importer: python or mlflow.")
+    source: CliSuppress[str] = Field("", description="The importer, named before the options.")
     ref: CliPositionalArg[str] = Field(description="What to import: a directory, an MLflow URI.")
     config: list[Path] = Field(
         default_factory=list, description="A config file; repeatable, later files win."

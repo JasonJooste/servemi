@@ -1,6 +1,6 @@
 # `servemi import`
 
-`servemi import <source> <ref>` turns a model into a **spec workspace**: its code, its example and
+`servemi import <importer> <ref>` turns a model into a **spec workspace**: its code, its example and
 bundled files, a complete `spec.yaml`, and the files that explain how it was made. The MVP has two
 importers, `python` (a directory of Python code) and `mlflow`; any other source fails with
 `no importer '<x>'; available: python, mlflow`.
@@ -8,6 +8,10 @@ importers, `python` (a directory of Python code) and `mlflow`; any other source 
 ```text
 servemi import python ./knn --config knn.yaml
 ```
+
+Each importer is also a command named after its distribution: `servemi-import-python ./knn` and
+`servemi-import-mlflow <ref>` do what `servemi import python ./knn` and `servemi import mlflow <ref>` do
+(the pure-Python importer ships in `servemi` itself).
 
 Import is automatic: it never prompts, takes every value from the levels below, and fails listing
 every field still missing. `-i`/`--interactive` is not available yet.

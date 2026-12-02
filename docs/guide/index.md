@@ -76,7 +76,7 @@ specs/knn-model/latest/spec.yaml: valid
 ## Package
 
 ```console
-$ servemi package specs/knn-model/latest --packager python
+$ servemi package python specs/knn-model/latest
 INFO: lock: resolving pylock.toml
 ...
 packaged knn-model (python) into packages/knn-model/python/...
@@ -119,7 +119,7 @@ start it with: docker compose -f ...compose.yaml up -d
 exits with the first non-zero code:
 
 ```console
-$ servemi import-and-package python ./knn --config knn.yaml --packager python
+$ servemi import-and-package python python ./knn --config knn.yaml
 ...
 packaged knn-model (python) into packages/knn-model/python/...
   packages/knn-model/python/.../dist/servemi_model_knn_model-1.0.0-py3-none-any.whl

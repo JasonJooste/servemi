@@ -9,7 +9,7 @@ from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def packaged(run, capsys, imported):
-    code, _, err = run(["package", imported, "--packager", "python"], capsys)
+    code, _, err = run(["package", "python", imported], capsys)
     assert code == 0, err
     latest = next(p for p in (imported.parent.parent.parent / "packages" / "knn-model" / "python").iterdir())
     return next(p for p in latest.parent.iterdir() if p.name != "latest")
@@ -18,7 +18,39 @@ def packaged(run, capsys, imported):
 def test_help_lists_the_commands(run, capsys):
     code, out, _ = run(["--help"], capsys)
     names = [line.split("  ")[1].strip() for line in out.splitlines() if line.startswith("  ")]
-    assert names == ["import", "package", "package test", "import-and-package", "spec validate"]
+    assert names[:5] == [
+        "import <importer>",
+        "package <packager>",
+        "package test",
+        "import-and-package <importer> <packager>",
+        "spec validate",
+    ]
+    assert "servemi-package-deb" in out and "servemi-import-python" in out
+
+
+def test_a_packager_or_importer_must_be_named_first(run, capsys, tmp_path):
+    code, _, err = run(["package", "--lock", "x"], capsys)
+    assert code == 2 and "servemi package: name the packager first: python, deb, rest" in err
+    code, _, err = run(["package", str(tmp_path)], capsys)
+    assert code == 2 and "servemi package: no packager" in err
+    code, _, err = run(["import-and-package", "python"], capsys)
+    assert code == 2 and "name the packager first" in err
+
+
+def test_a_command_named_after_a_distribution_is_the_dispatched_command(
+    work, imported, fake, run, capsys, monkeypatch
+):
+    from servemi.cli import run_tool
+
+    monkeypatch.setattr("sys.argv", ["servemi-package-python", str(imported)])
+    assert run_tool("servemi-package-python", "package", "python") == 0
+    assert fake.packager.calls
+    monkeypatch.setattr("sys.argv", ["servemi-package-python", "--help"])
+    assert run_tool("servemi-package-python", "package", "python") == 0
+    assert "usage: servemi-package-python" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", ["servemi-package-python", "/nowhere"])
+    assert run_tool("servemi-package-python", "package", "python") != 0
+    assert capsys.readouterr().err.startswith("servemi-package-python: ")
 
 
 def test_a_passed_test_writes_the_result_and_exits_0(work, imported, fake, run, capsys):

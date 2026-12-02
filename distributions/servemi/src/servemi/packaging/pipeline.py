@@ -162,7 +162,7 @@ def _run(
         environ=request.environ,
         files=request.files,
         flags=request.flags,
-        command=f"package --packager {packager.name}",
+        command=f"package {packager.name}",
         config_files=references,
         suggested_files={origin.removeprefix("file:") for origin in suggested},
         now=now,

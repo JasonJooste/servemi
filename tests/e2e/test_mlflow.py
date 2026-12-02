@@ -43,7 +43,7 @@ def import_and_package(work, model, config_text, extra, *flags):
     config = work.root / "config.yaml"
     config.write_text(config_text, encoding="utf-8")
     return work.servemi(
-        "import-and-package", "mlflow", REFERENCE / model, "--config", config, "--packager", "python",
+        "import-and-package", "mlflow", "python", REFERENCE / model, "--config", config,
         "--environment.dependencies", SKINNY.format(extra=extra), *flags,
     )  # fmt: skip
 

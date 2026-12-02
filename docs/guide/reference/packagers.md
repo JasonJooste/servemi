@@ -1,6 +1,6 @@
 # The packagers
 
-`servemi package <spec> --packager <name>` takes one of three packagers; each includes the one before.
+`servemi package <packager> <spec>` takes one of three packagers; each includes the one before. Each is also a command named after its distribution: `servemi-package-python <spec>`, `servemi-package-deb <spec>` and `servemi-package-rest <spec>` do the same as `servemi package python <spec>` and so on.
 
 Every name a package derives from its package name (`package.name`, by default the spec's name) starts with `servemi-model-`: the model `knn-model` is the distribution `servemi-model-knn-model`, the module `servemi_model_knn_model` and the command `servemi-model-knn-model`, and the REST deb is `servemi-model-knn-model-rest`. So a package says what it is, and its names can't clash with PyPI projects, commands or ServeMI's own distributions. `<package>` below is that full name.
 
