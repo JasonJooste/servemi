@@ -10,21 +10,11 @@ import pytest
 
 def documented(module):
     """The objects R-INT-026 names, by name."""
-    wrapper = getattr(
-        module,
-        next(
-            n
-            for n in module.__all__
-            if n.endswith("Config") is False
-            and n[0].isupper()
-            and n not in ("Inputs", "InputsBatch", "Outputs", "OutputsBatch", "Params")
-        ),
-    )
     return {
-        "wrapper": wrapper,
-        "predict": wrapper.predict,
-        "predict_batch": wrapper.predict_batch,
-        "from_env": wrapper.from_env,
+        "Model": module.Model,
+        "predict": module.Model.predict,
+        "predict_batch": module.Model.predict_batch,
+        "from_env": module.Model.from_env,
         "Inputs": module.Inputs,
         "Params": module.Params,
         "Outputs": module.Outputs,
@@ -48,14 +38,18 @@ def test_every_documented_object_has_its_docstring(fixture, request):
     built = request.getfixturevalue(fixture)
     objects = documented(built.load())
     description = "A test model."
-    for name in ("wrapper", "predict", "predict_batch", "from_env"):
-        text = inspect.getdoc(objects[name])
-        assert description in text and "Model card" in text and "README" in text, name
-    for name in ("wrapper", "predict", "predict_batch"):
+    for name in ("Model", "predict", "predict_batch", "from_env"):
+        assert description in inspect.getdoc(objects[name]), name
+    model = inspect.getdoc(objects["Model"])
+    assert "Model card" in model and "README" in model  # the pointer is on the class only
+    for name in ("predict", "predict_batch", "from_env", "Inputs", "Params", "Outputs"):
+        assert "Model card" not in inspect.getdoc(objects[name]), name
+    for name in ("Model", "predict", "predict_batch"):
         assert "Batching:" in inspect.getdoc(objects[name])
+        assert "(one without a default must be given)" not in inspect.getdoc(objects[name])
     for name in ("Inputs", "Params", "Outputs"):
         text = inspect.getdoc(objects[name])
-        assert description in text and "Model card" in text and "Batching:" in text, name
+        assert description in text and "Batching:" in text, name
     assert inspect.getdoc(objects["Inputs"]).count("- ``") >= 1
     assert "Outputs:" in inspect.getdoc(objects["Outputs"])
 
@@ -86,7 +80,7 @@ def test_the_batching_note_follows_the_spec(tensor, tensor_batched):
 
 # the echo model prints to stdout on purpose, which a doctest would see: it is checked as text below
 @pytest.mark.parametrize("fixture", ["tensor", "table"])
-@pytest.mark.parametrize("name", ["wrapper", "predict", "predict_batch"])
+@pytest.mark.parametrize("name", ["Model", "predict", "predict_batch"])
 def test_the_call_example_runs_against_the_model(fixture, name, request, monkeypatch):
     built = request.getfixturevalue(fixture)
     objects = documented(built.load())

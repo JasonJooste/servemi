@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -159,10 +159,11 @@ def _is_rows(value: Any) -> bool:
 # -- running -----------------------------------------------------------------------------------
 
 
-def run_examples(wrapper: Any, package_dir: Path, *, echo: bool = False, out: Any = None) -> TestReport:
-    """Run every example through ``wrapper.predict_json``-equivalent calls; print when ``echo``."""
-    from .predict import run_json
-
+def run_examples(
+    model: Any, answer: Callable[..., bytes], package_dir: Path, *, echo: bool = False, out: Any = None
+) -> TestReport:
+    """Run every example of ``_examples/examples.json`` through ``answer(model, body, batch=False)``
+    and compare the outputs; print ``PASS``/``FAIL`` lines when ``echo``."""
     report = TestReport()
     for example in load_examples(package_dir):
         name = example["name"]
@@ -172,7 +173,7 @@ def run_examples(wrapper: Any, package_dir: Path, *, echo: bool = False, out: An
             resolve_example(example, package_dir)
             request = example["request"]
             body = dumps({"inputs": request["inputs"], "parameters": request["parameters"]})
-            observed = loads(run_json(wrapper, body, batch=False))["outputs"]
+            observed = loads(answer(model, body, batch=False))["outputs"]
         except WireError as error:
             problems.append(f"{error.code}: {error.message}")
             observed = {}

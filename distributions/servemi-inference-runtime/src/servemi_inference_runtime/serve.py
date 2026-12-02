@@ -18,7 +18,6 @@ from collections.abc import Callable
 from typing import Any, BinaryIO
 
 from . import codec_json as codec
-from .predict import run_json
 from .wire import InternalFailure, InvalidInput, WireError, dumps, error_document
 
 __all__ = ["ProtocolError", "read_frame", "serve_stdio", "write_frame"]
@@ -73,15 +72,22 @@ def _error_frame(stream: BinaryIO, error: WireError) -> None:
     write_frame(stream, "error", dumps(error_document(error)).encode("utf-8"))
 
 
-def serve_stdio(make_wrapper: Callable[[], Any], stdin: BinaryIO | None = None) -> int:
-    """Run a session until stdin closes; returns the exit code."""
+def serve_stdio(
+    make_model: Callable[[], Any],
+    answer: Callable[..., bytes],
+    metadata: dict[str, Any],
+    stdin: BinaryIO | None = None,
+) -> int:
+    """Run a session until stdin closes; returns the exit code. ``make_model`` builds the model
+    once, ``answer(model, body, batch=…)`` turns one request document into its response document,
+    and ``metadata`` goes into the ``ready`` frame."""
     frames_out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
     sys.stdout = sys.stderr
     frames_in = stdin if stdin is not None else sys.stdin.buffer
     _die_with_parent()
     try:
-        wrapper = make_wrapper()
+        model = make_model()
     except WireError as error:
         _error_frame(frames_out, error)
         return error.exit_code
@@ -89,12 +95,11 @@ def serve_stdio(make_wrapper: Callable[[], Any], stdin: BinaryIO | None = None) 
         failure = InternalFailure(f"{type(error).__name__}: {error}")
         _error_frame(frames_out, failure)
         return failure.exit_code
-    info = wrapper.info
     ready = {
         "wire_format": "1",
-        "package": info.name,
-        "version": info.version,
-        "metadata": type(wrapper).metadata(),
+        "package": metadata["package"],
+        "version": metadata["version"],
+        "metadata": metadata,
     }
     write_frame(frames_out, "ready", dumps(ready).encode("utf-8"))
     while True:
@@ -110,7 +115,7 @@ def serve_stdio(make_wrapper: Callable[[], Any], stdin: BinaryIO | None = None) 
             _error_frame(frames_out, InvalidInput(f"unknown frame type {kind!r}"))
             return 2
         try:
-            write_frame(frames_out, "result", run_json(wrapper, body, batch=kind == "predict_batch"))
+            write_frame(frames_out, "result", answer(model, body, batch=kind == "predict_batch"))
         except WireError as error:
             _error_frame(frames_out, error)
         except Exception as error:

@@ -87,7 +87,7 @@ def test_the_python_api_takes_data_frames(table):
     import pandas as pd
 
     module = table.load()
-    model = module.RtTable()
+    model = module.Model()
     frame = pd.DataFrame([customer(age=5)])
     frame["seen"] = pd.to_datetime(frame["seen"]).dt.date
     frame["updated"] = pd.to_datetime(frame["updated"], utc=True)

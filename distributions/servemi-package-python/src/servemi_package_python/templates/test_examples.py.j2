@@ -3,14 +3,14 @@
 
 import pytest
 
-from {{ module }} import {{ wrapper }}
+from {{ module }} import Model
 
 EXAMPLES = {{ examples | tojson }}
 
 
 @pytest.fixture(scope="module")
 def results():
-    report = {{ wrapper }}.from_env().test()
+    report = Model.from_env().test()
     return {result.name: result for result in report.results}
 
 

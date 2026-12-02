@@ -1,10 +1,10 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.8  
+Version 0.9  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-12-01
+2026-12-02
 
 > **Status:** Vision baseline. This document is deliberately light: it fixes the general structure, the design principles and the decisions behind them. Field names, file layouts, module names and messages shown here are illustrative; each phase's design document fixes them ([CONTRIBUTING.md](../CONTRIBUTING.md#phase-documents)). Open questions are in the [SRS appendix](vision_requirements.md#appendix-a-open-questions).
 
@@ -37,6 +37,7 @@ Personal open-source project
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-003, D-004, D-007, D-008 and the vocabulary, design principle 2, V-006 and the distribution table (a generated package imports one runtime library, `servemi-inference-runtime`; MVP-D-050). | 0.6 |
 | Jason Jooste | 2026-12-01 | Added in the MVP phase, for P2: D-061 (IO groups are kept outside the spec). | 0.7 |
 | Jason Jooste | 2026-12-01 | Revised in the MVP phase: D-035 (ServeMI's own distributions built from a local source tree add a lock input; MVP-D-053); D-050 (the hosted index and mirror come first in P2). | 0.8 |
+| Jason Jooste | 2026-12-02 | Revised in the MVP phase: design principles 2 and 5, D-003, D-016, D-030, D-048, V-002, V-006, the vocabulary and the spec example (generated packages write out their steps and command line, with the same names in every package; model consumers need no pydantic-settings knowledge; MVP-D-054–056). | 0.9 |
 
 ## 1. Introduction
 
@@ -56,7 +57,7 @@ This document uses the [SRS glossary](vision_requirements.md#13-definitions-acro
 |------|------------|
 | MADR | Markdown Architectural Decision Records, the style of §4. |
 | ServeMI developer | Whoever works on ServeMI itself: the author and future contributors. Not an SRS user class; compare *repository maintainer* (SRS §2.4). |
-| Inference runtime | `servemi-inference-runtime`: the library every generated Python package imports at run time (serve loop, artifact fetching, config loading, the wire adapters, the command line, codecs; D-003). |
+| Inference runtime | `servemi-inference-runtime`: the library every generated Python package imports at run time (serve loop, artifact fetching, config loading, the wire adapters, the command-line helpers the package's own `cli.py` calls, codecs; D-003). |
 | Template | A Jinja source file with placeholders, rendered with spec values into a spec-dependent generated file (D-004). |
 
 ### 1.4 References
@@ -106,10 +107,10 @@ Section 2 lists stakeholder concerns, the viewpoints used and the design princip
 Every part of ServeMI follows these. A branch design that needs to break one changes the vision first ([CONTRIBUTING.md](../CONTRIBUTING.md#keeping-documents-aligned)).
 
 1. **The spec is the single, complete source of truth.** Packagers need nothing else about the model and apply no defaults of their own. Everything specific to one package is a package-config selection from what the spec declares (D-001, D-002).
-2. **Generate readable code on one small runtime.** A generated package depends on its model's own dependencies and one ServeMI library, `servemi-inference-runtime` (and the `servemi-spec` it needs), with broad version ranges. What depends on the spec is rendered into the package as plain Python; what is the same for every model is in the runtime (D-003, D-004).
+2. **Generate readable code on one small runtime; clarity over abstraction.** A generated package depends on its model's own dependencies and one ServeMI library, `servemi-inference-runtime` (and the `servemi-spec` it needs), with broad version ranges. What depends on the spec is rendered into the package as plain Python that shows what it does: the wrapper's steps (check the artifacts, load, preprocess, call, postprocess) and the command line are written out in the package and call the runtime by name, so a reader follows them without opening ServeMI's code. The runtime holds what is the same for every model, as functions, with no base class to look through (D-003, D-004, D-048).
 3. **Generated documents are output, never edited by hand.** The spec, the package config and the lock (unless the user supplies one with `--lock`) are written by ServeMI and checked by their integrity blocks or hashes. People change the inputs and run the command again (D-024, D-034).
 4. **Commands read inputs and write new outputs.** Every command reads files and writes files, with no hidden state. Nothing ServeMI writes ever overwrites one of its inputs: each import and each packaging run makes a new directory (D-026, D-045).
-5. **One configuration mechanism everywhere.** ServeMI and every generated package use pydantic-settings, one precedence order, one merge rule and one env-var naming scheme. Users learn it once (D-030).
+5. **One configuration mechanism everywhere.** ServeMI and every generated package use pydantic-settings, one precedence order, one merge rule and one env-var naming scheme. Users learn it once (D-030). That knowledge is expected of everyone who works with ServeMI itself; a model consumer, who only meets the generated packages, needs none of it: a package's settings are plain files, variables and `argparse` flags (SRS §2.4).
 6. **Automatic is lean and strict; interactive is strict but helpful.** Automatic runs take exactly what they are given and fail listing every gap. Behaviour never depends on the environment, such as whether a terminal is attached or what is installed locally (D-022, D-023).
 7. **Loud failures, no silent fallbacks.** Unknown settings and env vars fail; every fallback to a later artifact source is logged; a package that couldn't be tested is reported as "not tested", never as a pass (D-032, D-036, D-049).
 8. **Decide at packaging time, not at run time.** Dependencies are locked, conversions run and mirror URLs are fixed when a package is generated. At run time a package only verifies, and fails fast on a mismatch (D-035, D-044, D-049). The one exception is an MLflow model whose return form the porter doesn't know: its steps module normalises the return at run time and logs the form to pin (D-023).
@@ -155,7 +156,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 | `servemi` | The CLI; import (download, canonicalise, extract, merge, workspaces, suggested config); the pure-Python importer; `servemi package` and the package-config machinery; config migration (P6). |
 | `servemi-import-<src>` | One per other importer (mlflow, timm, onnx, cog, hf), with the steps-module templates it writes. |
 | `servemi-package-<packager>` | One per packager (python, deb, rest, ros, conda, onnx), each with its templates and the files only its own packages need (e.g. the REST server's serve-session client; MIT-0, D-008). |
-| `servemi-inference-runtime` | What a generated Python package imports at run time (R-FUNC-PKG-002, D-003, MVP-D-050): configuration, wire format, command line, serve sessions, artifacts, codecs. Depends on `servemi-spec` and the libraries the wire adapters use; installed in the model's environment, so its ranges are open-topped (except the exact pin of `servemi-spec`, as for every ServeMI distribution, MVP-V-001). |
+| `servemi-inference-runtime` | What a generated Python package imports at run time (R-FUNC-PKG-002, D-003, MVP-D-050): configuration, wire format, the command-line helpers the package's `cli.py` calls, serve sessions, artifacts, codecs. Depends on `servemi-spec` and the libraries the wire adapters use; installed in the model's environment, so its ranges are open-topped (except the exact pin of `servemi-spec`, as for every ServeMI distribution, MVP-V-001). |
 | `servemi-docker` | The containerising tool (D-040). |
 | `servemi-archive` | The archive layout as a library, publishing into it, and one opinionated HTTP server (D-050). |
 | `servemi-bulk` | The bulk tooling (P2): packaging, testing, licence review and publishing of model libraries, and the dependency-range search (R-FUNC-REPO-001–003, R-FUNC-REPO-007). |
@@ -168,7 +169,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 ```yaml
 servemi_spec: "1"                           # = ServeMI major version
 metadata:
-  name: resnet50-imagenet                   # package wrapper Resnet50Imagenet, env prefix RESNET50_IMAGENET
+  name: resnet50-imagenet                   # package resnet50-imagenet, env prefix RESNET50_IMAGENET
   version: 1.0.0
   description: ImageNet classifier, ResNet-50.
   license: apache-2.0                       # extracted from the source; evidence in the sidecar (D-051)
@@ -316,14 +317,15 @@ resnet50_imagenet_cu124/
 ├── pyproject.toml            # name, version, licence, ranges, the [pinned] and [test] extras
 ├── README.md                 # install commands, usage, model card
 ├── src/resnet50_imagenet_cu124/
-│   ├── __init__.py           # the package wrapper Resnet50Imagenet (typed predict, predict_batch), its config class; Inputs, Params, Outputs (D-048)
+│   ├── __init__.py           # the package wrapper Model (its steps written out: typed predict, predict_batch), Config; Inputs, Params, Outputs (D-048)
 │   ├── _model/               # the workspace's code/: user code and steps module, imports rewritten (D-029)
 │   ├── _schema.py            # pydantic IO models, single and batch forms, with docstrings (generated)
 │   ├── _settings.py          # the config classes (generated)
-│   ├── _manifest             # artifact manifest: names, checksums, sources (D-049)
+│   ├── _artifacts.json       # artifact manifest: names, checksums, sources (D-049)
 │   ├── _examples/            # the spec's examples, for `test`
 │   ├── _servemi/             # embedded spec, package config, lock and both sidecars
-│   └── __main__.py           # predict | serve --stdio | fetch | test | --version (the runtime's command line)
+│   ├── cli.py                # predict | serve --stdio | fetch | test | --version (argparse, calling the runtime's helpers)
+│   └── __main__.py           # python -m runs cli.main
 └── tests/test_examples.py    # thin pytest wrapper around `test`
 ```
 
@@ -379,6 +381,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** (a) a generic runtime that reads the spec; (b) fully generated, standalone code; (c) generated glue on a small, stable runtime library; (d) vendored copies of a runtime library.
 - **Outcome:** (b). A generated package depends only on its model's dependencies plus small, common libraries (pydantic, numpy…). Accepted cost: a ServeMI fix reaches a package only when it is regenerated, which bulk tooling automates anyway.
   - **Revised in the MVP phase (MVP-D-050): (c).** Every package carried the same 1,400 statements of configuration, wire format, command line and artifact code, with the 6% that depends on the spec written beside them in a shape (a module passed as a value, a generic wrapper with a cast subclass) that made it hard to follow. A generated package now imports one library, `servemi-inference-runtime`, whose requirements have lower bounds and no upper ones so that it asks little of a model's environment, and the spec-dependent code (the IO classes, the typed `predict` and `predict_batch`, the settings) is rendered into the package. Options weighed: keep (b) and only render the wrapper; (c) with one library; (c) with a light core and extras for tensors and tables (rejected: conditional requirements for little gain). Accepted cost: a runtime release reaches an installed package by upgrading the library, so the API the generated code calls stays compatible, and the generated code names the first release that has it.
+  - **Revised in the MVP phase (MVP-D-054, MVP-D-055):** the rendered code had become a thin shell: `predict` called a base-class method that called a runtime function before the model ran, and the command line was the runtime's own hand-written parser. The package now writes out its steps (the wrapper's construction, `preprocess` → model → `postprocess`, batching, and an `argparse` command line in `cli.py`), and the runtime is a set of named functions they call. Clarity and a lack of abstraction in the generated code are design principle 2.
 
 #### D-004 Generated code: Jinja templates for what the spec decides, checked by ruff in CI
 - **Context:** Generated packages must be readable and deterministic (*at the time: and carry their own runtime; revised in MVP-D-050*).
@@ -449,7 +452,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Context:** Device choice is a run-time concern, but dependencies differ between CPU and CUDA builds, and wheel metadata can't name a package index, so the accelerator build is decided by the index the installer is pointed at.
 - **Options:** for the spec: (a) a base environment plus named variants, selected by the package config; (b) one environment per spec. For packages: variants as extras; several builds merged into one wheel; one package per build. For torch selection: (i) accept the default index's build; (ii) the installer passes the accelerator index; (iii) direct-URL dependencies; (iv) treat the default build as "the" CUDA build.
 - **Outcome:** (b), one package per spec, and (ii) with (i) as the fallback. `environment` holds the Python range, dependencies, device classes, system dependencies, an optional accelerator `index` (the importer fills it from a small built-in table, e.g. torch + cpu → the PyTorch CPU index, as a `# default`) and an optional `name`. A CPU and a CUDA build are two specs from two imports, which can share a config file plus a small per-environment one. The deb's postinst passes the index; the README gives hand installers the command; without it the default build installs and `fetch` warns on a mismatch (R-FUNC-INF-013). (iii) fails because uv refuses URL dependencies coming from an index; a dry-run resolution of `torch==2.5.*` gives PyPI's CUDA build without steering and `+cpu` with the CPU index as an extra index, in uv and pip alike.
-  - **Identity:** the spec name, which names the workspace and the package, is `<metadata.name>-<environment.name>`, or `<metadata.name>` when the environment has no name. The package wrapper and env prefix come from `metadata.name` alone, so code and env config carry over between a model's environments. Bulk grouping (images, model cards) is by `metadata.name`.
+  - **Identity:** the spec name, which names the workspace and the package, is `<metadata.name>-<environment.name>`, or `<metadata.name>` when the environment has no name. The env prefix comes from `metadata.name` alone, so env config carries over between a model's environments, and the package wrapper is `Model` in every package, so code does too (*revised in the MVP phase, D-048: the wrapper's class name came from `metadata.name`*). Bulk grouping (images, model cards) is by `metadata.name`.
 - **Revisit:** if wheel variants (standards work) become usable; if near-identical CPU and CUDA imports become a burden.
 
 #### D-017 The model contract: a fixed `__init__(artifact_paths, inference_args)`
@@ -556,7 +559,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
   - **Env vars** are `<PREFIX>__<SETTING>`, nested with `__`: `SERVEMI__<KEY>`, `SERVEMI__SPEC__<PATH>`, `SERVEMI__PACKAGE__<PATH>`, and per package `<PREFIX>__…`. A package prefix comes from `metadata.name` with runs of non-alphanumerics collapsed to one `_`, so it never contains `__` and packages whose names prefix each other can't collide.
   - **Flags** for spec and package-config fields are hidden from `--help` (a docs page, linked from P3), and kebab-case, including field paths (`--inference-args.batch-size`); YAML and env keep snake_case.
   - **Provenance:** pydantic-settings doesn't record which source set a field, so ServeMI tracks each value's origin itself, enough for the suggested config's origin markers in the MVP; the per-level record in the sidecar and level names in errors are P3, and `meta` is in the MVP.
-  - **Revised in the MVP phase (MVP-D-025, MVP-D-029):** ServeMI's level loader reads every level and is the one source of every settings class. The merge follows `deep_update` but for one case: setting a key below a lower level's value that isn't a mapping (a scalar or a list), or an empty mapping over one, fails instead of replacing it, so a mistyped path can't silently wipe a lower level's value. A mapping given on a variable or a flag means its leaf assignments, as in a file. ServeMI's settings flags are field flags parsed by ServeMI's own parser like the documents', and listed in `--help` by ServeMI's own help text rather than by `CliApp` (MVP-D-029).
+  - **Revised in the MVP phase (MVP-D-025, MVP-D-029):** ServeMI's level loader reads every level and is the one source of every settings class. The merge follows `deep_update` but for one case: setting a key below a lower level's value that isn't a mapping (a scalar or a list), or an empty mapping over one, fails instead of replacing it, so a mistyped path can't silently wipe a lower level's value. A mapping given on a variable or a flag means its leaf assignments, as in a file. ServeMI's settings flags are field flags parsed by ServeMI's own parser like the documents', and listed in `--help` by ServeMI's own help text rather than by `CliApp` (MVP-D-029). A generated package's command line is not derived by `CliApp` either: it is `argparse`, with every settings flag written out in the package's `cli.py`, so a model consumer needs no pydantic-settings knowledge, and its flags set a whole list rather than index one element (MVP-D-055; R-FUNC-CFG-002).
 - **P3 CLI review:** the whole CLI of ServeMI and of generated packages, including a flag/env spelling for `!replace` (e.g. Hydra-style `:=`) and entry removal.
 
 #### D-031 Config file locations
@@ -652,6 +655,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** caller API: a `load()` function; a decorator on the user's class; a package object; a named wrapper class; a class written at import, made public. Prediction methods: (a) only the canonical `predict(inputs, parameters)`; (b) also accepting dicts, with generated `TypedDict`s; (c) a keyword-only `__call__`; (d) a named keyword method (`run`); (e) (b) and (c). Config resolution: implicit in the constructor; explicit plus `resolve_config()`; explicit plus `from_env()` (also named `from_config`, `from_settings` or `load`); config required. What the explicit constructor reads: nothing at all; settings but not platform locations; `artifacts_dir` required; a default baked in at install.
 - **Outcome:** a **package wrapper** named after `metadata.name` (`knn-model-v2` → `KnnModelV2`; the name rules guarantee a valid identifier), the one model class a generated package exposes, next to its config class and the IO classes. Its constructor resolves runtime config, verifies the artifacts, builds `artifact_paths`, fills `device` and calls the steps module's `load`. Its only prediction methods are (a): `predict(inputs: Inputs, parameters: Params | None = None) -> Outputs` for one item and `predict_batch` with the batch forms; `Inputs`, `Params` and `Outputs` are re-exported from the package. The CLI, serve sessions and REST decode requests into the same classes and call the same methods, so no separate request method is needed. `fetch` is a classmethod (construction fails while artifacts are missing) and `test` an instance method. `KnnModelV2(**fields)` reads no settings files or settings env vars but resolves platform locations (XDG, `HOME`) as usual, e.g. for the default `artifacts_dir`, since loading its weights is part of building a model. `from_env(**fields)` reads the precedence levels first, as the CLI does: "environment" in the pydantic-settings sense of everything ambient, config files included, which its docstring says. Every public name carries a docstring generated from the spec (R-INT-026). The config class (`KnnModelV2Config`) is a plain pydantic model with `validate_assignment` and the same public `from_env`, and may be passed as `config=`. Request parameter defaults come only from the spec; there are no deployment-level ones.
 - **Revisit:** if library users ask for keyword calls; (c) is the next step, with a rule that no input and parameter share a name.
+  - **Revised in the MVP phase (MVP-D-054, MVP-D-056):** the names are the same in every package: the package wrapper is `Model` and its config class `Config`, beside `Inputs`, `Params`, `Outputs` and the batch forms, and the module name says which model it is (`import knn_model_v2 as knn`). A half-named API (`KnnModelV2` beside a generic `Inputs`) was inconsistent; all names carrying the model's (`KnnModelV2Inputs`) were rejected as long and repetitive, and IO classes nested on the wrapper (`KnnModelV2.Inputs`) as uncommon Python. `Model` is a plain class, not a subclass of a runtime base class: its constructor and `predict` write out their steps and call the runtime by name.
 
 ### Artifacts and repositories
 

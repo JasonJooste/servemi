@@ -28,7 +28,7 @@ def package_dir(out: Path, name: str) -> Path:
 def rendered_files(out: Path) -> list[Path]:
     """The files ServeMI renders: what the generated-code checks apply to (MVP-V-009)."""
     root = next((out / "src").iterdir())
-    names = ["__init__.py", "__main__.py", "_schema.py", "_settings.py", "tests/test_examples.py"]
+    names = ["__init__.py", "__main__.py", "cli.py", "_schema.py", "_settings.py", "tests/test_examples.py"]
     return [root / n for n in names] + [root / "_model" / "_servemi_steps.py"]
 
 
@@ -102,9 +102,10 @@ def test_the_layout_of_a_python_package(workspaces, generate):
         "README.md",
         "src/knn_model/__init__.py",
         "src/knn_model/__main__.py",
+        "src/knn_model/cli.py",
         "src/knn_model/_schema.py",
         "src/knn_model/_settings.py",
-        "src/knn_model/_manifest.json",
+        "src/knn_model/_artifacts.json",
         "src/knn_model/_model/__init__.py",
         "src/knn_model/_model/knn/model.py",
         "src/knn_model/_model/_servemi_steps.py",
@@ -168,7 +169,7 @@ def test_pyproject(workspaces, generate):
     assert project["dependencies"] == all_dependencies(spec)
     assert project["dependencies"][-1] == "servemi-inference-runtime>=0.1.0"
     assert not any(d.startswith("numpydantic") for d in project["dependencies"])  # MVP-D-049
-    assert project["scripts"] == {"knn-model": "knn_model.__main__:main"}
+    assert project["scripts"] == {"knn-model": "knn_model.cli:main"}
     marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
     assert project["optional-dependencies"]["pinned"] == [
         f"numpy==2.5.5; {marker}",
@@ -202,7 +203,7 @@ def test_schema_has_one_attribute_per_field(workspaces, generate):
 
 def test_the_manifest_lists_where_to_get_each_artifact(workspaces, generate):
     spec, config, out = generate(workspaces("knn-model"))
-    manifest = json.loads((package_dir(out, "knn-model") / "_manifest.json").read_text())
+    manifest = json.loads((package_dir(out, "knn-model") / "_artifacts.json").read_text())
     weights = manifest["artifacts"]["weights"]
     assert weights["kind"] == "file" and weights["filename"] == "weights.npy"
     assert weights["sources"] == [
@@ -246,12 +247,13 @@ def test_a_name_that_shadows_a_model_attribute_gets_an_alias(workspaces, generat
     assert (package_dir(out, "echo-model") / "_schema.py").is_file()
 
 
-def test_package_name_overrides_module_and_wrapper(workspaces, generate):
+def test_package_name_sets_the_module_and_the_classes_stay_generic(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"), package={"name": "knn-two"})
     init = (out / "src" / "knn_two" / "__init__.py").read_text()
-    assert "class KnnTwo(Wrapper):" in init
+    assert "class Model:" in init  # the same names in every package (MVP-D-056)
+    assert 'PACKAGE = "knn-two"' in init
     assert tomllib.loads((out / "pyproject.toml").read_text())["project"]["scripts"] == {
-        "knn-two": "knn_two.__main__:main"
+        "knn-two": "knn_two.cli:main"
     }
 
 
@@ -303,3 +305,19 @@ def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, gener
     _, _, out = generate(workspaces("table-model"))
     (schema,) = out.rglob("_schema.py")
     assert "np.ndarray" in schema.read_text()
+
+
+def test_the_settings_flags_are_every_settable_field_of_the_package_config():
+    from pydantic import BaseModel
+
+    from servemi_inference_runtime.config import SETTABLE, PackageSettings
+    from servemi_package_python.generate import SETTINGS_FLAGS
+
+    expected = set()
+    for name in sorted(SETTABLE - {"inference_args"}):  # inference args are added per spec
+        annotation = PackageSettings.model_fields[name].annotation
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            expected |= {f"--{name}.{sub}".replace("_", "-") for sub in annotation.model_fields}
+        else:
+            expected.add(f"--{name}".replace("_", "-"))
+    assert {flag for flag, _ in SETTINGS_FLAGS} == expected

@@ -64,6 +64,49 @@ def test_help_lists_the_exit_codes(echo):
         assert text in run.stdout.decode()
 
 
+def test_help_hides_the_advanced_flag_but_accepts_it(echo):
+    run = echo.cli("--help")
+    assert "--env.reject-unknown" not in run.stdout.decode()
+    assert "--log.level" in run.stdout.decode()
+    assert echo.cli("--env.reject-unknown", "false", "--version").returncode == 0
+
+
+def test_settings_flags_go_before_or_after_the_command_once(echo):
+    import json
+
+    request = '{"inputs": {"text": "ab"}}'
+    assert echo.cli("--log.level", "nope", "predict", stdin=request).returncode != 0  # read before
+    assert echo.cli("predict", "--log.level", "nope", stdin=request).returncode != 0  # read after
+    assert echo.cli("predict", "--log.level", "debug", stdin=request).returncode == 0
+    for twice in (
+        ("--log.level", "info", "predict", "--log.level", "debug"),
+        ("--log.level", "info", "--log.level", "debug", "predict"),
+    ):
+        run = echo.cli(*twice, stdin=request)
+        assert run.returncode == 2
+        assert "--log.level is given 2 times" in json.loads(run.stdout)["error"]["message"]
+
+
+def test_config_files_before_and_after_the_command_are_all_read_in_order(echo, tmp_path):
+    request = '{"inputs": {"text": "ab"}}'
+    first, second = tmp_path / "a.yaml", tmp_path / "b.yaml"
+    first.write_text("log: {level: nope}\n")  # invalid alone
+    second.write_text("log: {format: json}\n")
+    assert echo.cli("--config", str(first), "predict", "--config", str(second), stdin=request).returncode != 0
+    second.write_text("log: {level: debug}\n")
+    run = echo.cli("--config", str(first), "predict", "--config", str(second), stdin=request)
+    assert run.returncode == 0, run.stderr  # the later file wins over the earlier one
+
+
+def test_a_usage_error_of_predict_still_writes_the_error_document(echo):
+    import json
+
+    for args in (("predict", "--nope"), ("predict", "--log_level", "debug")):
+        run = echo.cli(*args, stdin='{"inputs": {"text": "ab"}}')
+        assert run.returncode == 2
+        assert json.loads(run.stdout)["error"]["code"] == "invalid_input"
+
+
 def test_unknown_option_exits_2(echo):
     assert echo.cli("predict", "--nope").returncode == 2
     assert echo.cli().returncode == 2
@@ -74,11 +117,10 @@ def test_an_unexpected_failure_exits_1(echo):
     import sys
 
     code = (
-        f"import sys; from {echo.module} import RtEcho\n"
-        "from servemi_inference_runtime import cli\n"
-        "def boom(args, wrapper_class): raise KeyError('oops')\n"
-        "cli._run = boom\n"
-        "sys.exit(cli.main(RtEcho, ['predict']))\n"
+        f"import sys; from {echo.module} import cli\n"
+        "def boom(args): raise KeyError('oops')\n"
+        "cli.run = boom\n"
+        "sys.exit(cli.main(['predict']))\n"
     )
     run = subprocess.run([sys.executable, "-c", code], env=echo.env, capture_output=True, input=b"{}")
     assert run.returncode == 1

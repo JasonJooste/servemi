@@ -201,7 +201,7 @@ def test_a_model_that_logs_a_lot_to_stderr_does_not_block(build, session):
 
 def test_the_added_latency_of_a_session_request_is_small(echo, session):
     module = echo.load()
-    model = module.RtEcho()
+    model = module.Model()
     inputs = module.Inputs(text="x")
     for _ in range(20):
         model.predict(inputs)

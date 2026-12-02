@@ -145,14 +145,14 @@ def _example_data(spec: Spec) -> tuple[dict[str, Any], dict[str, Any]] | None:
     return None
 
 
-def _call_lines(spec: Spec, module: str, wrapper: str, batch: bool) -> list[str]:
+def _call_lines(spec: Spec, module: str, batch: bool) -> list[str]:
     """A doctest of one call. Without an example in the spec it is a template that is skipped."""
     data = _example_data(spec)
     method = "predict_batch" if batch else "predict"
     model, request = ("InputsBatch", "inputs_batch") if batch else ("Inputs", "inputs")
     lines = [
-        f">>> from {module} import {wrapper}, {model}" + (", Params" if spec.io.parameters else ""),
-        f">>> model = {wrapper}.from_env()",
+        f">>> from {module} import {model}, Model" + (", Params" if spec.io.parameters else ""),
+        ">>> model = Model.from_env()",
     ]
     skip = data is None or (batch and any(isinstance(f, TableField) for f in spec.io.inputs.values()))
     if data is None or skip:
@@ -200,7 +200,7 @@ def io_docs(spec: Spec) -> Docs:
     sections_in = _section("Inputs:", inputs)
     sections_out = _section("Outputs:", outputs)
     batching = _wrap(_batching(spec))
-    intro = [*spec.metadata.description.strip().splitlines(), "", *_wrap(MODEL_CARD)]
+    intro = spec.metadata.description.strip().splitlines()
     docs = Docs()
     docs["Inputs"] = "\n".join(
         [f"The inputs of one item to {spec.name}.", "", *intro, "", *sections_in, "", *batching]
@@ -222,7 +222,7 @@ def io_docs(spec: Spec) -> Docs:
             "",
             *intro,
             "",
-            *_section("Parameters (one without a default must be given):", params),
+            *_section("Parameters:", params),
             "",
             *batching,
         ]
@@ -236,21 +236,24 @@ def io_docs(spec: Spec) -> Docs:
     return docs
 
 
-def describe_docs(spec: Spec, module: str, wrapper: str) -> Docs:
-    """The docstring bodies of the wrapper class and its ``predict``, ``predict_batch`` and ``from_env``."""
+def describe_docs(spec: Spec, module: str) -> Docs:
+    """The docstring bodies of the ``Model`` class and its ``predict``, ``predict_batch`` and
+    ``from_env``. Only the class's points to the README's model card."""
     description = spec.metadata.description.strip()
     inputs = [field_entry(n, f) for n, f in spec.io.inputs.items()]
     outputs = [field_entry(n, f) for n, f in spec.io.outputs.items()]
     params = [parameter_entry(n, s) for n, s in spec.io.parameters.items()]
-    intro = [*description.splitlines(), "", *_wrap(MODEL_CARD)]
+    intro = description.splitlines()
     sections_in = _section("Inputs:", inputs)
-    sections_params = _section("Parameters (one without a default must be given):", params)
+    sections_params = _section("Parameters:", params)
     sections_out = _section("Outputs:", outputs)
     batching = _wrap(_batching(spec))
     docs = Docs()
-    docs["wrapper"] = "\n".join(
+    docs["Model"] = "\n".join(
         [
             *intro,
+            "",
+            *_wrap(MODEL_CARD),
             "",
             *sections_in,
             "",
@@ -262,7 +265,7 @@ def describe_docs(spec: Spec, module: str, wrapper: str) -> Docs:
             "",
             "Example:",
             "",
-            *_call_lines(spec, module, wrapper, False),
+            *_call_lines(spec, module, False),
         ]
     )
     docs["predict"] = "\n".join(
@@ -279,7 +282,7 @@ def describe_docs(spec: Spec, module: str, wrapper: str) -> Docs:
             "",
             "Example:",
             "",
-            *_call_lines(spec, module, wrapper, False),
+            *_call_lines(spec, module, False),
         ]
     )
     docs["predict_batch"] = "\n".join(
@@ -296,12 +299,12 @@ def describe_docs(spec: Spec, module: str, wrapper: str) -> Docs:
             "",
             "Example:",
             "",
-            *_call_lines(spec, module, wrapper, True),
+            *_call_lines(spec, module, True),
         ]
     )
     docs["from_env"] = "\n".join(
         [
-            f"A ``{wrapper}`` configured from the config files and the environment.",
+            "A ``Model`` configured from the config files and the environment.",
             "",
             *intro,
             "",
@@ -311,7 +314,7 @@ def describe_docs(spec: Spec, module: str, wrapper: str) -> Docs:
             "",
             "Example:",
             "",
-            *_call_lines(spec, module, wrapper, False)[:2],
+            *_call_lines(spec, module, False)[:2],
         ]
     )
     return docs
