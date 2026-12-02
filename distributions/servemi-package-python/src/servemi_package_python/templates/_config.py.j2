@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: MIT-0 #}
-"""The config of {{ package }} (generated, do not edit)."""
+"""The config of this package (generated, do not edit)."""
 
 from typing import Annotated, Any, Literal  # noqa: F401
 
@@ -22,7 +22,7 @@ class InferenceArgsConfig(BaseModel):
 
 
 class Config(RuntimeConfig):
-    """The configuration of {{ package }}."""
+    """The configuration of this package."""
 
     package: str = {{ package | tojson }}
     version: str = {{ version | tojson }}

@@ -22,7 +22,7 @@ DEB = {
     "deb": {
         "release": "noble",
         "arch": "amd64",
-        "install_root": "/opt/knn-model",
+        "install_root": "/opt/servemi-model-knn-model",
         "maintainer": "Ada Example <ada@example.org>",
         "package_source": {"index": "https://example.org/simple/"},
     },

@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 32, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime`, `mvp-package-clarity`, `mvp-codec` and `mvp-config-names`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 33, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime`, `mvp-package-clarity`, `mvp-codec`, `mvp-config-names` and `mvp-package-prefix`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -46,9 +46,9 @@ This document uses the [vision SRS glossary](../vision_requirements.md#13-defini
 
 | Term | Definition |
 |------|------------|
-| `<pkg>` | A generated package's distribution name, `package.name` in its package config (by default the spec name). |
-| `<mod>` | Its Python import name: `<pkg>` with `-` replaced by `_`. |
-| `<rest>` | A REST package's name, `rest.name` (by default `<pkg>-rest`): its deb, install root `/opt/<rest>/`, config `/etc/<rest>/` and service `<rest>.service`. |
+| `<pkg>` | A generated package's distribution name: `servemi-model-` and `package.name` from its package config (by default the spec name), so `knn-model` is the distribution `servemi-model-knn-model` (MVP-D-059). Its command, deb, install root and config directories carry the same name. |
+| `<mod>` | Its Python import name: `<pkg>` with `-` replaced by `_` (`servemi_model_knn_model`). |
+| `<rest>` | A REST package's distribution name: `servemi-model-` and `rest.name` (by default `<package.name>-rest`): its deb, install root `/opt/<rest>/`, config `/etc/<rest>/` and service `<rest>.service`. |
 | `<Wrapper>` | The package wrapper's class name: `Model` in every package, with `Config` as its config class. *Revised in MVP-D-056: it used to come from `metadata.name` (`knn-model` → `KnnModel`).* |
 | `<PREFIX>` | The package's env prefix, `package.env_prefix` (by default from `metadata.name`, `KNN_MODEL`). |
 | Field path | A dotted path into a document, with list indexes: `io.inputs.image.shape[1].max`. |
@@ -269,7 +269,7 @@ Validation rules beyond the table: an input and a parameter may share a name, bu
 # python
 packager: python
 package:
-  name: knn-model                       # default: the spec name
+  name: knn-model                       # default: the spec name; the distribution is servemi-model-<name> (MVP-D-059)
   version: 1.0.0                        # default: metadata.version
   env_prefix: KNN_MODEL                 # default: from metadata.name; ^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$
 target:                                 # the target environment (vision D-035)
@@ -284,7 +284,7 @@ integrity:
 deb:
   release: noble                        # MVP: only noble (default)
   arch: amd64                           # MVP: only amd64 (default)
-  install_root: /opt/knn-model          # default: /opt/<package.name>; the model deb's only (the REST deb uses /opt/<rest>/)
+  install_root: /opt/knn-model          # default: /opt/<pkg>; the model deb's only (the REST deb uses /opt/<rest>/)
   maintainer: Ada Example <ada@example.org>   # required: Debian's Maintainer field
   package_source:                       # required, exactly one key
     index: https://example.org/simple/  # a PEP 503 index (file:// allowed)
@@ -294,7 +294,7 @@ deb:
 ```yaml
 # rest: adds
 rest:
-  name: knn-model-rest                  # default: <package.name>-rest (the REST deb's name)
+  name: knn-model-rest                  # default: <package.name>-rest (the REST deb is servemi-model-<name>)
   env_prefix: KNN_MODEL_REST            # default: <package.env_prefix>_REST; the REST server's <REST_PREFIX>
 ```
 
@@ -992,7 +992,7 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
   - **Merge corners.** A mapping given on a variable or a flag means its leaf assignments, as in a file (`--io.inputs.image.shape[1] "{max: 64}"` changes `max` only), and `!replace` on a variable or flag fails: in the MVP it exists only in files (vision R-FUNC-IMP-010). An empty mapping in a level only makes sure the mapping exists (so `artifacts: {}` survives the merge). A higher level may set a scalar over a lower level's mapping, but a key, or an empty mapping, below a lower level's value that isn't a mapping (a scalar or a list) fails, which is stricter than `deep_update` (MVP-V-006, vision D-030). The text of a variable or flag is taken as it is for a string field, and for an optional string field `null` is null.
   - **Target Python.** A minor version is admitted when the spec's range admits any of its patch releases 0 to 99 or 999 (MVP-D-028's rule), and it must be a supported CPython. A range with a patch floor (`>=3.12.4`) still admits `3.12`; feature 5 resolves the lock for the lowest patch release the range admits.
   - **Flags of config and importers.** An importer's config fields are field flags, `--importer.<setting>` (`--importer.entry knn.model:Knn`, `--importer.extract-io false`), not command options: they differ per importer, which is a data-keyed path in MVP-D-013's sense. Per-importer config lives on `servemi import <source>` (vision R-FUNC-IMP-001): it takes only that importer's config from every level (flags, files, variables), rejects another importer's naming the importer it belongs to, and lists its importer's config in `servemi import <source> --help`, after ServeMI's; `servemi import --help` with no source lists each importer's, labelled. ServeMI's own config fields are field flags too (`--log.level debug`), but unlike the documents' they are listed at the end of every command's `--help`, apart from the advanced `env.reject_unknown` (R-FUNC-CFG-008); the options were to hide them with the documents' flags or to show them, and R-INT-005 hides only spec and package-config flags. A config flag never shows in the suggested config, which carries the spec and the importer's config only.
-  - **Package-config values.** `package.name` is a spec-style name of at most 81 characters (`<metadata.name>-<environment.name>`), `rest.name` at most 86 (its default adds `-rest`); `deb.maintainer` is `Name <email>`; `deb.install_root` is a normalised absolute path other than `/` (a trailing `/` is dropped); `archive` is a `file://` or `https://` URL; `deb.package_source.index` an `https://` or `file://` URL of a PEP 503 index, `wheels` a `file://` URL of a directory.
+  - **Package-config values.** `package.name` is a spec-style name of at most 81 characters (`<metadata.name>-<environment.name>`), `rest.name` at most 86 (its default adds `-rest`), and the prefix `servemi-model-` makes the longest distribution name 95 and 100 characters; `package.env_prefix` may not be `SERVEMI` (ServeMI's own; a model named `servemi` needs another); `deb.maintainer` is `Name <email>`; `deb.install_root` is a normalised absolute path other than `/` (a trailing `/` is dropped); `archive` is a `file://` or `https://` URL; `deb.package_source.index` an `https://` or `file://` URL of a PEP 503 index, `wheels` a `file://` URL of a directory.
   - **What can't be set from a variable or flag.** An optional string field takes empty text, `~` and `null` as null. A data key with capitals, `-`, `.` or `/` (a table column, a group file such as `MLmodel` or `data/x.bin`) can only be set from a file: variable names are lowercased, flags turn `-` into `_`, and `.` and `/` break the path.
   - **Words.** In the code and here, a "scope" is one of the five kinds of configuration the scope table knows: the three configuration scopes of R-FUNC-CFG-003 that are documents, ServeMI's own config and an importer's config; request parameters, the fourth scope of R-FUNC-CFG-003, are never configuration.
   - **Config page.** The generated config reference (`python -m servemi.config`, R-FUNC-CFG-001) lists the importers' config after ServeMI's.
@@ -1276,6 +1276,14 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) "config" everywhere; (b) "settings" everywhere; (c) keep both, "settings" for the process and "config" for the documents.
 - **Outcome:** (a). `ServemiSettings` is `ServemiConfig` (module `servemi.config`; the document-loading package that held that name is `servemi.levels`), the runtime's `PackageSettings` is `RuntimeConfig` (a generated package's `class Config(RuntimeConfig)`, in `_config.py`), `importer_settings` is `importer_config` (also the key of `spec-provenance.yaml`; 0.x, no history to keep), and the guide's `settings.md` is `config.md`. Messages and `--help` say "config". Only pydantic-settings' own names (`BaseSettings`, `SettingsConfigDict`, `settings_customise_sources`) keep the word.
 - **Rejected:** (b) the vocabulary and the files already say config; (c) two words for one idea.
+- **Revisit:** none.
+
+#### MVP-D-059 `servemi-model-` on every name derived from the package name
+- **Implements:** R-FUNC-SPEC-011, R-FUNC-REPO-004, R-INT-022
+- **Context:** vision D-063. The packagers named everything after `package.name`: the wheel, the module, the command, the deb, `/opt/<pkg>`, `/etc/<pkg>` and `~/.config/<pkg>`.
+- **Options:** the vision's (a) to (d), and for the MVP: (i) `package.name` holds the prefixed name; (ii) `package.name` stays the bare name and `servemi_spec.names.distribution_name` adds the prefix wherever a name is derived.
+- **Outcome:** (ii), so a package config can't drop the prefix and the run directory (`packages/<name>/<packager>/`) and the spec's name stay as they are. `distribution_name` and `module_name` are in `servemi_spec.names`, shared by ServeMI and the packagers. The Python packager renders the prefixed name into `pyproject.toml`, the module directory, the script, the `PACKAGE` constant (so the runtime's `/etc`, `~/.config` and `$XDG_CACHE_HOME` paths and the ready frame follow) and the README. The deb packager names the deb, `Package:` and the document directory the same, and the default `deb.install_root` is `/opt/<pkg>`; the REST packager prefixes `rest.name` (default `<package.name>-rest`) and the model package it depends on and starts (`/usr/bin/<pkg>`). The environment prefix is unchanged. The longest names are 95 characters (81 + 14) and, for the REST deb, 100. `package.env_prefix` may not be `SERVEMI`, which would make a model named `servemi` read ServeMI's own variables (`SERVEMI__…`); it needs another prefix.
+- **Details:** generated docstrings that named the package (`_schema.py`, `_config.py`) no longer do, because the longer names broke the 100-column limit (MVP-V-009).
 - **Revisit:** none.
 
 ## 5. Appendixes

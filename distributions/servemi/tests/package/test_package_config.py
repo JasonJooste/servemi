@@ -166,7 +166,7 @@ def test_the_deb_environment_variable_sets_its_field(work, imported, fake, run, 
     assert config["deb"] == {
         "release": "noble",
         "arch": "amd64",
-        "install_root": "/opt/knn-model",
+        "install_root": "/opt/servemi-model-knn-model",
         "maintainer": "Ada Example <ada@example.org>",
         "package_source": {"wheels": "file:///srv/wheels/"},
     }

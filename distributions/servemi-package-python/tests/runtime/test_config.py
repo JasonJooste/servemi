@@ -27,7 +27,7 @@ def test_defaults(configured):
 
 def test_each_level_overrides_the_one_below(configured, tmp_path):
     home = configured.home
-    system_like = home / "config" / "rt-conf"
+    system_like = home / "config" / "servemi-model-rt-conf"
     system_like.mkdir(parents=True)
     (system_like / "config.yaml").write_text("inference_args:\n  leaf_size: 40\n  mode: slow\n")
     assert args_of(predict(configured)) == {"device": "cpu", "leaf_size": 40, "mode": "slow"}

@@ -35,6 +35,7 @@ from servemi_spec.models import (
     TableField,
     TensorField,
 )
+from servemi_spec.names import distribution_name, module_name
 from servemi_spec.workspace import SPEC_FILE
 
 HERE = Path(__file__).parent
@@ -47,10 +48,6 @@ __all__ = ["generate_source", "module_name", "runtime_dependencies", "source_has
 #: libraries the generated code uses (MVP-D-050).
 RUNTIME_REQUIREMENT = "servemi-inference-runtime>=0.1.0"
 EPOCH_FIXED = "315532800"  # 1980-01-01, the earliest time a wheel can record
-
-
-def module_name(package: str) -> str:
-    return package.replace("-", "_")
 
 
 def runtime_dependencies(spec: Spec) -> list[str]:
@@ -280,8 +277,8 @@ def generate_source(
     if out.exists():
         shutil.rmtree(out)
     env = _environment()
-    package = config.package.name
-    module = module_name(package)
+    package = distribution_name(config.package.name)
+    module = module_name(config.package.name)
     root = out / "src" / module
     ctx: SchemaContext = schema_context(spec)
     lock = locks["pylock.toml"]

@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.11  
+Version 0.12  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-03
@@ -40,6 +40,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-02 | Revised in the MVP phase: design principles 2 and 5, D-003, D-016, D-030, D-048, V-002, V-006, the vocabulary and the spec example (generated packages write out their steps and command line, with the same names in every package; model consumers need no pydantic-settings knowledge; MVP-D-054–056). | 0.9 |
 | Jason Jooste | 2026-12-02 | Added in the MVP phase: design principle 13 and D-062 (the spec defines the runtime's behaviour: one casting rule). Revised: V-003, D-005 and D-047 (numpydantic's round-trip form for tensors, implemented by ServeMI's codec; no numpydantic in generated packages; MVP-D-057). | 0.10 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-003, D-019, D-023, D-030, design principles 5 and 7, V-004 and V-006 ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.11 |
+| Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
 
 ## 1. Introduction
 
@@ -121,6 +122,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 11. **A small, fixed first-party set.** No plugin interface; independent tools build on the spec library instead (D-006).
 12. **Prototyping over performance.** Clarity and coverage come first (CON-3).
 13. **The spec defines the runtime's behaviour.** A package accepts nothing beyond the exact form its spec declares unless the spec says so: what is cast is the spec's `io.casting` (`safe` by default, or `exact`), and the generated IO classes are otherwise strict, so no flexibility of a library's creeps through unstated (CON-10, D-062).
+14. **Names say what they are.** Every name a generated package derives from the package name is prefixed `servemi-model-` (D-063); a package is recognisable by its name alone, and the names are explicit rather than short.
 
 ## 3. Design Views
 
@@ -665,6 +667,13 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** (a) document the libraries' behaviour as the format's; (b) one spec field for the whole IO, `io.casting: safe | exact`, with strict classes otherwise; (c) a casting field per tensor and table; (d) (b) plus per-field overrides.
 - **Outcome:** (b). Nothing a package accepts beyond the exact declared form is left unstated (principle 13, CON-10). `safe`, the default, casts tensors and table columns where numpy calls it safe and accepts lists for arrays; `exact` casts nothing. The IO classes are strict for python-kind values under both rules. Casting happens in the IO classes' own check at the boundary, not in the steps module (D-027 unchanged), and the rule is visible on each generated field. Most models keep `safe`; one that needs `exact` writes its callers' values exactly.
 - **Revisit:** if a model needs different rules for different fields; then (d), which breaks no spec.
+
+#### D-063 Every name a package derives from its package name is prefixed `servemi-model-`
+- **Context:** the review of the generated package (2026-12-02) found that a package named after its model (`knn-model`) says nothing about being a ServeMI package, and can clash with a PyPI project, an importable module, a command on `$PATH` or an Ubuntu package, or with ServeMI's own distributions (`servemi-spec` for a model called `spec`). Explicitness is a design principle (principle 14).
+- **Options:** (a) no prefix, a packaging-time clash check and installs pinned to ServeMI's index; (b) `servemi-model-` on every derived name; (c) a prefixed distribution inside a PEP 420 namespace package (`servemi_models.knn_model`; a stray `__init__.py` breaks every model); (d) the prefix on registry and system names only, bare import and command (the `scikit-learn`/`sklearn` mismatch); a short `smim-` prefix (can't clash with `servemi-*`, but opaque).
+- **Outcome:** (b). The distribution (`servemi-model-knn-model`), the import name (`servemi_model_knn_model`), the command (`/usr/bin/servemi-model-knn-model`), the deb, `/opt/…`, `/etc/…`, `~/.config/…` and `$XDG_CACHE_HOME/…` all carry the prefix, and so does the REST deb (`servemi-model-knn-model-rest`). `package.name` in the package config stays the bare name (by default the spec's name) and the prefix is always added, so no package drops it by accident. The environment prefix is unchanged (`KNN_MODEL__…`). ServeMI never ships a distribution of its own starting with `servemi-model-`. A model named `servemi` would get ServeMI's own environment prefix `SERVEMI`: the package config rejects it, and the model needs another `package.env_prefix`.
+- **Rejected:** forcing ServeMI's index in every install command (only addresses squatting on PyPI, which matters once ServeMI is well known; revisit then).
+- **Revisit:** when ServeMI is well known, for the index; P3 shows the alias import in generated examples (`import servemi_model_knn_model as knn_model`).
 
 ### Artifacts and repositories
 

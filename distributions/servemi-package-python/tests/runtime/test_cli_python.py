@@ -44,7 +44,7 @@ def test_test_prints_one_line_per_example(echo):
 def test_version(echo):
     run = echo.cli("--version")
     lines = run.stdout.decode().splitlines()
-    assert lines[0] == "rt-echo 1.0.0"
+    assert lines[0] == "servemi-model-rt-echo 1.0.0"
     assert lines[1] == "model: rt-echo 1.0.0 (servemi_spec 0)"
     assert lines[2] == "servemi 0.1.0; importer python 0.1.0; model revision unknown"
     assert lines[3].startswith("spec sha256:") and "lock sha256:" in lines[3]
@@ -135,7 +135,7 @@ def test_the_package_imports_no_servemi_code_but_the_runtime_and_the_spec_librar
         "import sys, runpy\n"
         "class Block:\n"
         "    def find_spec(self, name, path=None, target=None):\n"
-        "        if name.split('.')[0].startswith('servemi') and name.split('.')[0] not in "
+        "        if name.split('.')[0].startswith('servemi') and not name.startswith('servemi_model_') and name.split('.')[0] not in "
         "('servemi_inference_runtime', 'servemi_spec'):\n"
         "            raise ImportError('blocked ' + name)\n"
         "sys.meta_path.insert(0, Block())\n"

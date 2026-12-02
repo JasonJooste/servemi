@@ -26,6 +26,7 @@ from servemi.importing.suggested import SuggestedConfig, render
 from servemi.levels.documents import check_assignments, env_level, package_document
 from servemi.package_config import PACKAGE_CONFIG_MODELS, PythonConfig, derive_env_prefix
 from servemi_spec import Spec, format_errors, spec_hash
+from servemi_spec.names import distribution_name
 from servemi_spec.yamlconf import (
     Assignment,
     FieldPath,
@@ -97,7 +98,7 @@ def _late_defaults(merged: Merged, spec: Spec, packager: str) -> None:
     apply(("package", "env_prefix"), derive_env_prefix(spec.metadata.name))
     package = data.get("package", {})
     if packager in ("deb", "rest"):
-        apply(("deb", "install_root"), f"/opt/{package.get('name')}")
+        apply(("deb", "install_root"), f"/opt/{distribution_name(package['name'])}")
     if packager == "rest":
         apply(("rest", "name"), f"{package.get('name')}-rest")
         apply(("rest", "env_prefix"), f"{package.get('env_prefix')}_REST")

@@ -13,6 +13,7 @@ from pathlib import Path
 from servemi.errors import ServemiError
 from servemi.interfaces import TestOutcome
 from servemi.packaging.uv import run_uv
+from servemi_spec.names import distribution_name
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["check_wheel"]
@@ -46,7 +47,7 @@ def _last(text: str) -> str:
 
 
 def check_wheel(wheel: Path, run: Path, *, artifact_cache: Path | None = None) -> TestOutcome:
-    package = str(to_plain(load_yaml_file(run / "package-config.yaml"))["package"]["name"])
+    package = distribution_name(str(to_plain(load_yaml_file(run / "package-config.yaml"))["package"]["name"]))
     lock = run / "pylock.toml"
     work = Path(tempfile.mkdtemp(prefix="servemi-test-"))
     try:

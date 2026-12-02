@@ -76,16 +76,18 @@ def test_a_published_package_installs_from_the_archive_and_fetches_from_the_mirr
     done = archive_cli(work, "publish", wheel)
     assert done.returncode == 0, done.stderr
     assert (archive / "artifacts" / "sha256" / DIGEST).read_bytes() == DATA
-    assert (archive / "simple" / "sized" / wheel.name).is_file()
+    assert (archive / "simple" / "servemi-model-sized" / wheel.name).is_file()
 
     # the upstream URL is unreachable (example.invalid): a fresh install gets the file from the mirror
     index = (archive / "simple").resolve().as_uri()
     env = dict(work.env, UV_TOOL_DIR=str(tmp_path / "tools"), UV_TOOL_BIN_DIR=str(tmp_path / "bin"))
     env["PATH"] = f"{tmp_path / 'bin'}:{work.env['PATH']}"
     env["SIZED__ARTIFACTS_DIR"] = str(tmp_path / "artifacts")
-    installed = run(["uv", "tool", "install", "sized[pinned]", "--extra-index-url", index], env, tmp_path)
+    installed = run(
+        ["uv", "tool", "install", "servemi-model-sized[pinned]", "--extra-index-url", index], env, tmp_path
+    )
     assert installed.returncode == 0, installed.stderr
-    fetched = run(["sized", "fetch"], env, tmp_path)
+    fetched = run(["servemi-model-sized", "fetch"], env, tmp_path)
     assert fetched.returncode == 0, fetched.stderr
     assert (tmp_path / "artifacts" / "weights" / "w.bin").read_bytes() == DATA
 
@@ -97,12 +99,21 @@ def test_a_package_from_the_archive_installs_with_pip_into_a_project_environment
     venv = tmp_path / "venv"
     assert run(["uv", "venv", venv], work.env, tmp_path).returncode == 0
     done = run(
-        ["uv", "pip", "install", "--python", venv / "bin" / "python", "sized", "--extra-index-url", index],
+        [
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            venv / "bin" / "python",
+            "servemi-model-sized",
+            "--extra-index-url",
+            index,
+        ],
         work.env,
         tmp_path,
     )
     assert done.returncode == 0, done.stderr
-    assert (venv / "bin" / "sized").is_file()
+    assert (venv / "bin" / "servemi-model-sized").is_file()
 
 
 def test_an_untested_package_is_not_published(work):

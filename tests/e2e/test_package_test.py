@@ -27,10 +27,10 @@ def test_import_and_package_imports_packages_and_tests(work):
     model, config = work.write_model()
     done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
     assert done.returncode == 0, done.stderr
-    assert "shout-1.0.0-py3-none-any.whl: passed" in done.stdout
+    assert "servemi_model_shout-1.0.0-py3-none-any.whl: passed" in done.stdout
     (run,) = work.runs()
     (entry,) = results(run)
-    wheel = run / "dist" / "shout-1.0.0-py3-none-any.whl"
+    wheel = run / "dist" / "servemi_model_shout-1.0.0-py3-none-any.whl"
     assert entry["distributable"] == wheel.name
     assert entry["sha256"] == hashlib.sha256(wheel.read_bytes()).hexdigest()
     assert entry["status"] == "passed" and entry["reason"] is None
@@ -74,7 +74,7 @@ def test_a_failing_example_gives_failed_and_exit_3(work):
     model, config = work.write_model(expected="WRONG")
     done = work.servemi("import-and-package", "python", model, "--config", config, "--packager", "python")
     assert done.returncode == 3, done.stderr
-    assert "shout-1.0.0-py3-none-any.whl: failed" in done.stdout
+    assert "servemi_model_shout-1.0.0-py3-none-any.whl: failed" in done.stdout
     (entry,) = results(work.runs()[0])
     assert entry["status"] == "failed"
     assert entry["examples"] == [{"name": "example-1", "status": "failed"}]
@@ -128,7 +128,7 @@ def test_a_distributable_that_cannot_be_tested_is_not_tested_and_exits_4(work):
     spec_dir = next((work.root / "specs" / "shout").glob("2*"))
     work.servemi("package", spec_dir, "--packager", "python")
     run = work.runs()[0]
-    deb = run / "dist" / "shout_1.0.0_amd64.deb"
+    deb = run / "dist" / "servemi-model-shout_1.0.0_amd64.deb"
     deb.write_bytes(b"not a real deb")
     done = work.servemi("package", "test", deb)
     assert done.returncode == 4

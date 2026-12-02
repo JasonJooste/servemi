@@ -66,6 +66,8 @@ def _env_prefix(value: str) -> str:
             f"{value!r} is not an environment prefix: capital letters, digits and single underscores, "
             "starting with a letter, with no '__' (expected e.g. KNN_MODEL_V2)"
         )
+    if value == "SERVEMI":
+        raise ValueError("'SERVEMI' is ServeMI's own prefix: choose another (a model called 'servemi')")
     return value
 
 

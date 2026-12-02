@@ -18,6 +18,7 @@ from servemi_package_deb.tree import (
 from servemi_package_python import generate as python_generate
 from servemi_package_python.schema import schema_context
 from servemi_spec import Spec
+from servemi_spec.names import distribution_name
 
 __all__ = ["REST_DEPENDENCIES", "build_deb", "rest_dependencies", "write_rest_tree"]
 
@@ -50,7 +51,7 @@ def write_rest_tree(
     """Write the REST deb's package tree into ``tree`` (an empty or missing directory)."""
     if tree.exists():
         shutil.rmtree(tree)
-    rest, model = config.rest.name, config.package.name
+    rest, model = distribution_name(config.rest.name), distribution_name(config.package.name)
     root = f"/opt/{rest}"
     env = environment(HERE / "templates")
     common = {

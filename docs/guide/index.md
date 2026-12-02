@@ -80,7 +80,7 @@ $ servemi package specs/knn-model/latest --packager python
 INFO: lock: resolving pylock.toml
 ...
 packaged knn-model (python) into packages/knn-model/python/...
-  packages/knn-model/python/.../dist/knn_model-1.0.0-py3-none-any.whl
+  packages/knn-model/python/.../dist/servemi_model_knn_model-1.0.0-py3-none-any.whl
 ```
 
 A package run holds the lock, the generated source and `dist/`. The `deb` packager adds a Debian
@@ -94,8 +94,8 @@ package and `rest` a REST server (see [the packagers](reference/packagers.md)).
 examples through it and records the result next to the package.
 
 ```console
-$ servemi package test packages/knn-model/python/latest/dist/knn_model-1.0.0-py3-none-any.whl
-knn_model-1.0.0-py3-none-any.whl: passed
+$ servemi package test packages/knn-model/python/latest/dist/servemi_model_knn_model-1.0.0-py3-none-any.whl
+servemi_model_knn_model-1.0.0-py3-none-any.whl: passed
   passed example-1
 ```
 
@@ -106,8 +106,8 @@ apt repository for debs and a mirror of the model's artifacts. It refuses a file
 test result.
 
 ```console
-$ servemi-archive publish packages/knn-model/python/latest/dist/knn_model-1.0.0-py3-none-any.whl --archive archive
-published knn_model-1.0.0-py3-none-any.whl (0 artifact(s) mirrored, 0 already there)
+$ servemi-archive publish packages/knn-model/python/latest/dist/servemi_model_knn_model-1.0.0-py3-none-any.whl --archive archive
+published servemi_model_knn_model-1.0.0-py3-none-any.whl (0 artifact(s) mirrored, 0 already there)
 $ servemi-archive serve --archive archive
 wrote ...compose.yaml
 start it with: docker compose -f ...compose.yaml up -d
@@ -122,8 +122,8 @@ exits with the first non-zero code:
 $ servemi import-and-package python ./knn --config knn.yaml --packager python
 ...
 packaged knn-model (python) into packages/knn-model/python/...
-  packages/knn-model/python/.../dist/knn_model-1.0.0-py3-none-any.whl
-knn_model-1.0.0-py3-none-any.whl: passed
+  packages/knn-model/python/.../dist/servemi_model_knn_model-1.0.0-py3-none-any.whl
+servemi_model_knn_model-1.0.0-py3-none-any.whl: passed
   passed example-1
 ```
 
