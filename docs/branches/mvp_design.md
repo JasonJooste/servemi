@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 29, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry` and `mvp-local-runtime`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 30, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime` and `mvp-package-clarity`, are done; `mvp-codec` and `mvp-config-names` are planned). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -503,7 +503,7 @@ A failed stage stops the run, leaves what it wrote, and exits 2 (bad inputs), 4 
 
 ### MVP-V-008 Generated Python package
 - **Viewpoint:** Composition + Interface
-- **Details:** vision V-006, D-018, D-048
+- **Details:** vision V-006, D-018, D-048; MVP-D-054, MVP-D-055, MVP-D-056
 - **Implements:** R-INT-020–022, R-INT-026, R-INST-002, R-FUNC-INF-013, R-FUNC-PKG-002, R-FUNC-PKG-005, R-FUNC-PKG-012, R-FUNC-PKG-013, R-FUNC-INF-001, R-FUNC-INF-005, R-FUNC-INF-007–011, R-BUILD-002, R-OBS-002, R-COMP-002, R-COMP-003, R-ML-001
 - **Representation:** `src/` of a Python package run. **T** = rendered template, **C** = copied input. The code every package shares is the library `servemi_inference_runtime` (MVP-D-050), which the package imports and doesn't contain.
 
@@ -513,11 +513,13 @@ src/
 │                                      requires-python, dependencies, [pinned] and [test] extras, script <pkg>
 ├── README.md                       T  install, usage, exit codes, tested combination, model card
 └── src/<mod>/
-    ├── __init__.py                 T  <Wrapper>(Wrapper): its PackageInfo, typed predict and predict_batch (the batched or the per-item form only); <Wrapper>Config, Inputs, Params, Outputs, InputsBatch, OutputsBatch
-    ├── __main__.py                 T  main() calls servemi_inference_runtime.cli.main(<Wrapper>)
+    ├── __init__.py                 T  Model, a plain class whose __init__, predict and predict_batch (the batched or the
+    │                                  per-item form only) write out their steps; answer(); re-exports Config and the IO classes
+    ├── cli.py                      T  the command line with argparse: its settings flags listed, each command's steps written out
+    ├── __main__.py                 T  python -m <mod> runs cli.main
     ├── _schema.py                  T  the IO models, records, ArtifactPaths, InferenceArgs, Request/Response models
-    ├── _settings.py                T  <Wrapper>Config (the package's name, version and prefix as defaults) and the inference-args class
-    ├── _manifest.json              T  artifact manifest (MVP-V-013)
+    ├── _settings.py                T  Config (the package's name, version and prefix as defaults) and the inference-args class
+    ├── _artifacts.json             T  artifact manifest (MVP-V-013)
     ├── _model/                     C  the workspace's code/, imports rewritten (MVP-V-009)
     ├── _bundled/                   C  bundled artifacts
     ├── _examples/                  C  example files, plus examples.json (the spec's examples)
@@ -526,28 +528,34 @@ src/
     └── tests/                      T  `__init__.py` and `test_examples.py`: one pytest test per example, calling test()
 ```
 
-**The runtime library** (`servemi_inference_runtime`, MVP-D-050) holds `wrapper` (`Wrapper`, `PackageInfo`, `metadata()`, `version_text()`), `predict` (the pieces a generated `predict` strings together, and `run_json`), `cli` (predict | serve --stdio | fetch | test | --version), `serve` (MVP-V-010), `artifacts` (MVP-V-013), `config` (MVP-V-006), `codec_json`, `wire`, `wire_tensor` and `wire_table` (MVP-D-015), `testing` (the `test` command) and `install_check` (R-FUNC-INF-013). A package requires it as `servemi-inference-runtime>=0.1.0` beyond the spec's dependencies; the runtime itself requires `servemi-spec` (for `yamlconf`), `pydantic>=2.9`, `pydantic-settings>=2.6`, `ruamel.yaml>=0.18`, `numpy>=1.26`, `pandas>=2.2.2` and `pandera>=0.27.0`, whatever the IO (no requirement depends on the spec). The `[test]` extra adds `pytest`.
+**The runtime library** (`servemi_inference_runtime`, MVP-D-050) holds functions the generated code calls by name (MVP-D-054): `model` (`config_from`, `check_artifacts`, `fetch_artifacts`, `loading_model`, `model_errors`, `outputs_from`, `metadata`, `version_text`), `predict` (the batching helpers and `run_json`), `cli` (the helpers of the generated `cli.py`, MVP-D-055: an `ArgumentParser` whose usage errors exit 2, `configure`, `settings_flags`, `read_request`, `artifact_replacements`, `own_stdout`, `fail`), `serve` (MVP-V-010), `artifacts` (MVP-V-013), `config` (MVP-V-006), `codec_json`, `wire`, `wire_tensor` and `wire_table` (MVP-D-015), `testing` (the `test` command) and `install_check` (R-FUNC-INF-013). A package requires it as `servemi-inference-runtime>=0.1.0` beyond the spec's dependencies; the runtime itself requires `servemi-spec` (for `yamlconf`), `pydantic>=2.9`, `pydantic-settings>=2.6`, `ruamel.yaml>=0.18`, `numpy>=1.26`, `pandas>=2.2.2` and `pandera>=0.27.0`, whatever the IO (no requirement depends on the spec). The `[test]` extra adds `pytest`.
 
 **API** of `<mod>`:
 
 ```python
-class KnnModel:
+class Model:                                                 # the same names in every package (MVP-D-056)
     """<description> … (generated, R-INT-026)"""
-    def __init__(self, config: KnnModelConfig | None = None, **fields: Any) -> None: ...
+    def __init__(self, config: Config | None = None, **fields: Any) -> None: ...
     @classmethod
-    def from_env(cls, **fields: Any) -> "KnnModel": ...
+    def from_env(cls, **fields: Any) -> Self: ...
     @classmethod
-    def fetch(cls, config: KnnModelConfig | None = None, *,
-              replacements: Mapping[str, Path] | None = None, **fields: Any) -> None: ...
-    config: KnnModelConfig                                   # set by __init__
+    def fetch(cls, config: Config | None = None, *,
+              replacements: dict[str, Path] | None = None, **fields: Any) -> None: ...
+    config: Config                                           # set by __init__
     def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs: ...
     def predict_batch(self, inputs: InputsBatch, parameters: Params | None = None) -> OutputsBatch: ...
     def test(self) -> TestReport: ...                        # TestReport(passed: bool, results: list[ExampleResult])
+    @classmethod
+    def metadata(cls) -> dict[str, Any]: ...
+    @classmethod
+    def version_text(cls) -> str: ...
 ```
+
+`__init__` reads, in this order: `config = runtime.config_from(Config, config, fields)`, `paths = runtime.check_artifacts(DIRECTORY, config)`, the inference arguments (with `device` when the spec's inference args have it), then inside `with runtime.loading_model(DIRECTORY, __name__):` the steps module's import (`from ._model import <steps> as steps`) and `steps.load(ArtifactPaths(**paths), InferenceArgs(**arguments))`. A per-item model's `predict` is `with runtime.model_errors():` around `preprocess` → model → `postprocess`, then `runtime.outputs_from(outputs, Outputs)`, and its `predict_batch` calls `predict` per item (`split_batch`, `join_items`); a batched model has the same steps in `predict_batch`, and its `predict` passes a batch of one. The module-level `answer(model, body, batch=…)` turns one request document into its response document (`runtime.run_json`); the command line, serve sessions and `test` use it.
 
 `Params` exists even without parameters (an empty model). A `dict` passed where a generated class is expected raises `TypeError("predict takes Inputs, not dict; use Inputs(**d) or Inputs.model_validate(d)")`.
 
-**CLI:** `<pkg> predict [--batch] [--input-json PATH] [--input-file FIELD=PATH]…`, `<pkg> serve --stdio`, `<pkg> fetch [--artifact NAME=PATH]…`, `<pkg> test`, `<pkg> --version`; every subcommand also takes `--config FILE` (repeatable) and the settings flags (`--device`, `--artifacts-dir`, `--log.level`, `--inference-args.leaf-size`…). Exit codes are R-INT-021's (0–4). On failure `predict` still writes one JSON error document (MVP-V-012) to stdout and a one-line message to stderr. `--version` prints:
+**CLI** (`cli.py`, `argparse`, MVP-D-055): `<pkg> predict [--batch] [--input-json PATH] [--input-file FIELD=PATH]…`, `<pkg> serve --stdio`, `<pkg> fetch [--artifact NAME=PATH]…`, `<pkg> test`, `<pkg> --version`; `--config FILE` (repeatable) and the settings flags go before or after the command (after it wins). The settings flags are listed in `cli.py`'s `SETTINGS` with their help: `--device`, `--codec`, `--artifacts-dir`, `--artifact-sources`, `--log.level`, `--log.format`, `--env.reject-unknown`, and one `--inference-args.<name>` per inference argument of the spec but `device`; a value is YAML flow (`--artifact-sources "[a, b]"`), and an indexed flag (`--artifact-sources[0]`) is not accepted. A usage error exits 2. Exit codes are R-INT-021's (0–4). On failure `predict` still writes one JSON error document (MVP-V-012) to stdout and a one-line message to stderr. `--version` prints:
 
 ```
 knn-model 1.0.0
@@ -648,7 +656,7 @@ The JSON Schema export (`servemi_spec.export_json_schema(spec, form="single"|"ba
 - **Viewpoint:** Information + Interaction
 - **Details:** vision D-049
 - **Implements:** R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-011, R-FUNC-INF-014, R-SEC-001, R-REL-002, R-REL-003
-- **Representation:** `_manifest.json`:
+- **Representation:** `_artifacts.json` (named `_manifest.json` until MVP-D-054):
 
 ```json
 {"artifacts": {
@@ -1217,6 +1225,27 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Options:** (a) the lock stage builds the two wheels from the source tree ServeMI's distributions were installed from (PEP 610 `direct_url.json`) and passes their directory to `uv pip compile` with `--find-links`; (b) leave the runtime out of the lock and install it beside the locked environment; (c) carry the runtime's files in each package again; (d) publish the distributions.
 - **Outcome:** (a), as a **stopgap** until (d). It applies only when a lock request names one of the two distributions, both are installed from a local source tree, and `UV_FIND_LINKS` is unset (an explicit directory wins, as the end-to-end tests and the CI checks set it). The wheels go to `<cache_dir>/local-wheels/<hash>/`, where the hash (the first 16 hex characters of a sha256) covers each tree's `pyproject.toml` and `src/`, so a changed source is rebuilt and an unchanged one reused; the directory is filled whole or not at all. An installation from an index has no source tree and adds nothing, so the stopgap retires itself once the distributions are published. A failed build is an environment failure (exit 4, through `run_uv`, MVP-D-031). The source hash is a lock input, `local_wheels`, recorded in `[tool.servemi.inputs]` (MVP-D-019): without it, an earlier run's lock would be reused after the runtime's source changed and would pin the old wheels; the input is present only while the wheels are used, so a lock against published distributions has the usual four. A lock made this way names the wheels by their path in the cache, with the limit MVP-D-050 states for `UV_FIND_LINKS` (a deb built before publication installs only where that path exists). `servemi package test` of a wheel installs from those paths and needs nothing more; the deb and REST container tests mount the directory of every local wheel the run's locks name (`file://…whl` in each `pylock*.toml` of the run, `pylock.rest.toml` included), at the same path, besides the `UV_FIND_LINKS` directories. (b) splits the environment into a locked and an unlocked part, against R-FUNC-PKG-005; (c) reverses MVP-D-050.
 - **Revisit:** at the MVP release, which publishes the distributions to PyPI (R-BUILD-001) and so removes the need for this; if a lock naming a cache path must travel to another machine before then.
+
+#### MVP-D-054 The generated package writes out its steps; the runtime is functions it calls by name
+- **Implements:** R-FUNC-PKG-002, R-INT-022, R-FUNC-INF-010, R-INT-026
+- **Context:** after MVP-D-050 the rendered code was a thin shell. `predict` called the base class's `_run`, which called the runtime's `run_steps`, before `preprocess`, the model and `postprocess` ran; the constructor was `Wrapper.__init__`, which imported the steps module by a string from a `PackageInfo`. A reader of the package learned only that it "calls `_run`", the shape MVP-D-050 had set out to remove. Templating exists so that the generated code can say what it does; otherwise inheritance would do. The review of the generated package (2026-12-02) made clarity and a lack of abstraction a design principle (vision principle 2).
+- **Options:** (a) template the whole pipeline inline, error translation included; (b) template the steps, with the details behind named runtime helpers (a context manager for the model's errors, one function for checking the outputs); (c) (b) and no base class: a plain class whose every method is a short call into the runtime; (d) keep the base class, drop `_run`, document the layering.
+- **Outcome:** (c). `Model` is a plain class. Its `__init__` builds the config (`runtime.config_from`), checks the artifacts (`runtime.check_artifacts`, which returns their paths), builds the inference arguments, and inside `with runtime.loading_model(DIRECTORY, __name__):` imports the steps module normally (`from ._model import <steps> as steps`) and calls `steps.load`. `predict` (or `predict_batch` for a batched model) is `with runtime.model_errors():` around `preprocess` → model → `postprocess`, then `runtime.outputs_from(outputs, Outputs)`; batching is a Jinja macro's choice between the per-item loop and the batch of one. `fetch`, `test`, `metadata` and `version_text` are one call each. `PackageInfo` and `Wrapper` are gone; the generated code passes `DIRECTORY`, `PACKAGE` and the classes it means. The steps module is imported inside `__init__`, not at the top of the package, so `--version`, `fetch` and the docs work while a model dependency is missing, which stays an environment failure (exit 4). The artifact manifest is renamed `_artifacts.json`, since `_manifest.json` read as a manifest of the examples. (a) copies the error handling into every package for no gain in clarity; (d) still hides the steps.
+- **Revisit:** if the runtime functions' signatures need to change: the generated code calls them by name, so they are the runtime's compatible API (MVP-D-050).
+
+#### MVP-D-055 The package's command line is `argparse`, written out in its `cli.py`
+- **Implements:** R-INT-021, R-FUNC-INF-010, R-FUNC-SPEC-018, R-INT-020
+- **Context:** the package's `__main__.py` was one call, `run(Wrapper, argv)`, into the runtime's `cli.py`: a hand-written help text, a token-by-token parser and the command dispatch. Nothing recorded why it didn't use `argparse`; the likely reason was the dotted settings flags, which may sit anywhere on the line and were matched by their first segment. ServeMI's own CLI handles such flags with its own parser beside pydantic-settings' `CliApp` (MVP-D-029), but a model consumer isn't expected to know pydantic-settings (vision SRS §2.4).
+- **Options:** (a) `argparse` with every settings flag rendered explicitly from the package's settings and the spec's inference arguments; (b) `argparse` for the commands, the remaining `--path value` pairs collected generically; (c) pydantic-settings' `CliApp` over the config class; (d) keep the runtime's parser and only move the command steps into the package.
+- **Outcome:** (a). The package's `cli.py` lists its settings flags in `SETTINGS` (with their help), builds the parser with subcommands, and writes out each command's steps, calling the runtime's helpers by name (`cli.configure`, `cli.read_request`, `runtime.serve_stdio`, `runtime.run_examples`, `cli.fail`). The settings flags and `--config` are accepted before or after the command (the parser has them on both levels, with no defaults, so one given after the command wins); values are YAML flow, as before (MVP-V-006); an indexed flag such as `--artifact-sources[0]` is no longer accepted (`--artifact-sources "[a, b]"` sets the list). A usage error is an `InvalidInput` (exit 2), so a failed `predict` still writes its error document. `--help` is argparse's, generated, with every flag of this package. (b) keeps part of the parsing out of sight; (c) needs pydantic-settings knowledge to read and conflicts with the loader's levels and origins; (d) keeps 150 hand-written lines.
+- **Revisit:** if a setting needs an indexed flag; then a `--set path=value` escape hatch rather than a generic parser.
+
+#### MVP-D-056 The same names in every package: `Model`, `Config`, `Inputs`…
+- **Implements:** R-INT-022, R-INT-026
+- **Context:** the package wrapper and its config class were named after the model (`KnnModelV2`, `KnnModelV2Config`) while the IO classes were generic (`Inputs`, `Outputs`), so an import read `from knn_model_v2 import KnnModelV2, Inputs`: half named, half not.
+- **Options:** (a) all generic, the module as the namespace; (b) all named (`KnnModelV2Inputs`…); (c) one named class with the others nested on it (`KnnModelV2.Inputs`).
+- **Outcome:** (a): `Model`, `Config`, `Inputs`, `InputsBatch`, `Params`, `Outputs`, `OutputsBatch` in every package, and the package name says which model it is (`import knn_model_v2 as knn; knn.Model.from_env()`). Code and documentation for one package carry over to another by changing the import, and the templates and docstrings need no name. The docstrings follow (R-INT-026): the model-card pointer is on `Model` only, and the parameters section is headed "Parameters:". (b) makes long, repetitive names; (c) is uncommon Python, and nested classes lose their outer name in schema titles and errors. Vision D-048 records the revision.
+- **Revisit:** if users commonly import two packages' names into one namespace.
 
 ## 5. Appendixes
 

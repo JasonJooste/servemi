@@ -78,6 +78,7 @@ specs/knn-model/latest/spec.yaml: valid
 ```console
 $ servemi package specs/knn-model/latest --packager python
 INFO: lock: resolving pylock.toml
+...
 packaged knn-model (python) into packages/knn-model/python/...
   packages/knn-model/python/.../dist/knn_model-1.0.0-py3-none-any.whl
 ```

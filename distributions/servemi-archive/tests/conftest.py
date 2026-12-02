@@ -49,7 +49,7 @@ def make_run(tmp_path):
                     else ["https://example.org/w.bin", f"file:///a/artifacts/sha256/{DIGEST}"],
                 }
             )
-            files[f"{name}/_manifest.json"] = json.dumps({"artifacts": {"weights": entry}})
+            files[f"{name}/_artifacts.json"] = json.dumps({"artifacts": {"weights": entry}})
         with zipfile.ZipFile(wheel, "w") as archive:
             for path, text in files.items():
                 archive.writestr(path, text)

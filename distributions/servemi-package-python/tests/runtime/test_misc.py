@@ -13,18 +13,17 @@ def test_an_invalid_request_never_reaches_the_model(echo):
     assert b"hello from predict" not in run.stderr  # the model prints when it is called
 
 
-def test_the_cli_calls_the_wrappers_predict(echo):
+def test_the_cli_calls_the_models_predict(echo):
     code = (
         "import sys\n"
-        f"from {echo.module} import RtEcho\n"
-        "from servemi_inference_runtime import cli\n"
+        f"from {echo.module} import Model, cli\n"
         "calls = []\n"
         "def fake(self, inputs, parameters=None):\n"
         "    calls.append(inputs)\n"
         "    raise SystemExit(0 if calls else 1)\n"
-        "RtEcho.predict = fake\n"
+        "Model.predict = fake\n"
         "try:\n"
-        "    cli.main(RtEcho, ['predict'])\n"
+        "    cli.main(['predict'])\n"
         "except SystemExit as e:\n"
         "    sys.exit(e.code)\n"
         "sys.exit(7)\n"

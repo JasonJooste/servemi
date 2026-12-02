@@ -135,7 +135,7 @@ def test_the_python_api_takes_arrays(tensor):
     import numpy as np
 
     module = tensor.load()
-    model = module.RtTensor()
+    model = module.Model()
     inputs = module.Inputs(x=np.ones((2, 2), dtype=np.float32), bias=np.zeros(2, dtype=np.float32))
     outputs = model.predict(inputs, module.Params(factor=3))
     assert outputs.y.dtype == np.float32 and outputs.y.tolist() == [[3.0, 3.0], [3.0, 3.0]]

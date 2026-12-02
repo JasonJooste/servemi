@@ -74,11 +74,10 @@ def test_an_unexpected_failure_exits_1(echo):
     import sys
 
     code = (
-        f"import sys; from {echo.module} import RtEcho\n"
-        "from servemi_inference_runtime import cli\n"
-        "def boom(args, wrapper_class): raise KeyError('oops')\n"
-        "cli._run = boom\n"
-        "sys.exit(cli.main(RtEcho, ['predict']))\n"
+        f"import sys; from {echo.module} import cli\n"
+        "def boom(args): raise KeyError('oops')\n"
+        "cli.run = boom\n"
+        "sys.exit(cli.main(['predict']))\n"
     )
     run = subprocess.run([sys.executable, "-c", code], env=echo.env, capture_output=True, input=b"{}")
     assert run.returncode == 1

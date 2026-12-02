@@ -1,16 +1,11 @@
-"""The pieces of a prediction (MVP-D-009), which a generated ``predict`` strings together.
+"""The batching helpers a generated ``predict`` calls (MVP-D-009), and :func:`run_json`.
 
-The steps module gives ``load``, ``preprocess`` and ``postprocess``; this file does the rest:
-batching (a model that isn't batched is called per item; a batched one gets a single item as a
-batch of one), the checks that make an invalid request never reach the model, turning whatever
-the model raises into a :class:`ModelFailure`, and :func:`run_json`, which turns a request
-document into a response document.
+A model that isn't batched is called per item (:func:`split_batch`, :func:`join_items`); a
+batched one gets a single item as a batch of one (:func:`single_as_batch`, :func:`first_of_batch`).
+The checks here make an invalid request fail before it reaches the model.
 """
 
-from __future__ import annotations
-
-from collections.abc import Mapping
-from types import ModuleType
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -18,7 +13,7 @@ import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 from . import codec_json as codec
-from .wire import InvalidInput, ModelFailure, WireError, errors_from_validation
+from .wire import InvalidInput, errors_from_validation
 
 __all__ = [
     "batch_size",
@@ -29,7 +24,6 @@ __all__ = [
     "parameters_or_default",
     "require_items",
     "run_json",
-    "run_steps",
     "single_as_batch",
     "split_batch",
 ]
@@ -144,45 +138,20 @@ def parameters_or_default(parameters: BaseModel | None, params_class: type[BaseM
     return parameters
 
 
-def run_steps(
-    steps: ModuleType, model: Any, inputs: BaseModel, parameters: BaseModel, outputs_class: type[BaseModel]
-) -> BaseModel:
-    """``preprocess``, the model, ``postprocess``; what the model raises is a :class:`ModelFailure`."""
-    try:
-        args, kwargs = steps.preprocess(inputs, parameters)
-        raw = model(*args, **kwargs)
-        mapping = steps.postprocess(raw)
-    except WireError:
-        raise
-    except Exception as error:
-        raise ModelFailure(f"the model raised {type(error).__name__}: {error}") from error
-    try:
-        if isinstance(mapping, outputs_class):
-            return mapping
-        if not isinstance(mapping, Mapping):
-            raise ModelFailure(f"postprocess must return a mapping, got {type(mapping).__name__}")
-        return outputs_class(**mapping)
-    except ValidationError as error:
-        errors = errors_from_validation(error, ("outputs",))
-        listing = "; ".join(f"{e['path']}: {e['message']}" for e in errors)
-        raise ModelFailure(f"the model's output is not valid: {listing}", errors) from None
-
-
-def run_json(wrapper: Any, body: bytes | str, *, batch: bool) -> bytes:
-    """A request document to a response document: the one place that turns text into calls on the
-    wrapper's ``predict`` or ``predict_batch`` (the CLI, serve sessions and REST all use it)."""
-    schema = wrapper.info.schema
-    request_class = schema.BatchRequest if batch else schema.Request
+def run_json(
+    body: bytes | str,
+    request_class: type[BaseModel],
+    predict: Callable[[Any, Any], BaseModel],
+    response_class: type[BaseModel],
+) -> bytes:
+    """A request document to a response document: decode ``body`` as ``request_class``, call
+    ``predict`` (the model's ``predict`` or ``predict_batch``) and encode its outputs as
+    ``response_class``. The CLI, serve sessions and the example runner all go through it."""
     try:
         request = codec.decode(body, request_class)
     except ValidationError as error:
         errors = errors_from_validation(error)
         detail = "; ".join(f"{e['path']}: {e['message']}" if e["path"] else e["message"] for e in errors)
         raise InvalidInput(f"invalid request: {detail}", errors) from None
-    if batch:
-        outputs = wrapper.predict_batch(request.inputs, request.parameters)
-        response = schema.BatchResponse(outputs=outputs)
-    else:
-        outputs = wrapper.predict(request.inputs, request.parameters)
-        response = schema.Response(outputs=outputs)
-    return codec.encode(response)
+    outputs = predict(request.inputs, request.parameters)
+    return codec.encode(response_class(outputs=outputs))

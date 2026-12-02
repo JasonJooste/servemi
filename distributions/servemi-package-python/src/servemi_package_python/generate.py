@@ -26,7 +26,7 @@ from servemi.package_config import PythonConfig
 from servemi.packaging.config_stage import config_text
 from servemi_package_python.docs import describe_docs, indent_docstring
 from servemi_package_python.rewrite import rewrite_imports, top_level_names
-from servemi_package_python.schema import SchemaContext, pascal_case, schema_context
+from servemi_package_python.schema import SchemaContext, schema_context
 from servemi_spec import Spec, spec_data
 from servemi_spec.models import (
     FileArtifact,
@@ -152,8 +152,32 @@ def _mirror(archive: str, sha256: str) -> str:
     return f"{archive.rstrip('/')}/artifacts/sha256/{sha256}"
 
 
+#: The settings flags every package's command line has (MVP-V-006, MVP-V-008), with their help;
+#: ``--inference-args.<name>`` flags follow, one per inference argument of the spec.
+SETTINGS_FLAGS = [
+    ("--device", "the device the model runs on (cpu in the MVP)"),
+    ("--codec", "the wire codec of requests and responses (json)"),
+    ("--artifacts-dir", "where the artifacts are"),
+    ("--artifact-sources", "URL prefixes tried before an artifact's own source"),
+    ("--log.level", "the lowest level that is logged: debug, info, warning or error"),
+    ("--log.format", "log lines as text or json"),
+    ("--env.reject-unknown", "an unknown package variable is an error (false: a warning)"),
+]
+
+
+def settings_flags(spec: Spec) -> list[tuple[str, str]]:
+    """Every settings flag of the package's command line, with its help text."""
+    flags = list(SETTINGS_FLAGS)
+    for name, schema in spec.model.inference_args.items():
+        if name == "device":
+            continue
+        text = schema.get("description") or f"the inference argument {name}"
+        flags.append((f"--inference-args.{name.replace('_', '-')}", text))
+    return flags
+
+
 def manifest(spec: Spec, config: PythonConfig, module: str) -> dict[str, Any]:
-    """``_manifest.json`` (MVP-V-013): per artifact, what to fetch and where from."""
+    """``_artifacts.json`` (MVP-V-013): per artifact, what to fetch and where from."""
     artifacts: dict[str, Any] = {}
     for name, artifact in spec.artifacts.items():
         if isinstance(artifact, Group):
@@ -252,7 +276,6 @@ def generate_source(
     env = _environment()
     package = config.package.name
     module = module_name(package)
-    wrapper = pascal_case(package)
     root = out / "src" / module
     ctx: SchemaContext = schema_context(spec)
     lock = locks["pylock.toml"]
@@ -262,8 +285,8 @@ def generate_source(
     description = spec.metadata.description
     inputs = [_describe_field(n, f) for n, f in spec.io.inputs.items()]
     outputs = [_describe_field(n, f) for n, f in spec.io.outputs.items()]
-    common = {"package": package, "module": module, "wrapper": wrapper, "version": config.package.version}
-    docs = describe_docs(spec, module, wrapper)
+    common = {"package": package, "module": module, "version": config.package.version}
+    docs = describe_docs(spec, module)
     files: dict[Path, str] = {
         out / "pyproject.toml": env.get_template("pyproject.toml.j2").render(
             **common,
@@ -300,8 +323,12 @@ def generate_source(
             env_prefix=config.package.env_prefix,
             steps=spec.model.code.steps,
             batched=spec.io.batched,
+            device_argument="device" in spec.model.inference_args,
         ),
         root / "__main__.py": env.get_template("__main__.py.j2").render(**common),
+        root / "cli.py": env.get_template("cli.py.j2").render(
+            **common, env_prefix=config.package.env_prefix, settings=settings_flags(spec)
+        ),
         root / "_schema.py": env.get_template("_schema.py.j2").render(**common, ctx=ctx),
         root / "_settings.py": env.get_template("_settings.py.j2").render(
             **common,
@@ -319,7 +346,7 @@ def generate_source(
     for path, text in files.items():
         _write(path, text)
     _write(
-        root / "_manifest.json",
+        root / "_artifacts.json",
         json.dumps(manifest(spec, config, module), indent=2, ensure_ascii=False) + "\n",
     )
     _copy_model(workspace, spec, root / "_model", module)

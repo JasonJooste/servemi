@@ -44,7 +44,7 @@ class Published:
 
 def _manifest(wheel: Path) -> Mapping[str, Any]:
     with zipfile.ZipFile(wheel) as archive:
-        names = [n for n in archive.namelist() if n.endswith("/_manifest.json")]
+        names = [n for n in archive.namelist() if n.endswith("/_artifacts.json")]
         if not names:
             raise ServemiError(
                 f"not published: {wheel.name} has no artifact manifest", exit_code=EXIT_INVALID

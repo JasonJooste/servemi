@@ -27,9 +27,9 @@ the package's `_servemi` directory).
 ## Use
 
 ```python
-from {{ module }} import {{ wrapper }}, Inputs
+from {{ module }} import Inputs, Model
 
-model = {{ wrapper }}.from_env()
+model = Model.from_env()
 ```
 
 On the command line:

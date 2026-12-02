@@ -84,7 +84,7 @@ def test_the_device_is_a_setting_of_its_own(configured, tmp_path):
 
 def test_a_snake_case_flag_segment_is_refused_with_the_kebab_case_spelling(configured):
     run = predict(configured, "--inference-args.leaf_size", "3")
-    assert run.returncode == 4
+    assert run.returncode == 2  # a usage error: the package's flags are declared (MVP-D-055)
     assert "use --inference-args.leaf-size" in run.stderr.decode()
 
 
@@ -119,16 +119,16 @@ def test_the_constructor_reads_no_settings_and_from_env_does(configured):
 
     os.environ["RT_CONF__INFERENCE_ARGS__LEAF_SIZE"] = "not a number"
     try:
-        model = module.RtConf()  # the plain constructor ignores the environment
+        model = module.Model()  # the plain constructor ignores the environment
         assert model.config.inference_args.leaf_size == 30
         with pytest.raises(EnvironmentFailure) as caught:
-            module.RtConf.from_env()
+            module.Model.from_env()
         assert "leaf_size" in str(caught.value)
         os.environ["RT_CONF__INFERENCE_ARGS__LEAF_SIZE"] = "7"
-        assert module.RtConf.from_env().config.inference_args.leaf_size == 7
+        assert module.Model.from_env().config.inference_args.leaf_size == 7
         os.environ["RT_CONF__NOPE"] = "1"
         with pytest.raises(EnvironmentFailure) as caught:
-            module.RtConf.from_env()
+            module.Model.from_env()
         assert "RT_CONF__NOPE" in str(caught.value)
     finally:
         for key in ("RT_CONF__INFERENCE_ARGS__LEAF_SIZE", "RT_CONF__NOPE"):
@@ -137,19 +137,19 @@ def test_the_constructor_reads_no_settings_and_from_env_does(configured):
 
 def test_fields_given_to_the_constructor_are_validated(configured):
     module = configured.load()
-    model = module.RtConf(inference_args={"leaf_size": 9})
+    model = module.Model(inference_args={"leaf_size": 9})
     assert model.config.inference_args.leaf_size == 9
     with pytest.raises(EnvironmentFailure):
-        module.RtConf(inference_args={"leaf_size": 0})
+        module.Model(inference_args={"leaf_size": 0})
     with pytest.raises(EnvironmentFailure):
-        module.RtConf(device="cuda")
+        module.Model(device="cuda")
     with pytest.raises(TypeError):
-        module.RtConf(module.RtConfConfig(), device="cpu")
+        module.Model(module.Config(), device="cpu")
 
 
 def test_the_api_takes_the_generated_classes_only(configured):
     module = configured.load()
-    model = module.RtConf()
+    model = module.Model()
     with pytest.raises(TypeError, match="predict takes Inputs, not dict; use Inputs\\(\\*\\*d\\)"):
         model.predict({"text": "t"})
     with pytest.raises(TypeError, match="predict_batch takes InputsBatch"):
@@ -162,10 +162,10 @@ def test_the_api_takes_the_generated_classes_only(configured):
 
 def test_assignments_to_the_config_are_validated_and_it_has_from_env(configured):
     module = configured.load()
-    config = module.RtConf().config
+    config = module.Model().config
     config.inference_args.leaf_size = 12
     assert config.inference_args.leaf_size == 12
     with pytest.raises(ValidationError):
         config.codec = "msgpack"
-    assert module.RtConfConfig.from_env().inference_args.leaf_size == 30
-    assert module.RtConf(module.RtConfConfig.from_env(device="cpu")).config.device == "cpu"
+    assert module.Config.from_env().inference_args.leaf_size == 30
+    assert module.Model(module.Config.from_env(device="cpu")).config.device == "cpu"

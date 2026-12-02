@@ -21,17 +21,25 @@ sys.path.insert(0, source)
 ## The Python API
 
 ```python
-from knn_model import KnnModel, Inputs, Params
+from knn_model import Inputs, Model, Params
 
-model = KnnModel.from_env()
+model = Model.from_env()
 outputs = model.predict(Inputs(text="hi"), Params(top_k=2))
 print(outputs.echo)
 ```
 
-`from_env` reads the [settings](settings.md); `predict` takes the generated `Inputs` (and `Params`)
-and returns `Outputs`. `predict_batch` takes `InputsBatch` and returns `OutputsBatch`. Every class has
-a docstring with the fields, their types and bounds, and a call example (`help(KnnModel.predict)`).
-An invalid value is an error before the model runs.
+Every generated package has the same names: `Model`, its `Config`, and the IO classes `Inputs`,
+`InputsBatch`, `Params`, `Outputs` and `OutputsBatch`; the package name says which model it is
+(`import knn_model as knn` keeps two models apart). `from_env` reads the [settings](settings.md);
+`predict` takes the generated `Inputs` (and `Params`) and returns `Outputs`. `predict_batch` takes
+`InputsBatch` and returns `OutputsBatch`. Every class has a docstring with the fields, their types
+and bounds, and a call example (`help(Model.predict)`). An invalid value is an error before the
+model runs.
+
+The package's `__init__.py` shows what `Model` does: `__init__` checks the artifacts and calls the
+steps module's `load`, and `predict` calls `preprocess`, the model and `postprocess`; its `cli.py`
+holds the command line, written with `argparse`. Both call `servemi_inference_runtime` by name for
+the parts that are the same in every package.
 
 ## The command line
 
@@ -45,8 +53,9 @@ knn-model 1.0.0
 ...
 ```
 
-The commands are `predict`, `serve --stdio`, `fetch` and `test`; `--help` lists the exit codes
-(0 success, 1 internal error, 2 invalid input, 3 model error, 4 environment error). `predict` writes
+The commands are `predict`, `serve --stdio`, `fetch` and `test`; `--help` lists them and the
+settings flags, which go before or after the command. The exit codes are 0 success, 1 internal
+error, 2 invalid input or usage, 3 model error and 4 environment error. `predict` writes
 one JSON document to standard output; everything the model prints goes to standard error.
 
 ```console

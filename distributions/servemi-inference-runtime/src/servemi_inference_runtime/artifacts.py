@@ -27,7 +27,7 @@ _CHUNK = 1 << 20
 
 
 def load_manifest(package_dir: Path) -> dict[str, Any]:
-    return json.loads((package_dir / "_manifest.json").read_text(encoding="utf-8"))["artifacts"]
+    return json.loads((package_dir / "_artifacts.json").read_text(encoding="utf-8"))["artifacts"]
 
 
 def sha256_of(path: Path) -> str:

@@ -2,8 +2,8 @@
 
 The levels, lowest first, are the defaults, the config files read automatically
 (``/etc/<pkg>/config.yaml``, then ``$XDG_CONFIG_HOME/<pkg>/config.yaml``), the environment
-(``<PREFIX>__…``), the ``--config`` files and the flags. ``<Wrapper>Config(**fields)`` reads none of
-them (R-INT-022); :func:`load_config` and the wrapper's ``from_env`` do.
+(``<PREFIX>__…``), the ``--config`` files and the flags. ``Config(**fields)`` reads none of
+them (R-INT-022); :func:`load_config` and ``Model.from_env`` do.
 """
 
 from __future__ import annotations
