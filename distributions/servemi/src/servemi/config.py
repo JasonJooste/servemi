@@ -113,7 +113,7 @@ class ServemiConfig(BaseSettings):
         json_schema_extra={
             "default_text": "./packages",
             "read_by": ("import", *_PACKAGES),
-        },  # import skips it
+        },  # `import` skips it when it copies the code
     )
     archive_dir: Path = Field(
         default_factory=lambda: user_data_dir() / "archive",
