@@ -335,7 +335,7 @@ def _parse(command: Command, args: list[str], chosen: dict[str, str], prog: str)
             CliApp.run(command.options, cli_args=["--help"], cli_settings_source=source)
         except SystemExit:
             pass
-        sys.stdout.write(help_text())
+        sys.stdout.write(help_text(command.name))
         if command.help_extra is not None:
             sys.stdout.write(command.help_extra(chosen.get("source")))
         return None

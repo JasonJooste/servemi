@@ -226,3 +226,44 @@ def test_an_unknown_importer_env_var_fails_every_command():
     assert (
         "unknown environment variable SERVEMI__IMPORTER__ENTRI (no field `importer.entri`)" in result.stderr
     )
+
+
+FLAGS = {"--specs-dir", "--packages-dir", "--archive-dir", "--cache-dir"}
+READS = {
+    "import": ["import", "python"],
+    "package": ["package", "python"],
+    "package test": ["package", "test"],
+    "import-and-package": ["import-and-package", "python", "python"],
+    "spec validate": ["spec", "validate"],
+}
+LISTED = {
+    "import": {"--specs-dir", "--packages-dir", "--cache-dir", "--import.keep-failed-workspaces"},
+    "package": {"--packages-dir", "--archive-dir", "--cache-dir", "--packaging.keep-failed-runs"},
+    "package test": {"--cache-dir"},
+    "import-and-package": FLAGS | {"--import.keep-failed-workspaces", "--packaging.keep-failed-runs"},
+    "spec validate": set(),
+}
+
+
+@pytest.mark.parametrize("command", READS)
+def test_a_commands_help_lists_only_the_config_it_reads(command, capsys):
+    """MVP-D-063: each config field records the commands that read it, and --help lists those."""
+    assert main([*READS[command], "--help"]) == 0
+    out = capsys.readouterr().out
+    listed = {line.split()[0] for line in out.splitlines() if line.startswith("  --")}
+    from servemi.config import READ_BY
+
+    every = {f"--{path.replace('_', '-')}" for path in READ_BY}
+    assert listed & every == LISTED[command] | {"--log.level", "--log.format"}
+
+
+def test_every_config_field_names_the_commands_that_read_it():
+    from servemi.config import COMMANDS, READ_BY, ServemiConfig, setting_rows
+
+    assert set(READ_BY) == {row[0] for row in setting_rows(ServemiConfig)}
+    assert all(commands and commands <= set(COMMANDS) for commands in READ_BY.values())
+
+
+def test_a_setting_a_command_does_not_read_is_still_accepted(tmp_path, capsys):
+    main(["spec", "validate", str(tmp_path / "spec.yaml"), "--archive-dir", str(tmp_path)])
+    assert "unrecognized" not in capsys.readouterr().err
