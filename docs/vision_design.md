@@ -4,7 +4,7 @@
 Version 0.11  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-12-02
+2026-12-03
 
 > **Status:** Vision baseline. This document is deliberately light: it fixes the general structure, the design principles and the decisions behind them. Field names, file layouts, module names and messages shown here are illustrative; each phase's design document fixes them ([CONTRIBUTING.md](../CONTRIBUTING.md#phase-documents)). Open questions are in the [SRS appendix](vision_requirements.md#appendix-a-open-questions).
 
