@@ -8,6 +8,7 @@ config, unusable hardware).
 """
 
 import argparse
+import sys
 from collections.abc import Sequence
 
 import servemi_inference_runtime as runtime
@@ -28,7 +29,8 @@ HIDDEN = {"--env.reject-unknown"}
 
 def settings_parser(config_dest: str) -> argparse.ArgumentParser:
     """The settings, which go before or after the command: a flag after it wins, and the
-    ``--config`` files before it are read first, then those after it. Unset flags stay out of args."""
+    ``--config`` files before it are read first, then those after it. Unset flags stay out of
+    args."""
     settings = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     title = "settings (also in a config file or as {{ env_prefix }}__<SETTING>)"
     group = settings.add_argument_group(title)
@@ -109,9 +111,9 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = None
+    words = list(sys.argv[1:] if argv is None else argv)
     try:
-        args = parser().parse_args(argv)
-        return run(args)
+        return run(parser().parse_args(words))
     except Exception as error:
-        return cli.fail(error, predict=args is not None and args.command == "predict")
+        # predict writes its error document even for a usage error (MVP-V-012)
+        return cli.fail(error, predict="predict" in words)

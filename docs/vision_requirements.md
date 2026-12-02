@@ -251,7 +251,7 @@ Ownership: Jason Jooste, the sole developer. No SLAs.
 | **Independent packager author** | Writes their own packager on top of the spec, outside ServeMI (D-006). | Strong Python | A complete, documented spec they can load with `servemi-spec` and generate from, without touching ServeMI. |
 | **Repository maintainer** | Runs bulk packaging and publishing. Initially the project author. | Strong Python, moderate ML | Automatable, reproducible packaging and publishing of a huge library of ML models. |
 
-**Model consumers versus everyone else.** Every user class but the model consumer works with ServeMI itself (its commands, config files, importers and packagers) and is expected to know pydantic-settings, which those tools are built on and stay consistent with (D-030). Model consumers only meet the generated packages, and need no such knowledge: a package's command line is plain `argparse`, its Python API plain classes, and its code reads without ServeMI's source (R-FUNC-PKG-002, D-003, D-048).
+**Model consumers versus everyone else.** Every user class that works with ServeMI's commands and config files (model authors, porters, packagers using ServeMI's packagers, ServeMI's own developers) is expected to know pydantic-settings, which those tools are built on and stay consistent with (D-030). Independent packager authors work from `servemi-spec` alone (D-006) and need it only as far as that library's pydantic models go. Model consumers only meet the generated packages, and need no such knowledge: a package's command line is plain `argparse`, its Python API plain classes, and its code reads without ServeMI's source (R-FUNC-PKG-002, D-003, D-048).
 
 ### 2.5 Assumptions and Dependencies
 

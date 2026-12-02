@@ -90,6 +90,15 @@ def test_config_files_before_and_after_the_command_are_all_read_in_order(echo, t
     assert run.returncode == 0, run.stderr  # the later file wins over the earlier one
 
 
+def test_a_usage_error_of_predict_still_writes_the_error_document(echo):
+    import json
+
+    for args in (("predict", "--nope"), ("predict", "--log_level", "debug")):
+        run = echo.cli(*args, stdin='{"inputs": {"text": "ab"}}')
+        assert run.returncode == 2
+        assert json.loads(run.stdout)["error"]["code"] == "invalid_input"
+
+
 def test_unknown_option_exits_2(echo):
     assert echo.cli("predict", "--nope").returncode == 2
     assert echo.cli().returncode == 2
