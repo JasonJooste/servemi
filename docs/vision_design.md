@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.10  
+Version 0.11  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-02
@@ -30,8 +30,8 @@ Personal open-source project
 | Name | Date | Reason For Changes | Version |
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | Baseline. | 0.1 |
-| Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the config source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
-| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; config flags are parsed and listed by ServeMI itself); V-002 (the runtime file also holds the level loader and the scope table). | 0.3 |
+| Jason Jooste | 2026-11-26 | Revised in the MVP phase: D-019 (unreadable annotations are gaps; extraction can be turned off), D-049 (loopback `http://` sources), D-030 (ServeMI's level loader is the settings source), D-012 (keywords pydantic's export needs), V-002 (the YAML runtime file lives in `servemi-spec`); D-059 added (spec version `"0"` during 0.x); V-002 also lets a packager carry its own runtime files; V-006 and D-028 no longer say the pipeline is generated (the MVP makes it a runtime file); D-007, D-036 and D-058 revised (runtime file placement, "not tested" reasons, which doc snippets run); D-015 revised (Pandera with no fallback). | 0.2 |
+| Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-030 (the merge rule departs from `deep_update` in one case: a key, or an empty mapping, below a lower level's value that isn't a mapping fails; a mapping on a variable or flag means its leaves; settings flags are parsed and listed by ServeMI itself); V-002 (the runtime file also holds the level loader and the scope table). | 0.3 |
 | Jason Jooste | 2026-11-27 | Revised in the MVP phase: D-060 (call examples are on the callables). | 0.4 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-005 (generated packages don't depend on numpydantic; MVP-D-049). | 0.5 |
 | Jason Jooste | 2026-11-28 | Revised in the MVP phase: D-003, D-004, D-007, D-008 and the vocabulary, design principle 2, V-006 and the distribution table (a generated package imports one runtime library, `servemi-inference-runtime`; MVP-D-050). | 0.6 |
@@ -39,6 +39,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-01 | Revised in the MVP phase: D-035 (ServeMI's own distributions built from a local source tree add a lock input; MVP-D-053); D-050 (the hosted index and mirror come first in P2). | 0.8 |
 | Jason Jooste | 2026-12-02 | Revised in the MVP phase: design principles 2 and 5, D-003, D-016, D-030, D-048, V-002, V-006, the vocabulary and the spec example (generated packages write out their steps and command line, with the same names in every package; model consumers need no pydantic-settings knowledge; MVP-D-054–056). | 0.9 |
 | Jason Jooste | 2026-12-02 | Added in the MVP phase: design principle 13 and D-062 (the spec defines the runtime's behaviour: one casting rule). Revised: V-003, D-005 and D-047 (numpydantic's round-trip form for tensors, implemented by ServeMI's codec; no numpydantic in generated packages; MVP-D-057). | 0.10 |
+| Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-003, D-019, D-023, D-030, design principles 5 and 7, V-004 and V-006 ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.11 |
 
 ## 1. Introduction
 

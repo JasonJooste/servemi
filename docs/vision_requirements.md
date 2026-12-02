@@ -1,7 +1,7 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.14  
+Version 0.15  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-02
@@ -52,6 +52,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-01 | P2 starts with ServeMI's own Python index and hosted archive mirror (§2.6, OPEN-002 is answered first in P2; D-050). Revised in the MVP phase: R-FUNC-PKG-015 (a lock input for ServeMI's own distributions while they are built from a local source tree; D-035, MVP-D-053). | 0.12 |
 | Jason Jooste | 2026-12-02 | Revised in the MVP phase: R-INT-022, R-INT-026, R-FUNC-INF-010, R-FUNC-PKG-002, R-FUNC-SPEC-011, R-FUNC-CFG-002 and R-FUNC-IMP-010 (a package's flags don't index list elements) and the vocabulary (every package exposes the same names, `Model`, `Config`, `Inputs`…; the package wrapper is a plain class whose steps are written out in the package, and the command line is `argparse` in the package; the model-card pointer is on the wrapper only; D-048, MVP-D-054–056); §2.4 (model consumers need no pydantic-settings knowledge, everyone else does). | 0.13 |
 | Jason Jooste | 2026-12-02 | Added in the MVP phase: CON-10 and R-FUNC-SPEC-023 (the spec defines the runtime's behaviour: one `io.casting` rule, strict IO classes; D-062). Revised: R-INT-023 and the vocabulary (the wire format's values copy the libraries' JSON forms, and the Python API has no wire form; D-047, MVP-D-057). | 0.14 |
+| Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-CFG-002, R-FUNC-CFG-008, R-FUNC-IMP-009 and the vocabulary ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.15 |
 
 ## 1. Introduction
 
