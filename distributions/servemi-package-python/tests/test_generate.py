@@ -192,7 +192,9 @@ def test_the_runtime_library_is_the_only_requirement_the_io_adds(workspaces, gen
 def test_schema_has_one_attribute_per_field(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"))
     text = (package_dir(out, "knn-model") / "_schema.py").read_text()
-    assert re.search(r"Annotated\[\s*np\.ndarray,\s*WireTensor\(", text)
+    assert re.search(r"features: Annotated\[\s*np\.ndarray,\s*Tensor\(", text)  # inline, no alias
+    assert 'casting="safe"' in text and "WireTensor" not in text
+    assert "from __future__" not in text or "class Neighbour" in text
     assert "NDArray" not in text and "numpydantic" not in text
     assert "class Neighbour(_Closed):" in text
     assert "top_k: Annotated[int, Field(ge=1)] = 3" in text
@@ -301,7 +303,7 @@ def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces,
 
 
 def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, generate):
-    """``WireTensor`` checks the rank, so a zero-dimension tensor needs no special annotation."""
+    """``Tensor`` checks the rank, so a zero-dimension tensor needs no special annotation."""
     _, _, out = generate(workspaces("table-model"))
     (schema,) = out.rglob("_schema.py")
     assert "np.ndarray" in schema.read_text()

@@ -181,12 +181,12 @@ environment: {python: ">=3.12"}
 examples:
   - request:
       inputs:
-        left: {dtype: float32, shape: [3], data: [1, 2, 3]}
-        right: {dtype: float32, shape: [3], data: [4, 5, 6]}
+        left: {type: numpy, dtype: float32, shape: [3], value: [1, 2, 3]}
+        right: {type: numpy, dtype: float32, shape: [3], value: [4, 5, 6]}
       parameters: {factor: 2.0}
     response:
       outputs:
-        predictions: {dtype: float32, shape: [3], data: [10, 14, 18]}
+        predictions: {type: numpy, dtype: float32, shape: [3], value: [10, 14, 18]}
 """
 
 SKLEARN = """
@@ -236,6 +236,7 @@ metadata: {name: scaler, version: 1.0.0, description: Adds., authors: [{name: Ad
 environment: {python: ">=3.12"}
 io:
   batched: true
+  casting: safe
   inputs:
     left: {kind: tensor, dtype: float32, shape: [3]}
     right: {kind: tensor, dtype: float32, shape: [3]}
@@ -244,12 +245,12 @@ io:
 examples:
   - request:
       inputs:
-        left: {dtype: float32, shape: [3], data: [1, 2, 3]}
-        right: {dtype: float32, shape: [3], data: [4, 5, 6]}
+        left: {type: numpy, dtype: float32, shape: [3], value: [1, 2, 3]}
+        right: {type: numpy, dtype: float32, shape: [3], value: [4, 5, 6]}
       parameters: {}
     response:
       outputs:
-        predictions: {dtype: float32, shape: [3], data: [5, 7, 9]}
+        predictions: {type: numpy, dtype: float32, shape: [3], value: [5, 7, 9]}
 """
 
 

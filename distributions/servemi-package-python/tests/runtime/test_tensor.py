@@ -9,8 +9,18 @@ def request(x, bias, factor=2):
     return json.dumps({"inputs": {"x": x, "bias": bias}, "parameters": {"factor": factor}})
 
 
+def nested(shape, data):
+    """Flat row-major ``data`` nested as ``shape`` says (the wire form's ``value``)."""
+    if not shape:
+        return data[0] if isinstance(data, list) and len(data) == 1 else data
+    if len(shape) == 1 or not isinstance(data, list):
+        return data
+    step = len(data) // shape[0] if shape[0] else 0
+    return [nested(shape[1:], data[i * step : (i + 1) * step]) for i in range(shape[0])]
+
+
 def tensor(shape, data, dtype="float32"):
-    return {"dtype": dtype, "shape": shape, "data": data}
+    return {"type": "numpy", "dtype": dtype, "shape": shape, "value": nested(shape, data)}
 
 
 def test_predict(tensor):
@@ -18,12 +28,14 @@ def test_predict(tensor):
     run = tensor.cli("predict", stdin=body)
     assert run.returncode == 0, run.stderr.decode()
     assert json.loads(run.stdout) == {
-        "outputs": {"y": {"dtype": "float32", "shape": [2, 2], "data": [2.5, 4.25, 6.5, 8.25]}}
+        "outputs": {
+            "y": {"type": "numpy", "dtype": "float32", "shape": [2, 2], "value": [[2.5, 4.25], [6.5, 8.25]]}
+        }
     }
 
 
 def tensor_value(shape, data, dtype="float32"):
-    return {"dtype": dtype, "shape": shape, "data": data}
+    return {"type": "numpy", "dtype": dtype, "shape": shape, "value": nested(shape, data)}
 
 
 def errors(run):
@@ -49,10 +61,10 @@ def test_wrong_rank_dtype_and_data_length(tensor):
         "inputs.x.dtype": "expected float32, got 'float64'"
     }
     assert errors(tensor.cli("predict", stdin=request(tensor_value([1, 2], [0, 0, 0]), bias))) == {
-        "inputs.x.data": "expected 2 values for shape [1, 2], got 3"
+        "inputs.x.value[0]": "expected 2 items, as shape says, got 3"
     }
     assert errors(tensor.cli("predict", stdin=request(tensor_value([1, 2], [0, "a"]), bias))) == {
-        "inputs.x.data[1]": 'expected a number, "NaN", "Infinity" or "-Infinity"'
+        "inputs.x.value[0][1]": 'expected a number, "NaN", "Infinity" or "-Infinity"'
     }
 
 
@@ -60,7 +72,7 @@ def test_non_finite_numbers_are_text_in_both_directions(tensor):
     body = request(tensor_value([1, 2], ["NaN", "Infinity"]), tensor_value([2], [0, 0]))
     run = tensor.cli("predict", stdin=body)
     assert run.returncode == 0, run.stderr.decode()
-    assert json.loads(run.stdout)["outputs"]["y"]["data"] == ["NaN", "Infinity"]
+    assert json.loads(run.stdout)["outputs"]["y"]["value"] == [["NaN", "Infinity"]]
 
 
 def test_bare_nan_is_refused(tensor):
@@ -145,9 +157,77 @@ def test_a_number_is_a_zero_dimension_tensor():
     """A model that returns one number for a scalar output (a numpy float, say) is accepted."""
     import numpy as np
 
-    from servemi_inference_runtime.wire_tensor import WireTensor
+    from servemi_inference_runtime import Tensor
 
-    scalar = WireTensor("float64", ())
+    scalar = Tensor("float64", ())
     assert scalar.validate(np.float64(2.5)).shape == ()
     assert scalar.validate(3).tolist() == 3.0
-    assert WireTensor("float64", (2,)).validate([1.0, 2.0]).shape == (2,)
+    assert Tensor("float64", (2,)).validate([1.0, 2.0]).shape == (2,)
+    assert Tensor("float64", (), casting="exact").validate(np.float64(2.5)).shape == ()
+
+
+def test_safe_casting_widens_and_refuses_what_loses_precision():
+    import numpy as np
+    import pytest
+    from pydantic_core import PydanticCustomError
+
+    from servemi_inference_runtime import Tensor
+
+    tensor = Tensor("float64", (2,))
+    assert tensor.validate(np.array([1, 2], dtype=np.int32)).dtype == np.float64
+    assert tensor.validate([1.5, 2.5]).dtype == np.float64
+    with pytest.raises(PydanticCustomError, match="can't be cast safely"):
+        Tensor("float32", (2,)).validate(np.array([1.0, 2.0]))  # float64 to float32 loses precision
+    with pytest.raises(PydanticCustomError, match="expected an array"):
+        tensor.validate("12")
+
+
+def test_exact_casting_takes_only_arrays_of_the_declared_dtype():
+    import numpy as np
+    import pytest
+    from pydantic_core import PydanticCustomError
+
+    from servemi_inference_runtime import Tensor
+
+    tensor = Tensor("float32", (2,), casting="exact")
+    array = np.array([1, 2], dtype=np.float32)
+    assert tensor.validate(array) is array
+    with pytest.raises(PydanticCustomError, match="io.casting is exact"):
+        tensor.validate(np.array([1, 2], dtype=np.int8))
+    with pytest.raises(PydanticCustomError, match="io.casting is exact"):
+        tensor.validate([1.0, 2.0])
+
+
+def test_the_json_form_is_numpydantics_round_trip_form():
+    import json
+    from typing import Annotated
+
+    import numpy as np
+    from pydantic import BaseModel
+
+    from servemi_inference_runtime import Dim, Tensor
+
+    class M(BaseModel):
+        x: Annotated[np.ndarray, Tensor("float32", (Dim("n", 1, 3), 2))]
+
+    text = '{"x": {"type": "numpy", "dtype": "float32", "shape": [2, 2], "value": [[1, 2], [3, "NaN"]]}}'
+    m = M.model_validate_json(text)
+    assert m.x.shape == (2, 2) and np.isnan(m.x[1, 1])
+    assert isinstance(m.model_dump()["x"], np.ndarray)  # the Python form is the array itself
+    dumped = json.loads(M(x=np.ones((1, 2), dtype=np.float32)).model_dump_json())
+    assert dumped == {"x": {"type": "numpy", "dtype": "float32", "shape": [1, 2], "value": [[1.0, 1.0]]}}
+    for bad in (
+        '{"x": {"type": "numpy", "dtype": "float32", "shape": [1, 2], "value": [1, 2]}}',
+        '{"x": {"dtype": "float32", "shape": [1, 2], "value": [[1, 2]]}}',
+        '{"x": {"type": "numpy", "dtype": "float32", "shape": [1, 2], "data": [1, 2]}}',
+    ):
+        import pytest
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            M.model_validate_json(bad)
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        M(x={"type": "numpy", "dtype": "float32", "shape": [1, 2], "value": [[1, 2]]})  # not in Python

@@ -40,7 +40,7 @@ BASE: dict[str, Any] = {
     "artifacts": {},
     "model": {"code": {"dir": "code", "entry": None, "steps": "_servemi_steps"}, "inference_args": {}},
     "$defs": {},
-    "io": {"batched": False, "inputs": {}, "parameters": {}, "outputs": {}},
+    "io": {"batched": False, "casting": "safe", "inputs": {}, "parameters": {}, "outputs": {}},
     "examples": [],
 }
 
@@ -220,6 +220,7 @@ def postprocess(raw):
 ECHO_SPEC: dict[str, Any] = {
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {"times": {"type": "integer", "minimum": 1, "default": 1}},
         "outputs": {
@@ -275,6 +276,7 @@ def tensor_spec(batched: bool) -> dict[str, Any]:
     return {
         "io": {
             "batched": batched,
+            "casting": "safe",
             "inputs": {
                 "x": {
                     "kind": "tensor",
@@ -302,13 +304,25 @@ def tensor_spec(batched: bool) -> dict[str, Any]:
                 "name": "points",
                 "request": {
                     "inputs": {
-                        "x": {"dtype": "float32", "shape": [2, 2], "data": [1, 2, 3, 4]},
-                        "bias": {"dtype": "float32", "shape": [2], "data": [0.5, 0.25]},
+                        "x": {
+                            "type": "numpy",
+                            "dtype": "float32",
+                            "shape": [2, 2],
+                            "value": [[1, 2], [3, 4]],
+                        },
+                        "bias": {"type": "numpy", "dtype": "float32", "shape": [2], "value": [0.5, 0.25]},
                     },
                     "parameters": {"factor": 2},
                 },
                 "response": {
-                    "outputs": {"y": {"dtype": "float32", "shape": [2, 2], "data": [2.5, 4.25, 6.5, 8.25]}}
+                    "outputs": {
+                        "y": {
+                            "type": "numpy",
+                            "dtype": "float32",
+                            "shape": [2, 2],
+                            "value": [[2.5, 4.25], [6.5, 8.25]],
+                        }
+                    }
                 },
                 "tolerance": {"atol": 0.0001, "rtol": 0.0001},
             }
@@ -331,12 +345,16 @@ def tensor_request(points, bias=(0.5, 0.25), factor=2):
     import json
 
     rows = len(points)
-    flat = [v for row in points for v in row]
     return json.dumps(
         {
             "inputs": {
-                "x": {"dtype": "float32", "shape": [rows, 2], "data": flat},
-                "bias": {"dtype": "float32", "shape": [2], "data": list(bias)},
+                "x": {
+                    "type": "numpy",
+                    "dtype": "float32",
+                    "shape": [rows, 2],
+                    "value": [list(r) for r in points],
+                },
+                "bias": {"type": "numpy", "dtype": "float32", "shape": [2], "value": list(bias)},
             },
             "parameters": {"factor": factor},
         }
@@ -365,6 +383,7 @@ def table_spec(batched: bool) -> dict[str, Any]:
     return {
         "io": {
             "batched": batched,
+            "casting": "safe",
             "inputs": {
                 "customers": {
                     "kind": "table",
@@ -457,6 +476,7 @@ def postprocess(raw):
 ARTIFACT_SPEC: dict[str, Any] = {
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {},
         "outputs": {"answer": python_field({"type": "string"})},
@@ -572,6 +592,7 @@ CONFIG_SPEC: dict[str, Any] = {
     },
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {},
         "outputs": {"answer": python_field({"type": "string"})},

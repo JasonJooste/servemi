@@ -65,6 +65,7 @@ $defs:
     additionalProperties: false
 io:
   batched: false
+  casting: safe
   inputs:
     text:
       kind: python

@@ -31,6 +31,7 @@ def postprocess(raw):
 SPEC = {
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"blob": python_field({"type": "string", "contentEncoding": "base64"})},
         "parameters": {},
         "outputs": {

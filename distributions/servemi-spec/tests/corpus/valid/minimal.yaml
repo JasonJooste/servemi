@@ -29,6 +29,7 @@ model:
 $defs: {}
 io:
   batched: false
+  casting: safe
   inputs:
     x:
       kind: python

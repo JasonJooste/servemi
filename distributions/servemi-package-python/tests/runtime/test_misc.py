@@ -45,6 +45,7 @@ def test_a_mismatch_prints_expected_actual_and_a_suggested_snippet(build):
     spec = {
         "io": {
             "batched": False,
+            "casting": "safe",
             "inputs": {"text": {"kind": "python", "schema": {"type": "string"}}},
             "parameters": {"times": {"type": "integer", "default": 1}},
             "outputs": {
@@ -147,6 +148,7 @@ def test_a_pickle_naming_a_user_class_by_its_original_module_loads(build, tmp_pa
         spec={
             "io": {
                 "batched": False,
+                "casting": "safe",
                 "inputs": {"x": {"kind": "python", "schema": {"type": "integer"}}},
                 "parameters": {},
                 "outputs": {"y": {"kind": "python", "schema": {"type": "integer"}}},

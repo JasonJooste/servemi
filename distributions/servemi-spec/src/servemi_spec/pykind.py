@@ -26,6 +26,7 @@ Loc = tuple[str | int, ...]
 
 __all__ = [
     "ALLOWED_KEYWORDS",
+    "NonFiniteText",
     "SchemaProblem",
     "annotation_source",
     "check_defs",
@@ -406,6 +407,10 @@ def annotation_source(schema: Mapping[str, Any], *, _top: bool = True) -> str:
     base, constraints = _base(schema)
     if not _top and "description" in schema:
         constraints["description"] = schema["description"]
+    if base == "float":  # JSON reads "NaN", "Infinity" and "-Infinity" (NonFiniteText)
+        if constraints:
+            return f"Annotated[float, {_field_call(constraints)}, NonFiniteText()]"
+        return "Annotated[float, NonFiniteText()]"
     if constraints:
         return f"Annotated[{base}, {_field_call(constraints)}]"
     return base
@@ -452,7 +457,9 @@ def _base(schema: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
         ):
             if source in schema:
                 constraints[target] = schema[source]
-        return ("int" if schema_type == "integer" else "float"), constraints
+        if schema_type == "integer":
+            return "int", constraints
+        return "float", constraints
     if schema_type == "boolean":
         return "bool", constraints
     if schema_type == "null":
@@ -537,3 +544,29 @@ def strip_titles(schema: Any) -> Any:
         else:
             result[key] = strip_titles(value)
     return result
+
+
+class NonFiniteText:
+    """Metadata of every python-kind ``float``: in JSON it also reads the texts ``"NaN"``,
+    ``"Infinity"`` and ``"-Infinity"``, the wire format's non-finite floats (MVP-V-012), so a model
+    whose IO is strict (MVP-D-057) still reads them; in Python it is a plain ``float``. It sits after
+    any ``Field`` constraints, which then apply to the float itself."""
+
+    _TEXT = {"NaN": float("nan"), "Infinity": float("inf"), "-Infinity": float("-inf")}
+
+    def __get_pydantic_core_schema__(self, source: Any, handler: Any) -> Any:
+        from pydantic_core import PydanticCustomError, core_schema
+
+        inner = handler(source)
+
+        def from_text(value: Any) -> Any:
+            if isinstance(value, str):
+                if value in self._TEXT:
+                    return self._TEXT[value]
+                raise PydanticCustomError("float_type", "Input should be a valid number")
+            return value
+
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.no_info_before_validator_function(from_text, inner),
+            python_schema=inner,
+        )

@@ -19,12 +19,12 @@ environment: {python: ">=3.12,<3.13"}
 examples:
   - request:
       inputs:
-        left: {dtype: float32, shape: [3], data: [1, 2, 3]}
-        right: {dtype: float32, shape: [3], data: [4, 5, 6]}
+        left: {type: numpy, dtype: float32, shape: [3], value: [1, 2, 3]}
+        right: {type: numpy, dtype: float32, shape: [3], value: [4, 5, 6]}
       parameters: {factor: 2.0}
     response:
       outputs:
-        predictions: {dtype: float32, shape: [3], data: [10, 14, 18]}
+        predictions: {type: numpy, dtype: float32, shape: [3], value: [10, 14, 18]}
 """
 
 SKLEARN = """

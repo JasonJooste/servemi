@@ -8,8 +8,6 @@ fd 1 is the frame channel; everything else that writes to stdout (the model's ``
 stderr, and the session ends when its parent does (R-REL-004).
 """
 
-from __future__ import annotations
-
 import ctypes
 import os
 import signal

@@ -1,9 +1,10 @@
 """The computed parts of the generated ``_schema.py`` (MVP-V-008, MVP-D-015).
 
 Everything that is computed is computed here; the template only loops. A field of the spec becomes
-one attribute of an IO model: a tensor or a table is a numpy or pandas type wrapped with ServeMI's
-wire adapter (``WireTensor``, ``WireTable``), a python-kind field is the pydantic annotation of its
-JSON Schema (:mod:`servemi_spec.pykind`).
+one attribute of an IO model, its annotation written inline: a tensor or a table is a numpy or
+pandas type with ServeMI's check of it (``Tensor``, ``Table``, carrying the spec's ``io.casting``), a
+python-kind field is the pydantic annotation of its JSON Schema (:mod:`servemi_spec.pykind`). The
+JSON forms are the runtime's codec's, not the IO classes' (MVP-D-057).
 """
 
 from __future__ import annotations
@@ -31,7 +32,6 @@ def pascal_case(name: str) -> str:
 @dataclass(frozen=True)
 class SchemaContext:
     defs: str  # the source of the records
-    aliases: list[str]  # module-level aliases of the tensor and table types, in order
     inputs: list[str]
     inputs_batch: list[str]
     parameters: list[str]
@@ -67,37 +67,36 @@ def _dim(dim: Any) -> Any:
     return str(dim)
 
 
-def _tensor(field: TensorField, batch: bool) -> Any:
-    """``Annotated[np.ndarray, WireTensor(...)]``: ``WireTensor`` holds the dtype, shape and checks."""
+def _tensor(field: TensorField, batch: bool, casting: str) -> Any:
+    """``Annotated[np.ndarray, Tensor(...)]``: ``Tensor`` holds the dtype, shape, casting and checks."""
     dims = fmt.Bracketed("", tuple(_dim(d) for d in field.shape), "(", ")", one_tuple=len(field.shape) == 1)
-    arguments: list[Any] = [lit(field.dtype), dims, f"batch={batch}"]
+    arguments: list[Any] = [lit(field.dtype), dims, f"batch={batch}", f"casting={lit(casting)}"]
     if field.description:
         arguments.append(f"description={lit(field.description)}")
-    return fmt.subscript("Annotated", "np.ndarray", fmt.call("WireTensor", *arguments))
+    return fmt.subscript("Annotated", "np.ndarray", fmt.call("Tensor", *arguments))
 
 
-def _table(field: TableField, batch: bool) -> Any:
+def _table(field: TableField, batch: bool, casting: str) -> Any:
     columns = {
         name: {k: v for k, v in column.model_dump().items() if v is not None}
         for name, column in field.columns.items()
     }
-    arguments: list[Any] = [fmt.literal(columns), f"batch={batch}"]
+    arguments: list[Any] = [fmt.literal(columns), f"batch={batch}", f"casting={lit(casting)}"]
     if field.description:
         arguments.append(f"description={lit(field.description)}")
-    return fmt.subscript("Annotated", "pd.DataFrame", fmt.call("WireTable", *arguments))
+    return fmt.subscript("Annotated", "pd.DataFrame", fmt.call("Table", *arguments))
 
 
-def _io_attributes(model: str, fields: dict[str, Any], batch: bool, aliases: list[str]) -> list[str]:
+def _io_attributes(fields: dict[str, Any], batch: bool, casting: str) -> list[str]:
     lines = []
     for name, field in fields.items():
         if isinstance(field, (TensorField, TableField)):
-            alias = f"_{model}{pascal_case(name)}"
-            if isinstance(field, TensorField):
-                node = _tensor(field, batch)
-            else:
-                node = _table(field, batch)
-            aliases.append(fmt.layout(f"{alias} = ", node, 0))
-            lines.append(_attribute(name, alias, {}))
+            node = (
+                _tensor(field, batch, casting)
+                if isinstance(field, TensorField)
+                else _table(field, batch, casting)
+            )
+            lines.append(_node_attribute(name, node))
         else:
             assert isinstance(field, PythonField)
             schema = dict(field.schema_)
@@ -111,6 +110,13 @@ def _io_attributes(model: str, fields: dict[str, Any], batch: bool, aliases: lis
     return lines
 
 
+def _node_attribute(name: str, node: Any) -> str:
+    """A tensor or table attribute, its annotation inline and laid out as ``ruff format`` would."""
+    if keyword.iskeyword(name) or name.startswith("_") or name in pykind._SHADOWING:
+        return fmt.layout(f"{name}_: ", node, 1, suffix=f" = Field(alias={lit(name)})")
+    return fmt.layout(f"{name}: ", node, 1)
+
+
 def _python_attribute(name: str, schema: dict[str, Any]) -> str:
     arguments = {k: schema[k] for k in ("default", "description") if k in schema}
     return _attribute(name, pykind.annotation_source(schema), arguments)
@@ -121,13 +127,16 @@ _BYTES = 'Annotated[bytes, WithJsonSchema({"type": "string", "contentEncoding": 
 _PYDANTIC = ("AwareDatetime", "BaseModel", "ConfigDict", "Field", "WithJsonSchema")
 
 
-def _imports(body: str, tensor: bool, table: bool, wire_bytes: bool = False) -> list[str]:
+def _imports(
+    body: str, tensor: bool, table: bool, wire_bytes: bool = False, records: bool = False
+) -> list[str]:
     """The import block: only what the generated text uses (``ruff check`` flags the rest)."""
 
     def used(name: str) -> bool:
         return re.search(rf"\b{name}\b", body.replace(_BYTES, "Base64Bytes")) is not None
 
-    lines = ["from __future__ import annotations", ""]
+    # records may refer to each other in any order, and to themselves
+    lines = ["from __future__ import annotations", ""] if records else []
     standard = []
     if used("datetime") and re.search(r"\bdatetime\.", body):
         standard.append("import datetime")
@@ -146,10 +155,12 @@ def _imports(body: str, tensor: bool, table: bool, wire_bytes: bool = False) -> 
     runtime = []
     if wire_bytes:
         runtime.append("Base64Bytes")
+    if used("NonFiniteText"):
+        runtime.append("NonFiniteText")
     if tensor:
-        runtime += ["Dim", "WireTensor"] if used("Dim") else ["WireTensor"]
+        runtime += ["Dim", "Tensor"] if used("Dim") else ["Tensor"]
     if table:
-        runtime.append("WireTable")
+        runtime.append("Table")
     if runtime:  # sorted the way ruff's isort does: classes (CamelCase) by name
         third.append(f"from servemi_inference_runtime import {', '.join(sorted(runtime))}")
     lines += _sort_third_party(third) + [""]
@@ -167,15 +178,15 @@ def _sort_third_party(lines: list[str]) -> list[str]:
 
 def schema_context(spec: Spec) -> SchemaContext:
     fields = [*spec.io.inputs.values(), *spec.io.outputs.values()]
-    aliases: list[str] = []
-    inputs = _io_attributes("Inputs", spec.io.inputs, False, aliases)
-    inputs_batch = _io_attributes("InputsBatch", spec.io.inputs, True, aliases)
-    outputs = _io_attributes("Outputs", spec.io.outputs, False, aliases)
-    outputs_batch = _io_attributes("OutputsBatch", spec.io.outputs, True, aliases)
+    casting = spec.io.casting
+    inputs = _io_attributes(spec.io.inputs, False, casting)
+    inputs_batch = _io_attributes(spec.io.inputs, True, casting)
+    outputs = _io_attributes(spec.io.outputs, False, casting)
+    outputs_batch = _io_attributes(spec.io.outputs, True, casting)
     defs = pykind.defs_source(spec.defs, base="_Closed") if spec.defs else ""
     parameters = [_python_attribute(n, s) for n, s in spec.io.parameters.items()]
     body = "\n".join(
-        [defs, *aliases, *inputs, *inputs_batch, *parameters, *outputs, *outputs_batch]
+        [defs, *inputs, *inputs_batch, *parameters, *outputs, *outputs_batch]
         + [f"{n}: Path" for n in spec.artifacts]
         + [_python_attribute(n, s) for n, s in spec.model.inference_args.items()]
         + ["Field Literal BaseModel ConfigDict"]  # the fixed part of the template
@@ -195,10 +206,9 @@ def schema_context(spec: Spec) -> SchemaContext:
         outputs = [wired(x) for x in outputs]
         outputs_batch = [wired(x) for x in outputs_batch]
     return SchemaContext(
-        imports=_imports(body, tensor, table, wire_bytes),
+        imports=_imports(body, tensor, table, wire_bytes, records=bool(spec.defs)),
         docs=dict(io_docs(spec)),
         defs=defs,
-        aliases=aliases,
         inputs=inputs,
         inputs_batch=inputs_batch,
         parameters=parameters,

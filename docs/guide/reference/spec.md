@@ -13,7 +13,7 @@ edited spec fails its integrity check).
 | `artifacts` | the files the model needs: where they come from and their checksums |
 | `model` | the code directory, the entry class, the steps module, the inference arguments |
 | `$defs` | the records (JSON Schema objects) the python-kind fields refer to |
-| `io` | `batched`, and the `inputs`, `parameters` and `outputs` |
+| `io` | `batched`, `casting`, and the `inputs`, `parameters` and `outputs` |
 | `examples` | requests, the responses expected and the tolerance of the comparison |
 | `integrity` | the checksums of the spec and of the code, written by ServeMI |
 
@@ -54,6 +54,7 @@ model:
 $defs: {}
 io:
   batched: false
+  casting: safe
   inputs:
     x:
       kind: python
@@ -88,7 +89,12 @@ Every input and output has a `kind`:
   `str`, `datetime`, `date`), `nullable`, optional `minimum`, `maximum` or `enum`.
 
 `parameters` are values that apply to a whole call and differ from call to call; one without a `default` must be given in every call. `batched` says
-whether the model takes whole batches (`true`) or one item at a time.
+whether the model takes whole batches (`true`) or one item at a time. `casting` says what the package
+does with a value that isn't exactly the declared form, for inputs and outputs: `safe` (the default)
+turns a list into an array and casts an array or a table column to the declared dtype where numpy
+calls it safe (`int16` to `float32` is, `float64` to `float32` isn't); `exact` casts nothing, so a
+tensor must be a numpy array of the declared dtype. Python values are never converted (`"1"` is not
+an integer).
 
 ## Checking and exporting
 

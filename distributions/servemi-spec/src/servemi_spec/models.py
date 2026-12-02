@@ -571,6 +571,7 @@ IOFieldDispatch = Annotated[IOField, WrapValidator(_by_kind)]
 
 class IO(_Model):
     batched: StrictBool
+    casting: Literal["safe", "exact"]
     inputs: dict[Name, IOFieldDispatch]
     parameters: dict[Name, dict[str, Any]]
     outputs: dict[Name, IOFieldDispatch]

@@ -29,6 +29,8 @@ PRELUDE = textwrap.dedent(
 
     from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, WithJsonSchema
 
+    from servemi_spec.pykind import NonFiniteText
+
 
     class _Closed(BaseModel):
         model_config = ConfigDict(extra="forbid", protected_namespaces=())

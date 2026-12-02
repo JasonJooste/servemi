@@ -37,6 +37,7 @@ def field_defaults() -> list[tuple[Assignment, str]]:
         default(("environment", "devices"), ["cpu"], "the only device class in the MVP"),
         default(("environment", "system", "apt"), [], "no system dependencies"),
         default(("environment", "system", "conda"), [], "no conda dependencies"),
+        default(("io", "casting"), "safe", "values are cast only where numpy calls it safe"),
     ]
 
 

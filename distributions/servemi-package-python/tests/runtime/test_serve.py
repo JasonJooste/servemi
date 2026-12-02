@@ -114,13 +114,18 @@ def test_four_sessions_run_concurrently_and_each_returns_its_own_results(echo, t
             else:
                 body = {
                     "inputs": {
-                        "x": {"dtype": "float32", "shape": [1, 2], "data": [index, round_]},
-                        "bias": {"dtype": "float32", "shape": [2], "data": [0, 0]},
+                        "x": {
+                            "type": "numpy",
+                            "dtype": "float32",
+                            "shape": [1, 2],
+                            "value": [[index, round_]],
+                        },
+                        "bias": {"type": "numpy", "dtype": "float32", "shape": [2], "value": [0, 0]},
                     },
                     "parameters": {"factor": 1},
                 }
                 s.send("predict", json.dumps(body))
-                results[index, round_] = s.recv()[1]["outputs"]["y"]["data"]
+                results[index, round_] = s.recv()[1]["outputs"]["y"]["value"][0]
 
     threads = [threading.Thread(target=work, args=(i, s)) for i, s in enumerate(sessions)]
     for t in threads:
@@ -174,6 +179,7 @@ def test_a_model_that_logs_a_lot_to_stderr_does_not_block(build, session):
     spec = {
         "io": {
             "batched": False,
+            "casting": "safe",
             "inputs": {"text": {"kind": "python", "schema": {"type": "string"}}},
             "parameters": {},
             "outputs": {"echo": {"kind": "python", "schema": {"type": "string"}}},

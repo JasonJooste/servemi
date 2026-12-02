@@ -156,12 +156,15 @@ def observe(value: Any, root: Path) -> Fact:
         return Unreadable(
             f"{name}: reading a {suffix} example needs a table library; state the field in a config file"
         )
-    if isinstance(value, dict) and set(value) == {"dtype", "shape", "data"}:
+    if (
+        isinstance(value, dict)
+        and set(value) == {"type", "dtype", "shape", "value"}
+        and value["type"] == "numpy"
+    ):
         try:
             return TensorFact(
                 str(value["dtype"]), tuple(int(n) for n in value["shape"]), "an inline example value"
             )
         except (TypeError, ValueError):
             return Unreadable("an inline tensor with a shape that isn't a list of integers")
-    return PythonFact(value, "an inline example value")
     return PythonFact(value, "an inline example value")

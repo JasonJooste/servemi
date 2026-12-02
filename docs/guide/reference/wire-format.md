@@ -1,8 +1,12 @@
 # The wire format
 
-Every interface of a generated package speaks one format, version `"1"`: the command line
-(`predict --input-json`), serve sessions, the Python API's JSON form and the REST server. A request
-and its response are JSON documents. This page uses the spec below.
+Every text interface of a generated package speaks one format, version `"1"`: the command line
+(`predict --input-json`), serve sessions, the examples `test` reads and the REST server. A request
+and its response are JSON documents. The Python API doesn't use it: its classes take and return
+numpy arrays, pandas data frames and Python values. The forms copy the libraries' own JSON as a
+reference, written by ServeMI's codec so they don't change with library versions: numpydantic's
+round-trip form for tensors, Pandera's records for tables, pydantic's JSON for the rest. This page
+uses the spec below.
 
 ```{.yaml .spec}
 servemi_spec: "0"
@@ -36,6 +40,7 @@ model:
 $defs: {}
 io:
   batched: false
+  casting: safe
   inputs:
     features:
       kind: tensor
@@ -63,12 +68,12 @@ examples:
   - name: first
     request:
       inputs:
-        features: {dtype: float32, shape: [1, 2], data: [1.0, 2.0]}
+        features: {type: numpy, dtype: float32, shape: [1, 2], value: [[1.0, 2.0]]}
         label: a
       parameters: {}
     response:
       outputs:
-        scores: {dtype: float32, shape: [1], data: [0.5]}
+        scores: {type: numpy, dtype: float32, shape: [1], value: [0.5]}
         note: ok
     tolerance: {atol: 0.001, rtol: 0.001}
 ```
@@ -76,14 +81,14 @@ examples:
 ## One item
 
 A request has `inputs` and `parameters` (and may state `wire_format`). A tensor is
-`{"dtype", "shape", "data"}` with `data` the elements in row-major order; a python-kind value is its
-JSON value.
+`{"type": "numpy", "dtype", "shape", "value"}` with `value` nested as `shape` says (a single number
+when the shape is empty); a python-kind value is its JSON value.
 
 ```{.json .wire-request}
 {
   "wire_format": "1",
   "inputs": {
-    "features": {"dtype": "float32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]},
+    "features": {"type": "numpy", "dtype": "float32", "shape": [2, 2], "value": [[1.0, 2.0], [3.0, 4.0]]},
     "label": "a"
   },
   "parameters": {"top_k": 2}
@@ -95,7 +100,7 @@ The response has the `outputs`:
 ```{.json .wire-response}
 {
   "outputs": {
-    "scores": {"dtype": "float32", "shape": [2], "data": [0.25, 0.75]},
+    "scores": {"type": "numpy", "dtype": "float32", "shape": [2], "value": [0.25, 0.75]},
     "note": "ok"
   }
 }
@@ -109,7 +114,7 @@ first. A python-kind field is a list with one value per item.
 ```{.json .wire-batch-request}
 {
   "inputs": {
-    "features": {"dtype": "float32", "shape": [2, 1, 2], "data": [1.0, 2.0, 3.0, 4.0]},
+    "features": {"type": "numpy", "dtype": "float32", "shape": [2, 1, 2], "value": [[[1.0, 2.0]], [[3.0, 4.0]]]},
     "label": ["a", "b"]
   },
   "parameters": {"top_k": 2}
@@ -119,7 +124,7 @@ first. A python-kind field is a list with one value per item.
 ```{.json .wire-batch-response}
 {
   "outputs": {
-    "scores": {"dtype": "float32", "shape": [2, 1], "data": [0.25, 0.75]},
+    "scores": {"type": "numpy", "dtype": "float32", "shape": [2, 1], "value": [[0.25], [0.75]]},
     "note": ["ok", "ok"]
   }
 }

@@ -131,7 +131,7 @@ def _section(title: str, entries: list[list[str]], none: str = "None.") -> list[
 def _batch_value(field: Any, value: Any) -> Any:
     """One item's wire value as a batch of one."""
     if isinstance(field, TensorField) and isinstance(value, dict) and "shape" in value:
-        return {**value, "shape": [1, *value["shape"]]}
+        return {**value, "shape": [1, *value["shape"]], "value": [value.get("value")]}
     return [value]
 
 
@@ -175,8 +175,13 @@ def _call_lines(spec: Spec, module: str, batch: bool) -> list[str]:
     else:
         lines.append(f">>> {request} = {model}.model_validate_json({literal})")
     if spec.io.parameters:
-        arguments = ", ".join(f"{k}={v!r}" for k, v in parameters.items())
-        lines.append(f">>> outputs = model.{method}({request}, Params({arguments}))")
+        if all(isinstance(v, (str, int, float, bool)) or v is None for v in parameters.values()):
+            arguments = ", ".join(f"{k}={v!r}" for k, v in parameters.items())
+            lines.append(f">>> outputs = model.{method}({request}, Params({arguments}))")
+        else:  # a record or a list: its JSON form, since the classes take no dicts (MVP-D-057)
+            params = json.dumps(parameters, ensure_ascii=False, separators=(", ", ": "))
+            lines.append(f">>> params = Params.model_validate_json({params!r})")
+            lines.append(f">>> outputs = model.{method}({request}, params)")
     else:
         lines.append(f">>> outputs = model.{method}({request})")
     lines += [">>> sorted(outputs.model_dump())", repr(sorted(spec.io.outputs))]

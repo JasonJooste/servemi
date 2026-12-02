@@ -93,3 +93,34 @@ def test_the_python_api_takes_data_frames(table):
     frame["updated"] = pd.to_datetime(frame["updated"], utc=True)
     outputs = model.predict(module.Inputs(customers=frame))
     assert outputs.result["double"].tolist() == [10.0]
+
+
+def test_a_single_item_is_one_row_and_wire_rows_are_refused_in_python(table):
+    import pandas as pd
+    import pytest
+    from pydantic import ValidationError
+
+    module = table.load()
+    frame = pd.DataFrame([customer(age=5)] * 2)
+    frame["seen"] = pd.to_datetime(frame["seen"]).dt.date
+    frame["updated"] = pd.to_datetime(frame["updated"], utc=True)
+    with pytest.raises(ValidationError, match="expected one row, got 2"):
+        module.Inputs(customers=frame)
+    with pytest.raises(ValidationError, match="expected a pandas DataFrame"):
+        module.Inputs(customers=customer())  # the row object is the wire form, not a Python value
+
+
+def test_casting_of_table_columns():
+    import pandas as pd
+    import pytest
+    from pydantic_core import PydanticCustomError
+
+    from servemi_inference_runtime import Table
+
+    columns = {"x": {"type": "float", "nullable": False}}
+    ints = pd.DataFrame({"x": [1, 2]})
+    assert Table(columns, batch=True).validate(ints)["x"].dtype == "float64"  # safe: int to float
+    with pytest.raises(PydanticCustomError, match="io.casting is exact"):
+        Table(columns, batch=True, casting="exact").validate(ints)
+    floats = pd.DataFrame({"x": [1.0, 2.0]})
+    assert Table(columns, batch=True, casting="exact").validate(floats)["x"].tolist() == [1.0, 2.0]
