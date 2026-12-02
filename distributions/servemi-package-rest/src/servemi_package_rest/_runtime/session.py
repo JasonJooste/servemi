@@ -7,8 +7,6 @@ reads the process's stderr on a thread into a log, and turns the end of its stdo
 error of that request and not a hang (R-REL-001).
 """
 
-from __future__ import annotations
-
 import json
 import logging
 import subprocess

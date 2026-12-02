@@ -205,6 +205,22 @@ def test_an_empty_batch_is_refused_for_every_kind(echo, tensor):
     assert run.returncode == 2
     assert "at least 1" in json.loads(run.stdout)["error"]["message"]
     run = tensor.cli(
-        "predict", "--batch", stdin='{"inputs": {"x": {"dtype": "float32", "shape": [0, 1, 2], "data": []}}}'
+        "predict",
+        "--batch",
+        stdin='{"inputs": {"x": {"type": "numpy", "dtype": "float32", "shape": [0, 1, 2], "value": []}}}',
     )
     assert run.returncode == 2
+
+
+def test_python_kind_values_are_strict_in_python_and_in_json(echo):
+    import json
+
+    import pytest
+    from pydantic import ValidationError
+
+    module = echo.load()
+    with pytest.raises(ValidationError):
+        module.Params(times="3")  # no conversion from text (MVP-D-057)
+    assert module.Params(times=3).times == 3
+    run = echo.cli("predict", stdin='{"inputs": {"text": "ab"}, "parameters": {"times": "3"}}')
+    assert run.returncode == 2 and json.loads(run.stdout)["error"]["code"] == "invalid_input"

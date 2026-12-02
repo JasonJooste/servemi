@@ -5,8 +5,6 @@ ones R-INT-021 documents. A non-finite float is written as the text ``"NaN"``, `
 ``"-Infinity"``, so the documents stay valid JSON.
 """
 
-from __future__ import annotations
-
 import json
 import math
 import re
@@ -142,25 +140,33 @@ def safe_name(text: str) -> bool:
 
 
 class WireBytes:
-    """``bytes`` on the wire are standard base64 with padding (RFC 4648 §4, R-FUNC-SPEC-018)."""
+    """``bytes``: in Python only ``bytes``; in JSON standard base64 with padding (RFC 4648 §4,
+    R-FUNC-SPEC-018), read and written by the JSON codec's rule."""
 
     def __get_pydantic_core_schema__(self, source: Any, handler: Any) -> Any:
         from pydantic_core import core_schema
 
-        return core_schema.no_info_plain_validator_function(
-            self.validate,
-            serialization=core_schema.plain_serializer_function_ser_schema(self.encode, when_used="always"),
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.no_info_plain_validator_function(self.from_json),
+            python_schema=core_schema.no_info_plain_validator_function(self.validate),
+            serialization=core_schema.plain_serializer_function_ser_schema(self.encode, when_used="json"),
         )
 
     @staticmethod
     def validate(value: Any) -> bytes:
+        from pydantic_core import PydanticCustomError
+
+        if not isinstance(value, bytes):
+            raise PydanticCustomError("bytes_type", f"expected bytes, got {type(value).__name__}")
+        return value
+
+    @staticmethod
+    def from_json(value: Any) -> bytes:
         import base64
         import binascii
 
         from pydantic_core import PydanticCustomError
 
-        if isinstance(value, (bytes, bytearray)):
-            return bytes(value)
         if not isinstance(value, str):
             raise PydanticCustomError("wire_bytes", "expected base64 text")
         try:

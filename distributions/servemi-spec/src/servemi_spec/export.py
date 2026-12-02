@@ -4,13 +4,14 @@ The export describes exactly the wire documents of MVP-V-012, in both forms, so 
 OpenAPI document, the generated pydantic models and this export agree. It is built from the spec
 directly, not through pydantic.
 
-What JSON Schema can't say is left to the runtime: a tensor's ``data`` having as many items as its
-``shape`` holds (:func:`check_tensor_value`), and every input of a batch having the same batch size.
+A tensor is numpydantic 2.0.1's round-trip form, ``{"type": "numpy", "dtype", "shape", "value"}``
+with ``value`` nested as ``shape`` says (MVP-D-057). What JSON Schema can't say is left to the
+runtime: ``value`` nesting exactly as the ``shape`` it states (:func:`check_tensor_value`), and every
+input of a batch having the same batch size.
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -52,6 +53,21 @@ def _dimension_schema(dim: Any) -> dict[str, Any]:
     return {"type": "integer", "minimum": dim.min, "maximum": dim.max}
 
 
+def _value_schema(dtype: str, dims: list[Any]) -> dict[str, Any]:
+    """``value``: nested arrays, one level per dimension (``None`` is the batch's), around the elements."""
+    schema = _element_schema(dtype)
+    for dim in reversed(dims):
+        level: dict[str, Any] = {"type": "array", "items": schema}
+        if isinstance(dim, int):
+            level["minItems"] = level["maxItems"] = dim
+        elif dim is None:
+            level["minItems"] = 1
+        else:
+            level["minItems"], level["maxItems"] = dim.min, dim.max
+        schema = level
+    return schema
+
+
 def _tensor_schema(field: TensorField, *, batch: bool) -> dict[str, Any]:
     dims = [_dimension_schema(dim) for dim in field.shape]
     if batch:
@@ -68,11 +84,12 @@ def _tensor_schema(field: TensorField, *, batch: bool) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
+            "type": {"const": "numpy", "type": "string"},
             "dtype": {"const": field.dtype, "type": "string"},
             "shape": shape,
-            "data": {"type": "array", "items": _element_schema(field.dtype)},
+            "value": _value_schema(field.dtype, ([None] if batch else []) + list(field.shape)),
         },
-        "required": ["dtype", "shape", "data"],
+        "required": ["type", "dtype", "shape", "value"],
         "additionalProperties": False,
     }
 
@@ -132,15 +149,23 @@ def check_tensor_value(value: Any, field: TensorField) -> list[str]:
     """Problems of a tensor value that its JSON Schema can't express."""
     if not isinstance(value, Mapping):
         return []
-    shape, data = value.get("shape"), value.get("data")
-    if not isinstance(shape, list) or not isinstance(data, list):
+    shape = value.get("shape")
+    if not isinstance(shape, list) or "value" not in value:
         return []
     if not all(isinstance(n, int) and not isinstance(n, bool) for n in shape):
         return []
-    expected = math.prod(shape)
-    if len(data) != expected:
-        return [f"data has {len(data)} items but shape {shape} holds {expected}"]
-    return []
+    return _nesting(value["value"], shape, "value")
+
+
+def _nesting(value: Any, shape: list[int], where: str) -> list[str]:
+    """Problems where ``value`` doesn't nest as ``shape`` says."""
+    if not shape:
+        return [f"{where} is a list but shape says one element"] if isinstance(value, list) else []
+    if not isinstance(value, list):
+        return [f"{where} is not a list of {shape[0]} items, as shape says"]
+    if len(value) != shape[0]:
+        return [f"{where} has {len(value)} items but shape says {shape[0]}"]
+    return [problem for i, item in enumerate(value) for problem in _nesting(item, shape[1:], f"{where}[{i}]")]
 
 
 def _with_description(schema: dict[str, Any], description: str | None) -> dict[str, Any]:

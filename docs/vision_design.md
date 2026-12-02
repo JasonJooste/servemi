@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.9  
+Version 0.10  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-02
@@ -38,6 +38,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-01 | Added in the MVP phase, for P2: D-061 (IO groups are kept outside the spec). | 0.7 |
 | Jason Jooste | 2026-12-01 | Revised in the MVP phase: D-035 (ServeMI's own distributions built from a local source tree add a lock input; MVP-D-053); D-050 (the hosted index and mirror come first in P2). | 0.8 |
 | Jason Jooste | 2026-12-02 | Revised in the MVP phase: design principles 2 and 5, D-003, D-016, D-030, D-048, V-002, V-006, the vocabulary and the spec example (generated packages write out their steps and command line, with the same names in every package; model consumers need no pydantic-settings knowledge; MVP-D-054–056). | 0.9 |
+| Jason Jooste | 2026-12-02 | Added in the MVP phase: design principle 13 and D-062 (the spec defines the runtime's behaviour: one casting rule). Revised: V-003, D-005 and D-047 (numpydantic's round-trip form for tensors, implemented by ServeMI's codec; no numpydantic in generated packages; MVP-D-057). | 0.10 |
 
 ## 1. Introduction
 
@@ -118,6 +119,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 10. **Opinionated over configurable.** Fixed contracts (one canonical IO definition, the model's `__init__(artifact_paths, inference_args)`, the steps module's `load`, `preprocess` and `postprocess`, one environment per spec, separate calls for single items and batches) beat options. This is not a general-purpose packaging tool (D-014, D-016, D-017, D-019, D-028).
 11. **A small, fixed first-party set.** No plugin interface; independent tools build on the spec library instead (D-006).
 12. **Prototyping over performance.** Clarity and coverage come first (CON-3).
+13. **The spec defines the runtime's behaviour.** A package accepts nothing beyond the exact form its spec declares unless the spec says so: what is cast is the spec's `io.casting` (`safe` by default, or `exact`), and the generated IO classes are otherwise strict, so no flexibility of a library's creeps through unstated (CON-10, D-062).
 
 ## 3. Design Views
 
@@ -228,7 +230,7 @@ deb: {release: noble, arch: amd64, install_root: /opt/resnet50-imagenet-cu124}
 integrity: {package_config: "<sha256>"}
 ```
 
-- **More information:** ServeMI's pydantic models are the only definition of the spec schema; one model per IO kind (D-011). Python-kind types, parameters, inference args and named record types are stored as a restricted JSON Schema subset, in the form pydantic's `model_json_schema()` exports, with records in `$defs`. ServeMI's own mapping turns them into exact annotations in the generated `_schema.py`, and the generated models' exported schema must equal the stored one (D-012). Every field may carry a `description`, which reaches the docstrings, JSON Schema and OpenAPI (R-FUNC-SPEC-020). JSON wire forms: a tensor is `{"dtype", "shape", "data"}` with `data` flattened row-major; a table is a list of row objects (D-015).
+- **More information:** ServeMI's pydantic models are the only definition of the spec schema; one model per IO kind (D-011). Python-kind types, parameters, inference args and named record types are stored as a restricted JSON Schema subset, in the form pydantic's `model_json_schema()` exports, with records in `$defs`. ServeMI's own mapping turns them into exact annotations in the generated `_schema.py`, and the generated models' exported schema must equal the stored one (D-012). Every field may carry a `description`, which reaches the docstrings, JSON Schema and OpenAPI (R-FUNC-SPEC-020). JSON wire forms copy the libraries' own, implemented by ServeMI's codec: a tensor is numpydantic's round-trip form `{"type": "numpy", "dtype", "shape", "value"}` with `value` nested; a table is a list of row objects, Pandera's records (D-015, D-047; *revised in the MVP phase, MVP-D-057: a tensor was `{"dtype", "shape", "data"}` with `data` flat*).
 
 ### V-004 Logical abstractions
 - **Viewpoint:** Logical
@@ -390,7 +392,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-005 pydantic, numpydantic and Pandera for the spec and IO schema
 - **Options:** pydantic with numpydantic and Pandera; attrs + cattrs; msgspec; JSON Schema as the primary source.
-- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for reading a model's tensor annotations (a generated package doesn't depend on it, MVP-D-049), `WireTensor` for tensors in generated code and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a requirement of the runtime (MVP-D-050).
+- **Outcome:** pydantic (CON-4) for the spec and the python kind, numpydantic for reading a model's tensor annotations (a generated package doesn't depend on it, MVP-D-049), ServeMI's own `Tensor` check for tensors in generated code (numpydantic neither casts dtypes nor has a zero-dimension shape; *revised in the MVP phase, MVP-D-057*) and Pandera for tables (D-015): their JSON Schema (also the stored form of python-kind types, D-012), familiarity, and tensor shape and table column support. The pydantic models stay the definition of the spec schema itself. Pandera is a requirement of the runtime (MVP-D-050).
 
 #### D-006 No plugin interface; independent packagers work from the spec
 - **Context:** A public plugin contract is a stability promise one developer has to keep (CON-5), and separate distributions need to be found from the MVP on.
@@ -648,7 +650,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-047 Our own canonical wire format, JSON first, behind a codec interface
 - **Options:** (a) our own minimal format; (b) Open Inference Protocol V2; (c) our envelope with OIP-shaped tensors; (d) our format plus an OIP adapter. Naming: *codec* for the encoding and *transport* for how bytes travel, or one *transport layer* for both.
-- **Outcome:** (a). One `{inputs, parameters}` → `{outputs}` format, in a single-item and a batch form (D-014), shared by the CLI, serve sessions and REST, with OpenAPI derived from the generated models. An OIP adapter can be added later without touching it. Binary codecs (msgpack/CBOR, safetensors, Arrow) can follow without touching model code. Codecs and transports are separate layers: a **codec** encodes values to bytes, and a **transport** moves the bytes (stdio frames, HTTP, the CLI's stdin and files). A shared-memory transport for tensors (D-046) would be a new transport, sending references in place of data, with the codecs unchanged. Only codecs are swappable in the MVP; there is no transport interface until a second transport is built.
+- **Outcome:** (a). One `{inputs, parameters}` → `{outputs}` format, in a single-item and a batch form (D-014), shared by the CLI, serve sessions and REST, with OpenAPI derived from the generated models. *Revised in the MVP phase (MVP-D-057):* the values inside it copy the libraries' JSON forms as a reference (numpydantic's round-trip tensors, Pandera's records, pydantic's JSON), implemented by ServeMI's own codec so that the format doesn't vary with the library versions in a model's environment; the codec is the only part that knows the wire format, and the package's Python API holds in-memory values only. An OIP adapter can be added later without touching it. Binary codecs (msgpack/CBOR, safetensors, Arrow) can follow without touching model code. Codecs and transports are separate layers: a **codec** encodes values to bytes, and a **transport** moves the bytes (stdio frames, HTTP, the CLI's stdin and files). A shared-memory transport for tensors (D-046) would be a new transport, sending references in place of data, with the codecs unchanged. Only codecs are swappable in the MVP; there is no transport interface until a second transport is built.
 
 #### D-048 The generated package wrapper and its config class
 - **Context:** A generated package needs one caller-facing API that resolves configuration and artifacts and loads the model, sharing its code path with the CLI. It is written at packaging time, because configuration and artifact locations depend on the package config (env prefix, package name, mirror URLs), which can differ between packages of one spec.
@@ -656,6 +658,12 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Outcome:** a **package wrapper** named after `metadata.name` (`knn-model-v2` → `KnnModelV2`; the name rules guarantee a valid identifier), the one model class a generated package exposes, next to its config class and the IO classes. Its constructor resolves runtime config, verifies the artifacts, builds `artifact_paths`, fills `device` and calls the steps module's `load`. Its only prediction methods are (a): `predict(inputs: Inputs, parameters: Params | None = None) -> Outputs` for one item and `predict_batch` with the batch forms; `Inputs`, `Params` and `Outputs` are re-exported from the package. The CLI, serve sessions and REST decode requests into the same classes and call the same methods, so no separate request method is needed. `fetch` is a classmethod (construction fails while artifacts are missing) and `test` an instance method. `KnnModelV2(**fields)` reads no settings files or settings env vars but resolves platform locations (XDG, `HOME`) as usual, e.g. for the default `artifacts_dir`, since loading its weights is part of building a model. `from_env(**fields)` reads the precedence levels first, as the CLI does: "environment" in the pydantic-settings sense of everything ambient, config files included, which its docstring says. Every public name carries a docstring generated from the spec (R-INT-026). The config class (`KnnModelV2Config`) is a plain pydantic model with `validate_assignment` and the same public `from_env`, and may be passed as `config=`. Request parameter defaults come only from the spec; there are no deployment-level ones.
 - **Revisit:** if library users ask for keyword calls; (c) is the next step, with a rule that no input and parameter share a name.
   - **Revised in the MVP phase (MVP-D-054, MVP-D-056):** the names are the same in every package: the package wrapper is `Model` and its config class `Config`, beside `Inputs`, `Params`, `Outputs` and the batch forms, and the module name says which model it is (`import knn_model_v2 as knn`). A half-named API (`KnnModelV2` beside a generic `Inputs`) was inconsistent; all names carrying the model's (`KnnModelV2Inputs`) were rejected as long and repetitive, and IO classes nested on the wrapper (`KnnModelV2.Inputs`) as uncommon Python. `Model` is a plain class, not a subclass of a runtime base class: its constructor and `predict` write out their steps and call the runtime by name.
+
+#### D-062 The spec defines the runtime's behaviour: one casting rule, strict IO classes
+- **Context:** Reviewing the generated package (2026-12-02) showed a package accepting more than its spec declared: tensors cast by a rule no spec mentioned, and python-kind values converted by pydantic's lax mode (`"1"` for an `int`). A spec that is the single source of truth (principle 1) should also say how strict the package is. A first plan to make up for numpydantic's gaps put a series of pre-validation steps into the generated code and the spec, which was rejected (MVP-D-057).
+- **Options:** (a) document the libraries' behaviour as the format's; (b) one spec field for the whole IO, `io.casting: safe | exact`, with strict classes otherwise; (c) a casting field per tensor and table; (d) (b) plus per-field overrides.
+- **Outcome:** (b). Nothing a package accepts beyond the exact declared form is left unstated (principle 13, CON-10). `safe`, the default, casts tensors and table columns where numpy calls it safe and accepts lists for arrays; `exact` casts nothing. The IO classes are strict for python-kind values under both rules. Casting happens in the IO classes' own check at the boundary, not in the steps module (D-029 unchanged), and the rule is visible on each generated field. Most models keep `safe`; one that needs `exact` writes its callers' values exactly.
+- **Revisit:** if a model needs different rules for different fields; then (d), which breaks no spec.
 
 ### Artifacts and repositories
 

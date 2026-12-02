@@ -5,8 +5,6 @@ The importer writes this file into the model's ``code/`` as ``_servemi_steps.py`
 ``CONFIG`` line below with what the spec and the signature say. Nothing else is specific to a model.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 

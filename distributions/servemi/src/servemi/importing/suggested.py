@@ -46,7 +46,7 @@ ORDER: dict[tuple[str, ...], list[str]] = {
     ("environment",): ["name", "python", "dependencies", "index", "devices", "system"],
     ("model",): ["code", "inference_args"],
     ("model", "code"): ["dir", "entry", "steps"],
-    ("io",): ["batched", "inputs", "parameters", "outputs"],
+    ("io",): ["batched", "casting", "inputs", "parameters", "outputs"],
 }
 
 _COMMENTED = {"default", "user default", "extracted", "env", "suggested"}

@@ -55,7 +55,9 @@ def test_export_rejects_what_the_wire_format_forbids(corpus_data):
     validator = Draft202012Validator(export_json_schema(spec, form="single")["request"])
     good = {
         "wire_format": "1",
-        "inputs": {"features": {"dtype": "float32", "shape": [2, 4], "data": [0.0] * 8}},
+        "inputs": {
+            "features": {"type": "numpy", "dtype": "float32", "shape": [2, 4], "value": [[0.0] * 4] * 2}
+        },
         "parameters": {"top_k": 2},
     }
     assert not list(validator.iter_errors(good))
@@ -67,7 +69,9 @@ def test_export_rejects_what_the_wire_format_forbids(corpus_data):
         "wrong dtype": lambda d: d["inputs"]["features"].update(dtype="float64"),
         "wrong fixed dim": lambda d: d["inputs"]["features"].update(shape=[2, 3]),
         "dim above max": lambda d: d["inputs"]["features"].update(shape=[9, 4]),
-        "string data": lambda d: d["inputs"]["features"].update(data=["a"] * 8),
+        "string data": lambda d: d["inputs"]["features"].update(value=[["a"] * 4] * 2),
+        "flat value": lambda d: d["inputs"]["features"].update(value=[0.0] * 8),
+        "no type": lambda d: d["inputs"]["features"].pop("type"),
         "parameter out of range": lambda d: d["parameters"].update(top_k=0),
         "unknown parameter": lambda d: d["parameters"].update(k=1),
     }.items():
@@ -81,9 +85,22 @@ def test_batch_form_adds_the_batch_dimension_and_a_list(corpus_data):
 
     spec = validate_spec_data(corpus_data("knn-model"))
     request = Draft202012Validator(export_json_schema(spec, form="batch")["request"])
-    batch = {"inputs": {"features": {"dtype": "float32", "shape": [3, 2, 4], "data": [0.0] * 24}}}
+    batch = {
+        "inputs": {
+            "features": {
+                "type": "numpy",
+                "dtype": "float32",
+                "shape": [3, 2, 4],
+                "value": [[[0.0] * 4] * 2] * 3,
+            }
+        }
+    }
     assert not list(request.iter_errors(batch))
-    single_shape = {"inputs": {"features": {"dtype": "float32", "shape": [2, 4], "data": [0.0] * 8}}}
+    single_shape = {
+        "inputs": {
+            "features": {"type": "numpy", "dtype": "float32", "shape": [2, 4], "value": [[0.0] * 4] * 2}
+        }
+    }
     assert list(request.iter_errors(single_shape))
     response = Draft202012Validator(export_json_schema(spec, form="batch")["response"])
     assert not list(

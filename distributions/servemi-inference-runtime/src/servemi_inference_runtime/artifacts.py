@@ -4,8 +4,6 @@ Every artifact is checked against its sha256 each time the model is built (R-SEC
 downloads what is missing, trying ``artifact_sources`` first and then the manifest's sources.
 """
 
-from __future__ import annotations
-
 import hashlib
 import ipaddress
 import json

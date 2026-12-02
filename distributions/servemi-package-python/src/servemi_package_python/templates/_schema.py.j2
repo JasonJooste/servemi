@@ -21,10 +21,13 @@ __all__ = [
 
 
 class _Closed(BaseModel):
-    """Every model is closed: an unknown key is an error (R-FUNC-SPEC-015)."""
+    """Every IO model is closed (an unknown key is an error, R-FUNC-SPEC-015) and strict: a value is
+    taken as it is, with no conversion pydantic would otherwise make ("1" for 1); tensors and tables
+    are cast only as ``io.casting`` says (MVP-D-057)."""
 
     model_config = ConfigDict(
         extra="forbid",
+        strict=True,
         populate_by_name=True,
         arbitrary_types_allowed=True,
         protected_namespaces=(),
@@ -32,15 +35,14 @@ class _Closed(BaseModel):
     )
 
 
+class _Arguments(BaseModel):
+    """What the model's ``load`` receives, built from the config, which has already checked it."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, protected_namespaces=())
+
+
 {% if ctx.defs %}
 {{ ctx.defs }}
-
-
-{% endif %}
-{% for alias in ctx.aliases %}
-{{ alias }}
-{% endfor %}
-{% if ctx.aliases %}
 
 
 {% endif %}
@@ -99,7 +101,7 @@ class OutputsBatch(_Closed):
 {% endfor %}
 
 
-class ArtifactPaths(_Closed):
+class ArtifactPaths(_Arguments):
     """Where each artifact is on disk: a file, a group's directory or the bundled file."""
 
 {% for line in ctx.paths %}
@@ -109,7 +111,7 @@ class ArtifactPaths(_Closed):
 {% endfor %}
 
 
-class InferenceArgs(_Closed):
+class InferenceArgs(_Arguments):
     """The inference arguments the model's ``load`` receives."""
 
 {% for line in ctx.inference_args %}

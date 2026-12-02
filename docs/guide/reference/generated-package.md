@@ -33,8 +33,12 @@ Every generated package has the same names: `Model`, its `Config`, and the IO cl
 (`import knn_model as knn` keeps two models apart). `from_env` reads the [settings](settings.md);
 `predict` takes the generated `Inputs` (and `Params`) and returns `Outputs`. `predict_batch` takes
 `InputsBatch` and returns `OutputsBatch`. Every class has a docstring with the fields, their types
-and bounds; `Model`, `predict` and `predict_batch` also have a call example (`help(Model.predict)`). An invalid value is an error before the
-model runs.
+and bounds; `Model`, `predict` and `predict_batch` also have a call example (`help(Model.predict)`). The classes
+hold Python values: a tensor is a numpy array, a table a pandas data frame (one row for a single
+item), the rest plain Python values, checked strictly; the spec's `io.casting` says what is cast
+(see [the spec](spec.md)). `Inputs.model_validate_json(text)` reads the
+[wire format](wire-format.md), and `outputs.model_dump_json()` writes it. An invalid value is an
+error before the model runs.
 
 The package's `__init__.py` shows what `Model` does: `__init__` checks the artifacts and calls the
 steps module's `load`, and `predict` calls `preprocess`, the model and `postprocess`; its `cli.py`

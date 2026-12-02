@@ -6,8 +6,6 @@ never reaches the model (R-FUNC-INF-004); a valid one goes to the session as it 
 session's answer goes back as it came. Requests are handled one at a time (R-FUNC-PKG-009).
 """
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import json

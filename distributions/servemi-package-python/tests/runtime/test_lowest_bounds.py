@@ -103,7 +103,10 @@ def test_a_python_model_runs_at_the_lowest_bounds(echo, at_lowest):
 
 def test_a_tensor_model_runs_at_the_lowest_bounds(tensor, at_lowest):
     def value(shape, data):
-        return {"dtype": "float32", "shape": shape, "data": data}
+        nested = (
+            [data[i : i + shape[-1]] for i in range(0, len(data), shape[-1])] if len(shape) == 2 else data
+        )
+        return {"type": "numpy", "dtype": "float32", "shape": shape, "value": nested}
 
     body = {
         "inputs": {"x": value([2, 2], [1, 2, 3, 4]), "bias": value([2], [0.5, 0.25])},
@@ -111,7 +114,7 @@ def test_a_tensor_model_runs_at_the_lowest_bounds(tensor, at_lowest):
     }
     run = at_lowest(tensor)("predict", stdin=json.dumps(body))
     assert run.returncode == 0, run.stderr.decode()
-    assert json.loads(run.stdout)["outputs"]["y"]["data"] == [2.5, 4.25, 6.5, 8.25]
+    assert json.loads(run.stdout)["outputs"]["y"]["value"] == [[2.5, 4.25], [6.5, 8.25]]
 
 
 def test_a_table_model_runs_at_the_lowest_bounds(table, at_lowest):

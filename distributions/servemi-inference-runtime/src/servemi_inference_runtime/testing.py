@@ -4,8 +4,6 @@
 and the observed output schema (as a ``# suggested`` snippet) under a failing one.
 """
 
-from __future__ import annotations
-
 import json
 import math
 from collections.abc import Callable, Mapping
@@ -13,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import codec_json
 from .wire import WireError, dumps, loads
 
 __all__ = ["ExampleResult", "TestReport", "compare", "load_examples", "run_examples"]
@@ -44,7 +43,7 @@ def _read_file(path: Path) -> Any:
         import numpy as np
 
         array = np.load(path, allow_pickle=False)
-        return {"dtype": str(array.dtype), "shape": list(array.shape), "data": array.ravel().tolist()}
+        return codec_json.tensor_to_json(array)
     if suffix == ".json":
         return loads(path.read_text(encoding="utf-8"))
     if suffix == ".csv":
@@ -60,7 +59,7 @@ def _read_file(path: Path) -> Any:
 
         tensors = load_file(str(path))
         array = next(iter(tensors.values()))
-        return {"dtype": str(array.dtype), "shape": list(array.shape), "data": array.ravel().tolist()}
+        return codec_json.tensor_to_json(array)
     raise ValueError(f"{path.name}: unsupported example file type")
 
 
@@ -134,7 +133,7 @@ def _observed_schema(outputs: Mapping[str, Any]) -> list[str]:
     lines = ["  # suggested: the outputs as observed", "  # io:", "  #   outputs:"]
     for name, value in outputs.items():
         lines.append(f"  #     {name}:")
-        if isinstance(value, Mapping) and set(value) == {"dtype", "shape", "data"}:
+        if isinstance(value, Mapping) and set(value) == {"type", "dtype", "shape", "value"}:
             lines += [
                 "  #       kind: tensor",
                 f"  #       dtype: {value['dtype']}",

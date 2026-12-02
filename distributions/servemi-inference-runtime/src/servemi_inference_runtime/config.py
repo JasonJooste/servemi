@@ -6,8 +6,6 @@ The levels, lowest first, are the defaults, the config files read automatically
 them (R-INT-022); :func:`load_config` and ``Model.from_env`` do.
 """
 
-from __future__ import annotations
-
 import logging
 import os
 import types
@@ -161,7 +159,7 @@ class PackageSettings(BaseSettings):
         raise ValueError(f"unknown device class '{value}' (expected cpu)")
 
     @model_validator(mode="after")
-    def _default_artifacts_dir(self) -> PackageSettings:
+    def _default_artifacts_dir(self) -> Self:
         if self.artifacts_dir == Path():
             object.__setattr__(self, "artifacts_dir", default_artifacts_dir(self.package, self.version))
         return self
