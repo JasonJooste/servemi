@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress (features 1 to 36, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime`, `mvp-package-clarity`, `mvp-codec`, `mvp-config-names`, `mvp-package-prefix`, `mvp-command-names`, `mvp-help-config` and `mvp-venv-detect`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
+> **Status:** in progress (features 1 to 37, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime`, `mvp-package-clarity`, `mvp-codec`, `mvp-config-names`, `mvp-package-prefix`, `mvp-command-names`, `mvp-help-config`, `mvp-venv-detect` and `mvp-suggested-templates`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -1184,8 +1184,8 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Implements:** R-FUNC-SPEC-020, R-FUNC-IMP-005
 - **Context:** a field with no description had no `description` key in the spec, so nothing showed what was missing, while every other optional entry (`citation`, `index`, `response`) is written as an explicit `null`.
 - **Options:** (a) leave the key out; (b) write `description: null` on every input and output; (c) also list the missing descriptions in the suggested config; (d) warn at import.
-- **Outcome:** (b) and (d). Import's late defaults write `description: null` on each input and output (tensor, table and python kind) that has none, and the report logs the usual `default:` line (R-FUNC-IMP-005) and a warning, `io.outputs.predictions: no description (set io.outputs.predictions.description)`. The models still accept a spec without the key, so hand-written specs and earlier specs stay valid; parameters, inference args and table columns are not covered. (c), and a short comment on every spec entry, are P3 (R-FUNC-IMP-028, R-FUNC-SPEC-021).
-- **Revisit:** with R-FUNC-IMP-028 and R-FUNC-SPEC-021.
+- **Outcome:** (b) and (d). Import's late defaults write `description: null` on each input and output (tensor, table and python kind) that has none, and the report logs the usual `default:` line (R-FUNC-IMP-005) and a warning, `io.outputs.predictions: no description (set io.outputs.predictions.description)`. The models still accept a spec without the key, so hand-written specs and earlier specs stay valid; parameters, inference args and table columns are not covered. (c), and a short comment on every spec entry, are P3 (R-FUNC-SPEC-021); the suggested config's template entries (R-FUNC-IMP-028, MVP-D-065) show where a description goes.
+- **Revisit:** with R-FUNC-SPEC-021.
 
 ### Versioning
 
@@ -1323,6 +1323,14 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Outcome:** (b). The first of `<model dir>/.venv` and `<model dir>/venv` that holds a `pyvenv.cfg` is used: import logs "using the virtual environment at …; set importer.venv to choose another" and writes the path into the suggested config as an extracted `importer.venv`, so a re-import reads the same one. Everything else is MVP-D-046: read files only, never run, suggestions only. A named `importer.venv` wins and is never second-guessed. The active environment stays in P3: it would make an import's result depend on the shell it runs from, against the vision's rule that behaviour doesn't depend on the environment.
 - **Rejected:** (a) a flag to type for every model.
 - **Revisit:** with the active environment, in P3.
+
+#### MVP-D-065 The suggested config shows the whole structure: template entries
+- **Implements:** R-FUNC-IMP-028, R-FUNC-IMP-007
+- **Context:** the suggested config showed values but not structure: an empty `parameters: {}`, `tags: []` or a `null` citation gave no hint of what fills it, and the long form of a short field (`shape`) wasn't visible at all.
+- **Options:** (a) rewrite every value into its long form (noisy for fixed sizes, changes the files people diff, leaves empty collections blank); (b) values stay as they are, and each empty collection or unset field gets one commented template entry with every key; (c) (b) and a JSON Schema header line, so an editor completes and checks the file; (d) a separate `config-reference.yaml` (the structure isn't where one edits).
+- **Outcome:** (b) in the MVP, (c) in P3 (R-FUNC-IMP-030). Where a collection is empty or a field or key is unset, one commented line follows, marked `# template`, with every key and `<placeholders>`: `tags: [<tag>]`, `artifacts: {<name>: {source: <url>, sha256: <sha256>, size: <bytes>}}`, `parameters: {<name>: {type: <type>, default: <default>}}` and so on; `inputs` and `outputs` always have one line per kind (`python`, `tensor`, `table`), and a `shape` has its long form `[{name: <name>, min: <min>, max: <max>}]` beside it. MVP-D-047's rule holds: the `#` is in column 0 and each line can be uncommented on its own (replacing the line it stands for). A template left as it is fails the spec's own checks where the field has a format (`<name>` is no kebab name, `<tag>` no tag), but a free-text field (`citation`) accepts a placeholder as its text. The templates are a table in `servemi.importing.suggested`; the package config's suggested file has none yet.
+- **Rejected:** (a) and (d), as in the options.
+- **Revisit:** the package config's templates, and the JSON Schema line, in P3.
 
 ## 5. Appendixes
 

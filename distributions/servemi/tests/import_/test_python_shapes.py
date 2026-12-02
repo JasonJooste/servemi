@@ -857,3 +857,45 @@ def test_a_directory_without_a_pyvenv_cfg_is_not_a_venv(work, capsys, run, write
     code, _, err = run(["import", "python", model, "--config", config], capsys)
     assert code == 2 and "virtual environment" not in err
     assert "numpy==" not in (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+
+
+def test_the_suggested_config_shows_a_template_for_every_empty_or_unset_structure(
+    work, capsys, run, write_files, latest
+):
+    """MVP-D-065: each template is a commented line, marked `# template`, that can be uncommented alone."""
+    model, config = _venv_import(work, run, write_files, None)
+    assert run(["import", "python", model, "--config", config], capsys)[0] == 2
+    text = (latest(work, "shape-model") / "suggested-config.yaml").read_text()
+    lines = [line for line in text.splitlines() if line.rstrip().endswith("# template")]
+    assert lines and all(line.startswith("#") for line in lines)
+    for shown in (
+        "tags: [<tag>]",
+        "citation: <citation>",
+        "apt: [<package>]",
+        "dependencies: [<requirement>]",
+        "artifacts: {<name>: {source: <url>, sha256: <sha256>, size: <bytes>}}",
+        "$defs: {<Name>: {type: object",
+        "parameters: {<name>: {type: <type>, default: <default>}}",
+        "{kind: python, schema: {type: <type>}}",
+        "{kind: tensor, dtype: <dtype>, shape: [<size>]}",
+        "{kind: table, columns: {<column>: {type: <type>, nullable: false}}}",
+    ):
+        assert any(shown in line for line in lines), shown
+
+
+def test_a_short_shape_gets_its_long_form_beside_it():
+    from servemi.importing.suggested import SHAPE_TEMPLATE, Branch, Leaf, _templates
+
+    shape = Branch({"shape": [Leaf([3], "extracted")]})
+    root = Branch({"io": [Branch({"inputs": [Branch({"x": [Branch({"shape": shape.children["shape"]})]})]})]})
+    _templates(root)
+    entries = root.children["io"][0].children["inputs"][0].children["x"][0].children["shape"]
+    assert [e.tag for e in entries][-1] == "template" and entries[-1].value.text == SHAPE_TEMPLATE
+
+
+def test_a_template_filled_in_nowhere_is_not_a_valid_value(tmp_path):
+    from servemi_spec.names import check_kebab_name
+
+    for placeholder in ("<name>", "<Name>"):
+        with pytest.raises(ValueError):
+            check_kebab_name(placeholder, 64)

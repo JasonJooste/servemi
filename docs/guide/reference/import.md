@@ -70,6 +70,12 @@ line. A failed import adds every missing field as an empty key, with a `# sugges
 it when ServeMI can offer one. Uncomment a line to pin its value (every commented line has its `#` in the first column, so deleting the `# ` leaves the line exactly where it belongs); a mapping whose lines are all
 commented is commented too, so uncomment its ancestors as well.
 
+Wherever a collection is empty or a field is unset, a commented line marked `# template` shows what
+fills it, with every key and `<placeholders>` (`tags: [<tag>]`, `parameters: {<name>: {type: <type>,
+default: <default>}}`); a `shape` has its long form beside it, and `inputs` and `outputs` have a line for
+each kind (`python`, `tensor`, `table`). Uncomment a template in place of the line it stands for, and fill in
+the placeholders.
+
 Pass it back with `--config` (and the other config files) to reproduce the same spec, or copy it out
 as your own config.
 
