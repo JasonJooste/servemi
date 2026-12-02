@@ -64,6 +64,21 @@ def test_help_lists_the_exit_codes(echo):
         assert text in run.stdout.decode()
 
 
+def test_help_hides_the_advanced_flag_but_accepts_it(echo):
+    run = echo.cli("--help")
+    assert "--env.reject-unknown" not in run.stdout.decode()
+    assert "--log.level" in run.stdout.decode()
+    assert echo.cli("--env.reject-unknown", "false", "--version").returncode == 0
+
+
+def test_settings_flags_go_before_or_after_the_command_and_after_wins(echo):
+    request = '{"inputs": {"text": "ab"}}'
+    assert echo.cli("--log.level", "nope", "predict", stdin=request).returncode != 0  # read before
+    assert echo.cli("predict", "--log.level", "nope", stdin=request).returncode != 0  # read after
+    run = echo.cli("--log.level", "nope", "predict", "--log.level", "debug", stdin=request)
+    assert run.returncode == 0, run.stderr  # the one after the command wins
+
+
 def test_unknown_option_exits_2(echo):
     assert echo.cli("predict", "--nope").returncode == 2
     assert echo.cli().returncode == 2

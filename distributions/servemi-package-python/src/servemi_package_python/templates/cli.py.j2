@@ -22,6 +22,8 @@ SETTINGS = {
     {{ flag | tojson }}: {{ text | tojson }},
 {% endfor %}
 }
+#: Advanced settings flags, accepted but left out of --help (R-FUNC-CFG-008).
+HIDDEN = {"--env.reject-unknown"}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -31,7 +33,8 @@ def parser() -> argparse.ArgumentParser:
     group = settings.add_argument_group(title)
     group.add_argument("--config", action="append", metavar="FILE", help="a config file")
     for flag, flag_text in SETTINGS.items():
-        group.add_argument(flag, dest=flag, metavar="VALUE", help=flag_text)
+        shown = argparse.SUPPRESS if flag in HIDDEN else flag_text
+        group.add_argument(flag, dest=flag, metavar="VALUE", help=shown)
 
     main = cli.ArgumentParser(
         prog=PACKAGE,

@@ -48,9 +48,8 @@ class Model:
 {% if device_argument %}
         arguments["device"] = self.config.device
 {% endif %}
-{% set steps_parent, _dot, steps_name = steps.rpartition(".") %}
         with runtime.loading_model(DIRECTORY, __name__):
-            from ._model{{ "." ~ steps_parent if steps_parent else "" }} import {{ steps_name }} as steps
+            from {{ steps_package }} import {{ steps_name }} as steps
 
             self._model = steps.load(ArtifactPaths(**paths), InferenceArgs(**arguments))
         self._steps = steps
