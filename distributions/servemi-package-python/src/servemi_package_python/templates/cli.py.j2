@@ -35,10 +35,12 @@ def settings_parser(after: str = "") -> argparse.ArgumentParser:
     title = "settings (also in a config file or as {{ env_prefix }}__<SETTING>)"
     group = settings.add_argument_group(title)
     text = "a config file (repeatable, later wins)"
-    group.add_argument("--config", dest=f"config{after}", action="append", metavar="FILE", help=text)
+    dest = f"config{after}"
+    group.add_argument("--config", dest=dest, action="append", metavar="FILE", help=text)
     for flag, flag_text in SETTINGS.items():
         shown = argparse.SUPPRESS if flag in HIDDEN else flag_text
-        group.add_argument(flag, dest=f"{flag}{after}", action="append", metavar="VALUE", help=shown)
+        dest = f"{flag}{after}"
+        group.add_argument(flag, dest=dest, action="append", metavar="VALUE", help=shown)
     return settings
 
 
