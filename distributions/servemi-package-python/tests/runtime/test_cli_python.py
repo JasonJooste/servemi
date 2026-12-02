@@ -71,12 +71,20 @@ def test_help_hides_the_advanced_flag_but_accepts_it(echo):
     assert echo.cli("--env.reject-unknown", "false", "--version").returncode == 0
 
 
-def test_settings_flags_go_before_or_after_the_command_and_after_wins(echo):
+def test_settings_flags_go_before_or_after_the_command_once(echo):
+    import json
+
     request = '{"inputs": {"text": "ab"}}'
     assert echo.cli("--log.level", "nope", "predict", stdin=request).returncode != 0  # read before
     assert echo.cli("predict", "--log.level", "nope", stdin=request).returncode != 0  # read after
-    run = echo.cli("--log.level", "nope", "predict", "--log.level", "debug", stdin=request)
-    assert run.returncode == 0, run.stderr  # the one after the command wins
+    assert echo.cli("predict", "--log.level", "debug", stdin=request).returncode == 0
+    for twice in (
+        ("--log.level", "info", "predict", "--log.level", "debug"),
+        ("--log.level", "info", "--log.level", "debug", "predict"),
+    ):
+        run = echo.cli(*twice, stdin=request)
+        assert run.returncode == 2
+        assert "--log.level is given 2 times" in json.loads(run.stdout)["error"]["message"]
 
 
 def test_config_files_before_and_after_the_command_are_all_read_in_order(echo, tmp_path):

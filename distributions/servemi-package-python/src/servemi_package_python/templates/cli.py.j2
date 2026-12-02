@@ -27,18 +27,18 @@ SETTINGS = {
 HIDDEN = {"--env.reject-unknown"}
 
 
-def settings_parser(config_dest: str) -> argparse.ArgumentParser:
-    """The settings, which go before or after the command: a flag after it wins, and the
-    ``--config`` files before it are read first, then those after it. Unset flags stay out of
-    args."""
+def settings_parser(after: str = "") -> argparse.ArgumentParser:
+    """The settings, which go before or after the command (``after`` names the second set). A
+    settings flag is given once, on either side; the ``--config`` files before the command are
+    read first, then those after it. Unset flags stay out of args."""
     settings = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     title = "settings (also in a config file or as {{ env_prefix }}__<SETTING>)"
     group = settings.add_argument_group(title)
     text = "a config file (repeatable, later wins)"
-    group.add_argument("--config", dest=config_dest, action="append", metavar="FILE", help=text)
+    group.add_argument("--config", dest=f"config{after}", action="append", metavar="FILE", help=text)
     for flag, flag_text in SETTINGS.items():
         shown = argparse.SUPPRESS if flag in HIDDEN else flag_text
-        group.add_argument(flag, dest=flag, metavar="VALUE", help=shown)
+        group.add_argument(flag, dest=f"{flag}{after}", action="append", metavar="VALUE", help=shown)
     return settings
 
 
@@ -47,9 +47,9 @@ def parser() -> argparse.ArgumentParser:
         prog=PACKAGE,
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        parents=[settings_parser("config")],
+        parents=[settings_parser()],
     )
-    settings = settings_parser("config_after_command")
+    settings = settings_parser(cli.AFTER)
     main.add_argument("--version", action="store_true", help="print the package's identity")
     commands = main.add_subparsers(
         dest="command", metavar="<command>", parser_class=cli.ArgumentParser
@@ -85,7 +85,7 @@ def run(args: argparse.Namespace) -> int:
     if args.command is None:
         parser().print_help()
         return 2
-    files = [*getattr(args, "config", []), *getattr(args, "config_after_command", [])]
+    files = [*getattr(args, "config", []), *getattr(args, "config" + cli.AFTER, [])]
     config = cli.configure(Config, files, cli.settings_flags(args, SETTINGS))
 
     if args.command == "fetch":

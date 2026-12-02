@@ -55,10 +55,24 @@ class ArgumentParser(argparse.ArgumentParser):
         raise InvalidInput(f"{message}; see --help")
 
 
+#: The suffix of the names under which the package's ``cli.py`` keeps the settings given after the
+#: command, apart from those given before it.
+AFTER = "@after"
+
+
 def settings_flags(args: argparse.Namespace, flags: Sequence[str]) -> list[tuple[str, str]]:
-    """The ``(flag, value)`` pairs of the settings flags given on the command line."""
+    """The ``(flag, value)`` pairs of the settings flags given on the command line, before or after
+    the command. A flag given twice is an error, as two assignments of one path in one level are
+    (MVP-V-006)."""
     given = vars(args)
-    return [(flag, given[flag]) for flag in flags if given.get(flag) is not None]
+    pairs = []
+    for flag in flags:
+        values = [*(given.get(flag) or []), *(given.get(flag + AFTER) or [])]
+        if len(values) > 1:
+            raise InvalidInput(f"{flag} is given {len(values)} times ({', '.join(values)}); give it once")
+        if values:
+            pairs.append((flag, values[0]))
+    return pairs
 
 
 def _configure_logging(config: PackageSettings) -> None:
