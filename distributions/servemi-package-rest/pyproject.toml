@@ -18,6 +18,9 @@ dependencies = [
     "jinja2>=3.1",
 ]
 
+[project.scripts]
+servemi-package-rest = "servemi_package_rest.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/servemi_package_rest"]
 

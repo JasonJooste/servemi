@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 servemi = "servemi.cli:main"
+servemi-import-python = "servemi.cli:import_python"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/servemi"]

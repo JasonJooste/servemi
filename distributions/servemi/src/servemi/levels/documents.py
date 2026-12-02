@@ -82,7 +82,7 @@ def spec_document() -> Document:
 def package_document() -> Document:
     from servemi.package_config import DebConfig, PythonConfig, RestConfig
 
-    # ``packager`` is the command's --packager option, not a field flag.
+    # ``packager`` is named by the command (`servemi package deb`), not a field flag.
     return Document(
         "package",
         (PythonConfig, DebConfig, RestConfig),

@@ -49,26 +49,42 @@ def user_cache_dir(environ: Mapping[str, str] | None = None) -> Path:
     return _xdg("XDG_CACHE_HOME", ".cache", environ) / "servemi"
 
 
+#: The commands, as ``servemi --help`` names them: each config field records which of them read it
+#: (``json_schema_extra["read_by"]``), and each command's ``--help`` lists those (MVP-D-063).
+COMMANDS = ("import", "package", "package test", "import-and-package", "spec validate")
+_ALL = COMMANDS
+_IMPORTS = ("import", "import-and-package")
+_PACKAGES = ("package", "import-and-package")
+
+
 class _Section(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
 class LogConfig(_Section):
     level: Literal["debug", "info", "warning", "error"] = Field(
-        "info", description="The least severe message logged."
+        "info", description="The least severe message logged.", json_schema_extra={"read_by": _ALL}
     )
-    format: Literal["text", "json"] = Field("text", description="Log lines as plain text or as JSON objects.")
+    format: Literal["text", "json"] = Field(
+        "text", description="Log lines as plain text or as JSON objects.", json_schema_extra={"read_by": _ALL}
+    )
 
 
 class ImportConfig(_Section):
     keep_failed_workspaces: int = Field(
-        5, ge=0, description="How many failed spec workspaces `servemi import` keeps, oldest pruned first."
+        5,
+        ge=0,
+        description="How many failed spec workspaces `servemi import` keeps, oldest pruned first.",
+        json_schema_extra={"read_by": _IMPORTS},
     )
 
 
 class PackagingConfig(_Section):
     keep_failed_runs: int = Field(
-        5, ge=0, description="How many failed package runs `servemi package` keeps, oldest pruned first."
+        5,
+        ge=0,
+        description="How many failed package runs `servemi package` keeps, oldest pruned first.",
+        json_schema_extra={"read_by": _PACKAGES},
     )
 
 
@@ -76,6 +92,7 @@ class EnvConfig(_Section):
     reject_unknown: bool = Field(
         True,
         description="Fail on a SERVEMI__ environment variable that matches no field; false only warns.",
+        json_schema_extra={"read_by": _ALL},
     )
 
 
@@ -88,22 +105,28 @@ class ServemiConfig(BaseSettings):
     specs_dir: Path = Field(
         Path("specs"),
         description="Where `servemi import` writes spec workspaces.",
-        json_schema_extra={"default_text": "./specs"},
+        json_schema_extra={"default_text": "./specs", "read_by": _IMPORTS},
     )
     packages_dir: Path = Field(
         Path("packages"),
         description="Where `servemi package` writes package runs.",
-        json_schema_extra={"default_text": "./packages"},
+        json_schema_extra={
+            "default_text": "./packages",
+            "read_by": ("import", *_PACKAGES),
+        },  # import skips it
     )
     archive_dir: Path = Field(
         default_factory=lambda: user_data_dir() / "archive",
         description="The local archive `servemi package` targets by default.",
-        json_schema_extra={"default_text": "$XDG_DATA_HOME/servemi/archive"},
+        json_schema_extra={"default_text": "$XDG_DATA_HOME/servemi/archive", "read_by": _PACKAGES},
     )
     cache_dir: Path = Field(
         default_factory=lambda: user_cache_dir(),
         description="ServeMI's cache; downloaded artifacts are kept in `<cache_dir>/artifacts/sha256/`.",
-        json_schema_extra={"default_text": "$XDG_CACHE_HOME/servemi"},
+        json_schema_extra={
+            "default_text": "$XDG_CACHE_HOME/servemi",
+            "read_by": ("import", "package", "package test", "import-and-package"),
+        },
     )
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import", description="Import.")
     packaging: PackagingConfig = Field(default_factory=PackagingConfig, description="Packaging.")
@@ -173,11 +196,33 @@ def setting_rows(model: type[BaseModel], env_prefix: str = ENV_PREFIX) -> list[R
     return rows
 
 
-def help_text() -> str:
-    """ServeMI's config as flags, as they appear at the end of every command's ``--help``."""
+def _read_by() -> dict[str, frozenset[str]]:
+    """Each leaf field of ServeMI's config and the commands that read it."""
+    found: dict[str, frozenset[str]] = {}
+
+    def walk(model: type[BaseModel], prefix: tuple[str, ...]) -> None:
+        for name, info in model.model_fields.items():
+            path = (*prefix, info.alias or name)
+            if isinstance(info.annotation, type) and issubclass(info.annotation, BaseModel):
+                walk(info.annotation, path)
+                continue
+            extra = info.json_schema_extra if isinstance(info.json_schema_extra, dict) else {}
+            found[".".join(path)] = frozenset(extra.get("read_by", ()))  # type: ignore[arg-type]
+
+    walk(ServemiConfig, ())
+    return found
+
+
+#: path -> the commands that read it
+READ_BY = _read_by()
+
+
+def help_text(command: str | None = None) -> str:
+    """ServeMI's config as flags, as they appear at the end of a command's ``--help``: the fields
+    that command reads (all of them when no command is named). The others are still accepted."""
     lines = ["", "ServeMI config (also SERVEMI__<SETTING> variables and ~/.config/servemi/config.yaml):"]
     for path, kind, default, _, description in setting_rows(ServemiConfig):
-        if path in HIDDEN_FROM_HELP:
+        if path in HIDDEN_FROM_HELP or (command is not None and command not in READ_BY[path]):
             continue
         value = "{" + kind.replace("`", "").replace(" \\| ", ",") + "}" if "`" in kind else kind.upper()
         lines.append(f"  --{path.replace('_', '-')} {value}")

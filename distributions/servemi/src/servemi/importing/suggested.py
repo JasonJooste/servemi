@@ -49,7 +49,34 @@ ORDER: dict[tuple[str, ...], list[str]] = {
     ("io",): ["batched", "casting", "inputs", "parameters", "outputs"],
 }
 
-_COMMENTED = {"default", "user default", "extracted", "env", "suggested"}
+_COMMENTED = {"default", "user default", "extracted", "env", "suggested", "template"}
+
+#: Structure the spec allows where a value is empty or unset (MVP-D-065): one commented entry with every
+#: key, written with ``<placeholders>`` that are never valid values. Each is a whole line of its own.
+TEMPLATES: dict[tuple[str, ...], list[str]] = {
+    ("metadata", "citation"): ["<citation>"],
+    ("metadata", "tags"): ["[<tag>]"],
+    ("environment", "name"): ["<name>"],
+    ("environment", "dependencies"): ["[<requirement>]"],
+    ("environment", "index"): ["<index-url>"],
+    ("environment", "system", "apt"): ["[<package>]"],
+    ("environment", "system", "conda"): ["[<package>]"],
+    ("artifacts",): ["{<name>: {source: <url>, sha256: <sha256>, size: <bytes>}}"],
+    ("model", "inference_args"): ["{<name>: {type: <type>, default: <default>}}"],
+    ("$defs",): ["{<Name>: {type: object, properties: {<field>: {type: <type>}}, required: [<field>]}}"],
+    ("io", "parameters"): ["{<name>: {type: <type>, default: <default>}}"],
+    ("examples",): [
+        "[{name: <name>, request: {inputs: {<input>: <value>}, parameters: {}},"
+        " response: {outputs: {<output>: <value>}}, tolerance: {atol: 0, rtol: 0}}]"
+    ],
+}
+#: Templates written whether or not the collection is empty: the three kinds an IO field can have.
+KIND_TEMPLATES = [
+    "{<name>: {kind: python, schema: {type: <type>}}}",
+    "{<name>: {kind: tensor, dtype: <dtype>, shape: [<size>]}}",
+    "{<name>: {kind: table, columns: {<column>: {type: <type>, nullable: false}}}}",
+]
+SHAPE_TEMPLATE = "[{name: <name>, min: <min>, max: <max>}]"
 
 
 @dataclass
@@ -60,6 +87,13 @@ class Leaf:
     @property
     def commented(self) -> bool:
         return self.tag in _COMMENTED
+
+
+@dataclass
+class Raw:
+    """A template's value: written as it is."""
+
+    text: str
 
 
 @dataclass
@@ -177,6 +211,52 @@ def _spec_tree(
         _add_leaf(root, [*prefix, *map(str, path)], _lookup(merged.data, path), tag)
 
 
+def _empty(entries: list[Leaf | Branch]) -> bool:
+    """No entry, or only an unset, empty or missing one."""
+    return all(
+        isinstance(e, Leaf) and (e.tag == "missing" or e.value is None or e.value == [] or e.value == {})
+        for e in entries
+    )
+
+
+def _templates(root: Branch) -> None:
+    """Add the commented template entries (MVP-D-065) beside the entries they stand for."""
+
+    def node_at(path: tuple[str, ...]) -> Branch | None:
+        node = root
+        for part in path:
+            branches = [e for e in node.children.get(part, []) if isinstance(e, Branch)]
+            if not branches:
+                return None
+            node = branches[0]
+        return node
+
+    for path, lines in TEMPLATES.items():
+        parent = node_at(path[:-1])
+        if parent is None:
+            continue
+        entries = parent.children.setdefault(path[-1], [])
+        if _empty(entries):
+            entries.extend(Leaf(Raw(text), "template") for text in lines)
+    io = node_at(("io",))
+    if io is not None:
+        for key in ("inputs", "outputs"):
+            io.children.setdefault(key, []).extend(Leaf(Raw(text), "template") for text in KIND_TEMPLATES)
+
+    def shapes(branch: Branch) -> None:
+        for key, entries in list(branch.children.items()):
+            for entry in list(entries):
+                if isinstance(entry, Branch):
+                    shapes(entry)
+            if key == "shape" and any(isinstance(e, Leaf) and not isinstance(e.value, Raw) for e in entries):
+                entries.append(Leaf(Raw(SHAPE_TEMPLATE), "template"))
+
+    inputs_outputs = [node_at(("io", key)) for key in ("inputs", "outputs")]
+    for branch in inputs_outputs:
+        if branch is not None:
+            shapes(branch)
+
+
 def _sorted(branch: Branch, path: tuple[str, ...] = ()) -> None:
     order = ORDER.get(path, [])
     rank = {key: index for index, key in enumerate(order)}
@@ -197,7 +277,12 @@ def _lines(branch: Branch, depth: int, comment_depth: int | None) -> list[str]:
             start = comment_depth if comment_depth is not None else (depth if commented else None)
             lead = "  " * depth if start is None else "# " + "  " * depth  # the `#` is always in column 0
             if isinstance(entry, Leaf):
-                text = f"{key}:" if entry.tag == "missing" else f"{key}: {format_value(entry.value)}"
+                if entry.tag == "missing":
+                    text = f"{key}:"
+                elif isinstance(entry.value, Raw):
+                    text = f"{key}: {entry.value.text}"
+                else:
+                    text = f"{key}: {format_value(entry.value)}"
                 marker = "" if entry.tag == "live" else f"# {entry.tag}"
                 line = lead + text
                 if marker:
@@ -236,6 +321,7 @@ def render(
         before = _count(root)
         _add_leaf(root, [str(p) for p in path], value, "suggested")
         count += _count(root) - before
+    _templates(root)
     _sorted(root)
     header = [
         f"{HEADER_PREFIX} `servemi {command}` at {written_at}.",

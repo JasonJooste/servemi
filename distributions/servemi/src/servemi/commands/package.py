@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
-from pydantic_settings import CliPositionalArg, SettingsConfigDict
+from pydantic_settings import CliPositionalArg, CliSuppress, SettingsConfigDict
 
 from servemi_spec.yamlconf import Level
 
@@ -20,7 +20,7 @@ class PackageOptions(BaseModel):
     spec: CliPositionalArg[Path] = Field(
         description="The spec.yaml of a spec workspace, or the workspace itself."
     )
-    packager: str = Field(description="The packager: python, deb or rest.")
+    packager: CliSuppress[str] = Field("", description="The packager, named before the options.")
     package_config: list[Path] = Field(
         default_factory=list, description="A package config file; repeatable, later files win."
     )

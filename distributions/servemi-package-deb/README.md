@@ -1,6 +1,6 @@
 # servemi-package-deb
 
-The Debian packager of ServeMI (`servemi package --packager deb`). It generates the Python package
+The Debian packager of ServeMI (`servemi package deb <spec>`, or `servemi-package-deb <spec>`). It generates the Python package
 of `servemi-package-python`, builds its wheel, and builds a `.deb` for Ubuntu noble on amd64 that
 installs the model's lock into a private interpreter under `/opt/<package>/`.
 

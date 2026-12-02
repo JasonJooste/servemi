@@ -1,6 +1,6 @@
 # `servemi import`
 
-`servemi import <source> <ref>` turns a model into a **spec workspace**: its code, its example and
+`servemi import <importer> <ref>` turns a model into a **spec workspace**: its code, its example and
 bundled files, a complete `spec.yaml`, and the files that explain how it was made. The MVP has two
 importers, `python` (a directory of Python code) and `mlflow`; any other source fails with
 `no importer '<x>'; available: python, mlflow`.
@@ -8,6 +8,10 @@ importers, `python` (a directory of Python code) and `mlflow`; any other source 
 ```text
 servemi import python ./knn --config knn.yaml
 ```
+
+Each importer is also a command named after its distribution: `servemi-import-python ./knn` and
+`servemi-import-mlflow <ref>` do what `servemi import python ./knn` and `servemi import mlflow <ref>` do
+(the pure-Python importer ships in `servemi` itself).
 
 Import is automatic: it never prompts, takes every value from the levels below, and fails listing
 every field still missing. `-i`/`--interactive` is not available yet.
@@ -31,7 +35,7 @@ Only the merged result is validated, so a level may be incomplete.
 For the pure-Python importer the model is a class with `predict`, found as the only class with a
 `predict` method or named by `--importer.entry module:Class`. Its `__init__(artifact_paths,
 inference_args)`, its `predict` arguments and its return annotation give the IO, the parameters and
-the inference arguments; the artifact names must equal the `artifact_paths` fields. A field whose default is a relative `Path("weights.bin")` naming a file beside the code is suggested as that artifact in `suggested-config.yaml`, with the file's `file://` source, checksum and size; nothing applies it until you pass the config back. A tensor's shape is written as numpydantic's string, `Shape["3, 4"]`; a free dimension (`*`) is a gap that a config file fills with its name, min and max, and a dtype must be one of the fixed-width ones (`np.float32`, not `float`). Numpydantic's type-checker spelling, `Shape[L[3], L[4]]`, is read the same way. `--importer.venv ./venv` names a virtual environment of the model: import reads its files (it never runs it) and suggests `environment.python` from its Python version and `environment.dependencies` from the installed packages whose modules your code imports, as `name==version`. The suggestions go in `suggested-config.yaml`; nothing applies them until you pass it back. An input or output without a description is written into the spec as `description: null`, and import warns once for each (`io.outputs.predictions: no description`), so you can see which ones to fill in. The model's
+the inference arguments; the artifact names must equal the `artifact_paths` fields. A field whose default is a relative `Path("weights.bin")` naming a file beside the code is suggested as that artifact in `suggested-config.yaml`, with the file's `file://` source, checksum and size; nothing applies it until you pass the config back. A tensor's shape is written as numpydantic's string, `Shape["3, 4"]`; a free dimension (`*`) is a gap that a config file fills with its name, min and max, and a dtype must be one of the fixed-width ones (`np.float32`, not `float`). Numpydantic's type-checker spelling, `Shape[L[3], L[4]]`, is read the same way. `--importer.venv ./venv` names a virtual environment of the model (without it, a `.venv` or `venv` in the model's directory is used, and import says so and writes its path into the suggested config): import reads its files (it never runs it) and suggests `environment.python` from its Python version and `environment.dependencies` from the installed packages whose modules your code imports, as `name==version`. The suggestions go in `suggested-config.yaml`; nothing applies them until you pass it back. An input or output without a description is written into the spec as `description: null`, and import warns once for each (`io.outputs.predictions: no description`), so you can see which ones to fill in. The model's
 `*.py` and `py.typed` files are copied into `code/`; any other file is skipped with a warning.
 
 For the MLflow importer the IO comes from the model's signature (`MLmodel`). A model without one, or with gaps in it, takes what is missing from the config: state `io.inputs` and `io.outputs` there, and the way the model is called follows from the inputs (one tensor as an array, one table as a data frame, one python value as a column, several tensors as a dictionary of arrays). `runs:/<run id>/<path>` works against a tracking server; a `models:/` version whose source isn't a `runs:/` URI (a server that keeps artifacts itself) is refused, so import it through its run.
@@ -65,6 +69,12 @@ passed back) are live; every other value is a commented line with its origin (`#
 line. A failed import adds every missing field as an empty key, with a `# suggested` line beside
 it when ServeMI can offer one. Uncomment a line to pin its value (every commented line has its `#` in the first column, so deleting the `# ` leaves the line exactly where it belongs); a mapping whose lines are all
 commented is commented too, so uncomment its ancestors as well.
+
+Wherever a collection is empty or a field is unset, a commented line marked `# template` shows what
+fills it, with every key and `<placeholders>` (`tags: [<tag>]`, `parameters: {<name>: {type: <type>,
+default: <default>}}`); a `shape` has its long form beside it, and `inputs` and `outputs` have a line for
+each kind (`python`, `tensor`, `table`). Uncomment a template in place of the line it stands for, and fill in
+the placeholders.
 
 Pass it back with `--config` (and the other config files) to reproduce the same spec, or copy it out
 as your own config.

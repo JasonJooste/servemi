@@ -16,6 +16,9 @@ dependencies = [
     "packaging>=24.2",
 ]
 
+[project.scripts]
+servemi-package-python = "servemi_package_python.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/servemi_package_python"]
 

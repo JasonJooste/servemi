@@ -9,7 +9,7 @@ from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 
 def package(run, capsys, imported, *args):
-    return run(["package", imported, "--packager", "python", *args], capsys)
+    return run(["package", "python", imported, *args], capsys)
 
 
 def latest_run(work):
@@ -63,7 +63,7 @@ def test_the_suggested_config_is_always_written_and_marks_origins(
     assert package(run, capsys, imported, "--package.name", "knn-x")[0] == 0
     text = (latest_run(work) / "suggested-package-config.yaml").read_text()
     lines = text.splitlines()
-    assert lines[0].startswith("# Suggested config written by `servemi package --packager python` at ")
+    assert lines[0].startswith("# Suggested config written by `servemi package python` at ")
     assert "# Pass it back with --package-config to re-package" in text
     assert any("version: 1.1.0" in line and line.endswith("# env") for line in lines)
     assert any(line.startswith("  name: knn-x") for line in lines)
@@ -147,7 +147,7 @@ def test_missing_fields_are_listed_together(work, imported, fake, run, capsys, m
 
     monkeypatch.setattr(fake.packager, "name", "deb")
     monkeypatch.setattr(fake.packager, "config_model", DebConfig)
-    code, _, err = run(["package", imported, "--packager", "deb"], capsys)
+    code, _, err = run(["package", "deb", imported], capsys)
     assert code == 2
     assert "2 package config fields missing: deb.maintainer, deb.package_source" in err
     suggested = (latest_run_of(work, "deb") / "suggested-package-config.yaml").read_text()
@@ -160,7 +160,7 @@ def test_the_deb_environment_variable_sets_its_field(work, imported, fake, run, 
     monkeypatch.setenv("SERVEMI__PACKAGE__DEB__RELEASE", "noble")
     monkeypatch.setenv("SERVEMI__PACKAGE__DEB__MAINTAINER", "Ada Example <ada@example.org>")
     monkeypatch.setenv("SERVEMI__PACKAGE__DEB__PACKAGE_SOURCE__WHEELS", "file:///srv/wheels/")
-    code, _, err = run(["package", imported, "--packager", "deb"], capsys)
+    code, _, err = run(["package", "deb", imported], capsys)
     assert code == 0, err
     config = to_plain(load_yaml_file(latest_run_of(work, "deb") / "package-config.yaml"))
     assert config["deb"] == {

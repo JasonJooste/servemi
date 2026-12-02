@@ -58,7 +58,7 @@ def packaged(work):
     package_config.write_text(PACKAGE_CONFIG)
     assert work.servemi("import", "python", model, "--config", config).returncode == 0
     spec = next((work.root / "specs" / "shout").glob("2*"))
-    done = work.servemi("package", spec, "--packager", "rest", "--package-config", package_config)
+    done = work.servemi("package", "rest", spec, "--package-config", package_config)
     assert done.returncode == 0, done.stderr
     (run,) = work.runs("rest")
     return run

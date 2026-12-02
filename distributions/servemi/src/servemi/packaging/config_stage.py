@@ -145,7 +145,7 @@ def build_config(
     named = merged.data.pop("packager", None)
     merged.origins.pop(("packager",), None)
     if named not in (None, packager):
-        problems.append(f"packager: the config says {named!r} but --packager is {packager!r}")
+        problems.append(f"packager: the config says {named!r} but the command names {packager!r}")
     _late_defaults(merged, spec, packager)
     data = {"packager": packager, **merged.data}
     model = PACKAGE_CONFIG_MODELS[packager]

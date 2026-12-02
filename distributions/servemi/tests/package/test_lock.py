@@ -9,7 +9,7 @@ from servemi.packaging.lock import inputs_hash, lock_inputs
 
 
 def package(run, capsys, imported, *args):
-    return run(["package", imported, "--packager", "python", *args], capsys)
+    return run(["package", "python", imported, *args], capsys)
 
 
 def latest_run(work):

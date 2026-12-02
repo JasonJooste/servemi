@@ -16,6 +16,9 @@ dependencies = [
     "packaging>=24.2",
 ]
 
+[project.scripts]
+servemi-import-mlflow = "servemi_import_mlflow.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/servemi_import_mlflow"]
 

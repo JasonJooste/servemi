@@ -92,7 +92,7 @@ Every input and output has a `kind`:
 whether the model takes whole batches (`true`) or one item at a time. `casting` says what the package
 does with a value that isn't exactly the declared form, for inputs and outputs: `safe` (the default)
 turns a list into an array and casts an array or a table column to the declared dtype where numpy
-calls it safe (`int16` to `float32` is, `float64` to `float32` isn't); `exact` casts nothing, so a
+calls it safe (`int16` to `float32` is, `float64` to `float32` isn't, so under `safe` a plain list of Python floats is refused for a `float32` field: give an array of the right dtype, or declare `float64`); `exact` casts nothing, so a
 tensor must be a numpy array of the declared dtype. Python values are never converted (`"1"` is not
 an integer).
 

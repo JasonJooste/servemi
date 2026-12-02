@@ -27,7 +27,7 @@ first. A mapping setting is addressed by its path: `log.level` is `SERVEMI__LOG_
 | `importer.entry` | string | `null` | `SERVEMI__IMPORTER__ENTRY` | The user's class, `module:Class`. |
 | `importer.extract_io` | boolean | `true` | `SERVEMI__IMPORTER__EXTRACT_IO` | Read the IO from the code's annotations. |
 | `importer.return_form` | `model` \| `value` \| `dict` | `null` | `SERVEMI__IMPORTER__RETURN_FORM` | What `predict` returns, when its annotation isn't read. |
-| `importer.venv` | string | `null` | `SERVEMI__IMPORTER__VENV` | A virtual environment of the model: its Python version and installed packages are suggested as `environment.python` and `environment.dependencies`. |
+| `importer.venv` | string | `null` | `SERVEMI__IMPORTER__VENV` | A virtual environment of the model (default: `.venv` or `venv` in its directory): its Python version and installed packages are suggested as `environment.python` and `environment.dependencies`. |
 
 ## Importer config: `mlflow`
 
