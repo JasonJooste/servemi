@@ -43,6 +43,7 @@ model:
 $defs: {}
 io:
   batched: true
+  casting: safe
   inputs:
     customers:
       kind: table

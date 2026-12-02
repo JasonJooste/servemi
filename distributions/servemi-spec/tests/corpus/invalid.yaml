@@ -149,3 +149,4 @@
 - {id: example-table-is-a-list-for-a-single-item, base: table-model, set: {"examples[0].request.inputs.customers": [{age: 1}]}, path: "examples[0].request.inputs.customers", message: "expected a mapping"}
 - {id: example-scalar-tensor-with-a-shape, base: table-model, set: {"examples[0].response.outputs.score.shape": [1]}, path: "examples[0].response.outputs.score.shape", message: "too long"}
 - {id: io-casting-unknown, base: knn-model, set: {"io.casting": loose}, path: "io.casting", message: "safe"}
+- {id: io-casting-missing, base: knn-model, delete: ["io.casting"], path: "io.casting", message: field required}

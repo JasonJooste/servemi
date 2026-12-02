@@ -179,6 +179,7 @@ def test_a_model_that_logs_a_lot_to_stderr_does_not_block(build, session):
     spec = {
         "io": {
             "batched": False,
+            "casting": "safe",
             "inputs": {"text": {"kind": "python", "schema": {"type": "string"}}},
             "parameters": {},
             "outputs": {"echo": {"kind": "python", "schema": {"type": "string"}}},

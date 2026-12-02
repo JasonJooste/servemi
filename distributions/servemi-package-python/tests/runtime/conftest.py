@@ -40,7 +40,7 @@ BASE: dict[str, Any] = {
     "artifacts": {},
     "model": {"code": {"dir": "code", "entry": None, "steps": "_servemi_steps"}, "inference_args": {}},
     "$defs": {},
-    "io": {"batched": False, "inputs": {}, "parameters": {}, "outputs": {}},
+    "io": {"batched": False, "casting": "safe", "inputs": {}, "parameters": {}, "outputs": {}},
     "examples": [],
 }
 
@@ -220,6 +220,7 @@ def postprocess(raw):
 ECHO_SPEC: dict[str, Any] = {
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {"times": {"type": "integer", "minimum": 1, "default": 1}},
         "outputs": {
@@ -275,6 +276,7 @@ def tensor_spec(batched: bool) -> dict[str, Any]:
     return {
         "io": {
             "batched": batched,
+            "casting": "safe",
             "inputs": {
                 "x": {
                     "kind": "tensor",
@@ -381,6 +383,7 @@ def table_spec(batched: bool) -> dict[str, Any]:
     return {
         "io": {
             "batched": batched,
+            "casting": "safe",
             "inputs": {
                 "customers": {
                     "kind": "table",
@@ -473,6 +476,7 @@ def postprocess(raw):
 ARTIFACT_SPEC: dict[str, Any] = {
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {},
         "outputs": {"answer": python_field({"type": "string"})},
@@ -588,6 +592,7 @@ CONFIG_SPEC: dict[str, Any] = {
     },
     "io": {
         "batched": False,
+        "casting": "safe",
         "inputs": {"text": python_field({"type": "string"})},
         "parameters": {},
         "outputs": {"answer": python_field({"type": "string"})},

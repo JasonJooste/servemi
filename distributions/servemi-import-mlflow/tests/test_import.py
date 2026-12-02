@@ -236,6 +236,7 @@ metadata: {name: scaler, version: 1.0.0, description: Adds., authors: [{name: Ad
 environment: {python: ">=3.12"}
 io:
   batched: true
+  casting: safe
   inputs:
     left: {kind: tensor, dtype: float32, shape: [3]}
     right: {kind: tensor, dtype: float32, shape: [3]}

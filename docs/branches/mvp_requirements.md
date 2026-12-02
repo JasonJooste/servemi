@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`) and 30 (`mvp-package-clarity`), 31 (`mvp-codec`). Remaining: feature 32 (`mvp-config-names`), from the review of the generated package (2026-12-02), and showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`) and 31 (`mvp-codec`). Remaining: feature 32 (`mvp-config-names`), from the review of the generated package (2026-12-02), and showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -110,7 +110,7 @@ reference model ──servemi import──▶ specs/<name>/<run>/ ──servemi 
 
 ### 2.3 Product Constraints
 
-The vision's CON-1 to CON-9 apply. The MVP adds:
+The vision's CON-1 to CON-10 apply. The MVP adds:
 
 | ID | Constraint | Kind |
 |----|-----------|------|
@@ -231,7 +231,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | R-FUNC-SPEC-018 | `bytes` use standard base64 with padding (RFC 4648 §4); URL-safe or unpadded input is rejected. `--input-file <field>=<path>` fills a bytes field from a file and fails for a field that isn't bytes. | T | 2, 6 |
 | R-FUNC-SPEC-019 | `integrity.spec` is the sha256 of the RFC 8785 canonical JSON of the spec without `integrity`; `integrity.code` maps each file under `code/` (POSIX path relative to it) to its sha256. Changing a comment or indentation in `spec.yaml` passes; changing any value, adding or removing a code file, or editing one fails `spec validate` and `servemi package`, naming what changed. | T | 2 |
 | R-FUNC-SPEC-020 | `description` is accepted on every input, output, parameter, inference arg and record field (at most 1000 characters, plain text). Missing descriptions don't fail anything; they show as "(no description)" in docstrings. Import writes an undescribed input or output as `description: null` and warns once for each (design MVP-D-048). | T | 2, 22 |
-| R-FUNC-SPEC-023 | `io.casting` is `safe` or `exact`; import writes `safe` as a default. Under `safe` a tensor given as a list, a tuple, a number or an array of another dtype is cast when `np.can_cast(…, "safe")` allows it and refused naming both dtypes otherwise; under `exact` anything but a numpy array (or scalar) of the declared dtype is refused, saying `io.casting is exact`. Table columns follow the same rule. Python-kind values are taken as they are under both (`"1"` is not an `int`). The rule applies to inputs and outputs. | T | 31 |
+| R-FUNC-SPEC-023 | `io.casting` is `safe` or `exact`; import writes `safe` as a default. Under `safe` a tensor given as a list, a tuple, a number or an array of another dtype is cast when `np.can_cast(…, "safe")` allows it and refused naming both dtypes otherwise, and a `float` table column also takes integers; under `exact` anything but a numpy array (or scalar) of the declared dtype is refused, saying `io.casting is exact`. Under `exact` a table's columns must have their declared pandas dtypes. Python-kind values are taken as they are under both (`"1"` is not an `int`). The rule applies to inputs and outputs. | T | 31 |
 
 #### 3.2.2 Import (R-FUNC-IMP)
 
@@ -466,7 +466,7 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-FUNC-CFG-002, R-FUNC-CFG-003, R-INT-010, R-INT-011 | `test_config.py` (each level overrides the one below, later files win, flags in kebab-case, the device setting, snake_case flags refused with the kebab spelling) | passing |
 | R-FUNC-CFG-008, R-OBS-001 | `test_config.py` (an unknown variable fails naming it, `env.reject_unknown=false` warns, a field of another scope names the scope, JSON logs on stderr) | passing |
 | R-FUNC-SPEC-007 | `test_tensor.py`, `test_table.py`, `test_cli_python.py` (loop for a model that is not batched, a batch of one for one that is, batch sizes that differ) | passing |
-| R-FUNC-SPEC-014, R-FUNC-SPEC-015 | `test_tensor.py` (dimension bounds, rank, dtype, data length, non-finite numbers, unknown keys), `test_table.py` (missing and extra columns, cell checks with row and column, nulls) | passing |
+| R-FUNC-SPEC-014, R-FUNC-SPEC-015 | `test_tensor.py` (dimension bounds, rank, dtype, how `value` nests (a flat `data` until feature 31), non-finite numbers, unknown keys), `test_table.py` (missing and extra columns, cell checks with row and column, nulls) | passing |
 | R-FUNC-SPEC-018 | `test_bytes.py` (base64 in and out, invalid base64 names the field, `--input-file` reads a file's bytes, its errors exit 2) | passing |
 | R-FUNC-INF-007, R-FUNC-INF-008, R-FUNC-INF-011, R-FUNC-INF-014, R-SEC-001, R-REL-003 | `test_artifacts.py` (missing artifact exits 4 naming it and `fetch`, verification, a flipped byte in a downloaded or bundled file, a second fetch changes nothing, mirrors and the fallback log, every source listed on failure, `--artifact` replacements, no network after `fetch`, tested with unreachable proxies rather than a network namespace, unsupported schemes) | passing (the network namespace run is the `offline` job of `ci.yml`, `scripts/ci_checks.py offline`, on GitHub only) |
 | R-OBS-002 | `test_cli_python.py` (`--version`), `servemi-package-rest/tests/test_app.py` and `tests/e2e/test_rest.py` (`/metadata`) | passing |

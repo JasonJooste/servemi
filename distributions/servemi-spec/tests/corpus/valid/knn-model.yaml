@@ -57,6 +57,7 @@ $defs:
     additionalProperties: false
 io:
   batched: false
+  casting: safe
   inputs:
     features:
       kind: tensor

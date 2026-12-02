@@ -181,6 +181,7 @@ def test_a_missing_dependency_exits_4_naming_it(build):
     spec = {
         "io": {
             "batched": False,
+            "casting": "safe",
             "inputs": {"text": {"kind": "python", "schema": {"type": "string"}}},
             "parameters": {},
             "outputs": {"echo": {"kind": "python", "schema": {"type": "string"}}},
