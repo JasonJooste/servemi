@@ -21,7 +21,7 @@ sys.path.insert(0, source)
 ## The Python API
 
 ```python
-from knn_model import Inputs, Model, Params
+from servemi_model_knn_model import Inputs, Model, Params
 
 model = Model.from_env()
 outputs = model.predict(Inputs(text="hi"), Params(top_k=2))
@@ -29,8 +29,8 @@ print(outputs.echo)
 ```
 
 Every generated package has the same names: `Model`, its `Config`, and the IO classes `Inputs`,
-`InputsBatch`, `Params`, `Outputs` and `OutputsBatch`; the package name says which model it is
-(`import knn_model as knn` keeps two models apart). `from_env` reads the [config](config.md);
+`InputsBatch`, `Params`, `Outputs` and `OutputsBatch`; the package name says which model it is (`servemi-model-` and the name in the package config)
+(`import servemi_model_knn_model as knn` keeps two models apart). `from_env` reads the [config](config.md);
 `predict` takes the generated `Inputs` (and `Params`) and returns `Outputs`. `predict_batch` takes
 `InputsBatch` and returns `OutputsBatch`. Every class has a docstring with the fields, their types
 and bounds; `Model`, `predict` and `predict_batch` also have a call example (`help(Model.predict)`). The classes
@@ -50,10 +50,10 @@ the parts that are the same in every package.
 A request is a JSON file (`request.json` here holds `{"inputs": {"text": "hi"}, "parameters": {"top_k": 2}}`):
 
 ```console
-$ python -m knn_model predict --input-json request.json
+$ python -m servemi_model_knn_model predict --input-json request.json
 {"outputs":{"echo":"HIHI"}}
-$ python -m knn_model --version
-knn-model 1.0.0
+$ python -m servemi_model_knn_model --version
+servemi-model-knn-model 1.0.0
 ...
 ```
 
@@ -63,6 +63,6 @@ error, 2 invalid input or usage, 3 model error and 4 environment error. `predict
 one JSON document to standard output; everything the model prints goes to standard error.
 
 ```console
-$ python -m knn_model test
+$ python -m servemi_model_knn_model test
 PASS example-1
 ```

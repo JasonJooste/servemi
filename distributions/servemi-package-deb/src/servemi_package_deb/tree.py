@@ -13,6 +13,7 @@ from packaging.version import Version
 
 from servemi.errors import EXIT_ENVIRONMENT, ServemiError
 from servemi.package_config import DebConfig
+from servemi_spec.names import distribution_name
 
 __all__ = [
     "EPOCH",
@@ -95,7 +96,7 @@ def write_tree(
     """Write the package tree into ``tree`` (an empty or missing directory)."""
     if tree.exists():
         shutil.rmtree(tree)
-    package = config.package.name
+    package = distribution_name(config.package.name)
     root = config.deb.install_root
     env = environment()
     common = {

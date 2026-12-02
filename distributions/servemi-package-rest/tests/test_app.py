@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from servemi_spec.names import distribution_name
+
 COUNTER = itertools.count()
 FAKE = Path(__file__).with_name("fake_session.py")
 REQUEST = {"inputs": {"x": 1}, "parameters": {}}
@@ -43,7 +45,7 @@ def server(workspaces, generate_rest, tmp_path, monkeypatch):
     def start(**env):
         for key, value in env.items():
             monkeypatch.setenv(key, value)
-        package = load_app(out, config.rest.name, f"rest_app_{next(COUNTER)}")
+        package = load_app(out, distribution_name(config.rest.name), f"rest_app_{next(COUNTER)}")
         rest_config = package._config.RestConfig(model_command=[sys.executable, str(FAKE)])
         client = TestClient(package.app.create_app(rest_config))
         client.__enter__()
@@ -126,7 +128,7 @@ def test_a_model_that_cannot_load_makes_the_server_unhealthy_with_the_reason(
     monkeypatch.setenv("FAKE_LOG", str(tmp_path / "frames"))
     monkeypatch.setenv("FAKE_START", "fail")
     spec, config, out = generate_rest(workspaces("minimal"))
-    package = load_app(out, config.rest.name, f"rest_app_{next(COUNTER)}")
+    package = load_app(out, distribution_name(config.rest.name), f"rest_app_{next(COUNTER)}")
     rest_config = package._config.RestConfig(model_command=[sys.executable, str(FAKE)])
     with TestClient(package.app.create_app(rest_config)) as client:
         deadline = time.monotonic() + 20
@@ -193,7 +195,7 @@ def test_the_config_default_to_the_loopback_and_come_from_the_environment(server
     generated = package._config
     config, _ = config_module.load_config(generated.RestConfig, environ={}, read_files=False)
     assert (config.host, config.port) == ("127.0.0.1", 8000)
-    assert config.model_command == ["/usr/bin/m", "serve", "--stdio"]
+    assert config.model_command == ["/usr/bin/servemi-model-m", "serve", "--stdio"]
     prefix = generated.ENV_PREFIX
     config, _ = config_module.load_config(
         generated.RestConfig,

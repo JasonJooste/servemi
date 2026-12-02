@@ -15,9 +15,21 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MODULE_PATH = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 ENTRY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*):([A-Za-z_][A-Za-z0-9_]*)$")
 
+#: Every name a generated package derives from its package name starts with this (MVP-D-059).
+MODEL_PREFIX = "servemi-model-"
 METADATA_NAME_MAX = 64
 ENVIRONMENT_NAME_MAX = 16
 DESCRIPTION_MAX = 1000
+
+
+def distribution_name(name: str) -> str:
+    """``knn-model`` -> ``servemi-model-knn-model``: the distribution, deb and command of a package."""
+    return MODEL_PREFIX + name
+
+
+def module_name(name: str) -> str:
+    """``knn-model`` -> ``servemi_model_knn_model``: the import name of a package."""
+    return distribution_name(name).replace("-", "_")
 
 
 def check_snake_name(name: str) -> str:

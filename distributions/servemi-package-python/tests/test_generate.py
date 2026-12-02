@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from servemi_package_python.generate import all_dependencies, source_hash
+from servemi_spec.names import module_name
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 CORPORA = ["knn-model", "echo-model", "minimal", "table-model"]
@@ -22,7 +23,7 @@ RUFF_CONFIG = Path(__file__).parents[3] / "tests" / "e2e" / "ruff-generated.toml
 
 
 def package_dir(out: Path, name: str) -> Path:
-    return out / "src" / name.replace("-", "_")
+    return out / "src" / module_name(name)
 
 
 def rendered_files(out: Path) -> list[Path]:
@@ -100,25 +101,25 @@ def test_the_layout_of_a_python_package(workspaces, generate):
     for expected in [
         "pyproject.toml",
         "README.md",
-        "src/knn_model/__init__.py",
-        "src/knn_model/__main__.py",
-        "src/knn_model/cli.py",
-        "src/knn_model/_schema.py",
-        "src/knn_model/_config.py",
-        "src/knn_model/_artifacts.json",
-        "src/knn_model/_model/__init__.py",
-        "src/knn_model/_model/knn/model.py",
-        "src/knn_model/_model/_servemi_steps.py",
-        "src/knn_model/_bundled/labels.json",
-        "src/knn_model/_examples/examples.json",
-        "src/knn_model/_examples/first-features.npy",
-        "src/knn_model/_servemi/spec.yaml",
-        "src/knn_model/_servemi/package-config.yaml",
-        "src/knn_model/_servemi/pylock.toml",
-        "src/knn_model/_servemi/spec-provenance.yaml",
-        "src/knn_model/_servemi/package-config-provenance.yaml",
-        "src/knn_model/_servemi/build.json",
-        "src/knn_model/tests/test_examples.py",
+        "src/servemi_model_knn_model/__init__.py",
+        "src/servemi_model_knn_model/__main__.py",
+        "src/servemi_model_knn_model/cli.py",
+        "src/servemi_model_knn_model/_schema.py",
+        "src/servemi_model_knn_model/_config.py",
+        "src/servemi_model_knn_model/_artifacts.json",
+        "src/servemi_model_knn_model/_model/__init__.py",
+        "src/servemi_model_knn_model/_model/knn/model.py",
+        "src/servemi_model_knn_model/_model/_servemi_steps.py",
+        "src/servemi_model_knn_model/_bundled/labels.json",
+        "src/servemi_model_knn_model/_examples/examples.json",
+        "src/servemi_model_knn_model/_examples/first-features.npy",
+        "src/servemi_model_knn_model/_servemi/spec.yaml",
+        "src/servemi_model_knn_model/_servemi/package-config.yaml",
+        "src/servemi_model_knn_model/_servemi/pylock.toml",
+        "src/servemi_model_knn_model/_servemi/spec-provenance.yaml",
+        "src/servemi_model_knn_model/_servemi/package-config-provenance.yaml",
+        "src/servemi_model_knn_model/_servemi/build.json",
+        "src/servemi_model_knn_model/tests/test_examples.py",
     ]:
         assert expected in files, expected
     assert package.is_dir()
@@ -151,25 +152,25 @@ def test_user_imports_are_rewritten_under_the_private_package(workspaces, genera
     _, _, out = generate(workspaces("knn-model"))
     model = package_dir(out, "knn-model") / "_model" / "knn" / "model.py"
     text = model.read_text()
-    assert "from knn_model._model.knn.util import helper" in text
-    assert "from knn_model._model.knn import util as util" in text
-    assert "from knn_model._model import knn\n" in text
+    assert "from servemi_model_knn_model._model.knn.util import helper" in text
+    assert "from servemi_model_knn_model._model.knn import util as util" in text
+    assert "from servemi_model_knn_model._model import knn\n" in text
     assert "import os\n" in text
     steps = (package_dir(out, "knn-model") / "_model" / "_servemi_steps.py").read_text()
-    assert "from knn_model._model.knn.model import KnnModel" in steps
+    assert "from servemi_model_knn_model._model.knn.model import KnnModel" in steps
 
 
 def test_pyproject(workspaces, generate):
     spec, config, out = generate(workspaces("knn-model"))
     data = tomllib.loads((out / "pyproject.toml").read_text())
     project = data["project"]
-    assert project["name"] == "knn-model" and project["version"] == "1.0.0"
+    assert project["name"] == "servemi-model-knn-model" and project["version"] == "1.0.0"
     assert project["license"] == "MIT"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == all_dependencies(spec)
     assert project["dependencies"][-1] == "servemi-inference-runtime>=0.1.0"
     assert not any(d.startswith("numpydantic") for d in project["dependencies"])  # MVP-D-049
-    assert project["scripts"] == {"knn-model": "knn_model.cli:main"}
+    assert project["scripts"] == {"servemi-model-knn-model": "servemi_model_knn_model.cli:main"}
     marker = 'python_full_version >= "3.12" and python_full_version < "3.13"'
     assert project["optional-dependencies"]["pinned"] == [
         f"numpy==2.5.5; {marker}",
@@ -178,7 +179,7 @@ def test_pyproject(workspaces, generate):
     assert project["optional-dependencies"]["test"] == ["pytest"]
     assert project["authors"] == [{"name": "Ada Example", "email": "ada@example.org"}]
     assert data["build-system"]["requires"] == ["hatchling>=1.27"]
-    assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/knn_model"]
+    assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/servemi_model_knn_model"]
 
 
 def test_the_runtime_library_is_the_only_requirement_the_io_adds(workspaces, generate):
@@ -251,11 +252,11 @@ def test_a_name_that_shadows_a_model_attribute_gets_an_alias(workspaces, generat
 
 def test_package_name_sets_the_module_and_the_classes_stay_generic(workspaces, generate):
     _, _, out = generate(workspaces("knn-model"), package={"name": "knn-two"})
-    init = (out / "src" / "knn_two" / "__init__.py").read_text()
+    init = (out / "src" / "servemi_model_knn_two" / "__init__.py").read_text()
     assert "class Model:" in init  # the same names in every package (MVP-D-056)
-    assert 'PACKAGE = "knn-two"' in init
+    assert 'PACKAGE = "servemi-model-knn-two"' in init
     assert tomllib.loads((out / "pyproject.toml").read_text())["project"]["scripts"] == {
-        "knn-two": "knn_two.cli:main"
+        "servemi-model-knn-two": "servemi_model_knn_two.cli:main"
     }
 
 
@@ -283,8 +284,8 @@ def test_pins_carry_the_python_the_lock_was_resolved_for_and_no_local_version(tm
 def test_the_readme_has_both_install_commands_the_tested_combination_and_the_model_card(workspaces, generate):
     spec, config, out = generate(workspaces("knn-model"))
     text = (out / "README.md").read_text()
-    assert "```\npip install knn-model\n```" in text
-    assert "```\nuv tool install 'knn-model[pinned]'\n```" in text
+    assert "```\npip install servemi-model-knn-model\n```" in text
+    assert "```\nuv tool install 'servemi-model-knn-model[pinned]'\n```" in text
     assert f"Tested with Python {config.target.python} on Linux x86_64" in text
     card = text[text.index("## Model card") :]
     assert f"- License: {spec.metadata.license}" in card and f"- Source: {spec.metadata.source}" in card
@@ -295,9 +296,12 @@ def test_the_readme_has_both_install_commands_the_tested_combination_and_the_mod
 def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces, generate):
     _, _, out = generate(workspaces("table-model"))
     text = (out / "README.md").read_text()
-    assert "pip install table-model-cpu --extra-index-url https://download.pytorch.org/whl/cpu\n" in text
     assert (
-        "uv tool install 'table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu\n"
+        "pip install servemi-model-table-model-cpu --extra-index-url https://download.pytorch.org/whl/cpu\n"
+        in text
+    )
+    assert (
+        "uv tool install 'servemi-model-table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu\n"
         in text
     )
 

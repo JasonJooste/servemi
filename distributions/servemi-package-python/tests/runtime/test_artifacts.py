@@ -8,18 +8,20 @@ import shutil
 
 import pytest
 
+from servemi_spec.names import distribution_name
+
 PREDICT = '{"inputs": {"text": "t"}}'
 
 
 def cache_dir(built):
-    return built.home / "cache" / built.name / "1.0.0"
+    return built.home / "cache" / distribution_name(built.name) / "1.0.0"
 
 
 def test_predict_without_fetch_exits_4_naming_the_artifact_and_the_command(artifacts):
     run = artifacts.cli("predict", stdin=PREDICT)
     assert run.returncode == 4
     message = json.loads(run.stdout)["error"]["message"]
-    assert "artifact weights is missing" in message and "run `rt-art fetch`" in message
+    assert "artifact weights is missing" in message and "run `servemi-model-rt-art fetch`" in message
     assert "artifact extra/MLmodel is missing" in message
     assert "labels" not in message  # the bundled file is in the package
 

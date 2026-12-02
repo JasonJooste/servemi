@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from servemi_spec import SPEC_HEADER, check_workspace, make_integrity
+from servemi_spec.names import module_name
 from servemi_spec.yamlconf import dump_yaml
 
 BASE: dict[str, Any] = {
@@ -61,7 +62,7 @@ class Built:
     _loaded: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.module = self.name.replace("-", "_")
+        self.module = module_name(self.name)
 
     @property
     def src(self) -> Path:

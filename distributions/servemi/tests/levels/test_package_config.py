@@ -22,7 +22,7 @@ DEB = {
     "deb": {
         "release": "noble",
         "arch": "amd64",
-        "install_root": "/opt/knn-model",
+        "install_root": "/opt/servemi-model-knn-model",
         "maintainer": "Ada Example <ada@example.org>",
         "package_source": {"index": "https://example.org/simple/"},
     },
@@ -76,7 +76,7 @@ def test_prefix_derivation(name, prefix):
     assert derive_env_prefix(name) == prefix
 
 
-@pytest.mark.parametrize("prefix", ["KNN__MODEL", "knn_model", "Knn_Model", "_KNN", "KNN_", "1KNN", ""])
+@pytest.mark.parametrize("prefix", ["KNN__MODEL", "knn_model", "Knn_Model", "_KNN", "KNN_", "1KNN", "", "SERVEMI"])
 def test_a_bad_env_prefix_is_rejected(prefix, spec):
     data = copy.deepcopy(PYTHON)
     data["package"]["env_prefix"] = prefix

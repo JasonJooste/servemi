@@ -21,6 +21,7 @@ from servemi.interfaces import TestOutcome
 from servemi_inference_runtime import testing as _testing
 from servemi_inference_runtime.wire import dumps, loads
 from servemi_package_deb.testing import IMAGE, container_runtime, find_links_mounts
+from servemi_spec.names import distribution_name
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["check_rest_deb", "is_rest_deb"]
@@ -31,7 +32,7 @@ REQUEST_SECONDS = 120
 
 def is_rest_deb(deb: Path, run: Path) -> bool:
     config = to_plain(load_yaml_file(run / "package-config.yaml"))
-    return deb.name.startswith(f"{config['rest']['name']}_")
+    return deb.name.startswith(f"{distribution_name(config['rest']['name'])}_")
 
 
 def _call(url: str, body: bytes | None = None) -> tuple[int, bytes]:
@@ -79,7 +80,8 @@ def check_rest_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) 
     if runtime is None:
         return TestOutcome("not-tested", "no container runtime")
     config = to_plain(load_yaml_file(run / "package-config.yaml"))
-    package, rest = str(config["package"]["name"]), str(config["rest"]["name"])
+    package = distribution_name(str(config["package"]["name"]))
+    rest = distribution_name(str(config["rest"]["name"]))
     root = str(config["deb"]["install_root"])
     dist = deb.parent.resolve()
     models = sorted(dist.glob(f"{package}_*_amd64.deb"))

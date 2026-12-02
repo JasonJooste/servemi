@@ -23,27 +23,27 @@ set -eu
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null
 export SERVEMI_DEB_WHEELS=/dist
-apt-get install -y -qq /dist/shout_1.0.0_amd64.deb >/dev/null 2>&1
-test -x /usr/bin/shout && echo "on PATH"
-test -f /etc/shout/config.yaml && echo "config written"
-test -d /opt/shout/python && test -f /opt/shout/share/pylock.toml && echo "installed under /opt/shout"
-shout predict --input-json /dist/request.json | grep -q '"HI"' && echo "predicts"
+apt-get install -y -qq /dist/servemi-model-shout_1.0.0_amd64.deb >/dev/null 2>&1
+test -x /usr/bin/servemi-model-shout && echo "on PATH"
+test -f /etc/servemi-model-shout/config.yaml && echo "config written"
+test -d /opt/servemi-model-shout/python && test -f /opt/servemi-model-shout/share/pylock.toml && echo "installed under /opt/servemi-model-shout"
+servemi-model-shout predict --input-json /dist/request.json | grep -q '"HI"' && echo "predicts"
 
-PY="$(ls /opt/shout/python/*/bin/python3 | head -n 1)"
+PY="$(ls /opt/servemi-model-shout/python/*/bin/python3 | head -n 1)"
 test -f "$("$PY" -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')/EXTERNALLY-MANAGED" && echo "marked"
-if /opt/shout/bin/uv pip install --python "$PY" six 2> /tmp/refused; then echo "NOT REFUSED"; fi
-grep -q "belongs to the shout package" /tmp/refused && echo "refused with the message"
+if /opt/servemi-model-shout/bin/uv pip install --python "$PY" six 2> /tmp/refused; then echo "NOT REFUSED"; fi
+grep -q "belongs to the servemi-model-shout package" /tmp/refused && echo "refused with the message"
 
-echo "# mine" >> /etc/shout/config.yaml
-dpkg-reconfigure shout >/dev/null 2>&1
-grep -q "# mine" /etc/shout/config.yaml && echo "config kept"
-test -x /usr/bin/shout && echo "reconfigured"
+echo "# mine" >> /etc/servemi-model-shout/config.yaml
+dpkg-reconfigure servemi-model-shout >/dev/null 2>&1
+grep -q "# mine" /etc/servemi-model-shout/config.yaml && echo "config kept"
+test -x /usr/bin/servemi-model-shout && echo "reconfigured"
 
-apt-get remove -y -qq shout >/dev/null 2>&1
-test ! -e /opt/shout && test ! -e /usr/bin/shout && test -f /etc/shout/config.yaml && echo "removed"
-apt-get install -y -qq /dist/shout_1.0.0_amd64.deb >/dev/null 2>&1
-apt-get purge -y -qq shout >/dev/null 2>&1
-test ! -e /opt/shout && test ! -e /etc/shout && test ! -e /usr/bin/shout && echo "purged"
+apt-get remove -y -qq servemi-model-shout >/dev/null 2>&1
+test ! -e /opt/servemi-model-shout && test ! -e /usr/bin/servemi-model-shout && test -f /etc/servemi-model-shout/config.yaml && echo "removed"
+apt-get install -y -qq /dist/servemi-model-shout_1.0.0_amd64.deb >/dev/null 2>&1
+apt-get purge -y -qq servemi-model-shout >/dev/null 2>&1
+test ! -e /opt/servemi-model-shout && test ! -e /etc/servemi-model-shout && test ! -e /usr/bin/servemi-model-shout && echo "purged"
 """
 
 pytestmark = pytest.mark.skipif(container_runtime() is None, reason="no container runtime")
@@ -83,7 +83,7 @@ def test_a_deb_installs_runs_reinstalls_and_purges_cleanly(work):
     for expected in (
         "on PATH",
         "config written",
-        "installed under /opt/shout",
+        "installed under /opt/servemi-model-shout",
         "predicts",
         "marked",
         "refused with the message",
@@ -106,9 +106,9 @@ def test_a_deb_is_tested_and_the_result_recorded(work):
         work.servemi("package", spec, "--packager", "deb", "--package-config", package_config).returncode == 0
     )
     (run,) = work.runs("deb")
-    done = work.servemi("package", "test", run / "dist" / "shout_1.0.0_amd64.deb")
+    done = work.servemi("package", "test", run / "dist" / "servemi-model-shout_1.0.0_amd64.deb")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "shout_1.0.0_amd64.deb: passed" in done.stdout and "passed example-1" in done.stdout
+    assert "servemi-model-shout_1.0.0_amd64.deb: passed" in done.stdout and "passed example-1" in done.stdout
     assert "status: passed" in (run / "test-result.yaml").read_text()
 
 
@@ -116,8 +116,8 @@ APT_CHECK = """
 set -eu
 echo "deb [trusted=yes] file:/archive/apt ./" > /etc/apt/sources.list.d/archive.list
 apt-get update -qq >/dev/null 2>&1
-apt-cache policy shout | grep -q "Candidate: 1.0.0" && echo "candidate"
-apt-get install -s shout | grep -q "^Inst shout" && echo "installable"
+apt-cache policy servemi-model-shout | grep -q "Candidate: 1.0.0" && echo "candidate"
+apt-get install -s servemi-model-shout | grep -q "^Inst servemi-model-shout" && echo "installable"
 """
 
 
@@ -131,7 +131,7 @@ def test_a_published_deb_is_usable_as_a_flat_apt_repository(work):
         work.servemi("package", spec, "--packager", "deb", "--package-config", package_config).returncode == 0
     )
     (run,) = work.runs("deb")
-    deb = run / "dist" / "shout_1.0.0_amd64.deb"
+    deb = run / "dist" / "servemi-model-shout_1.0.0_amd64.deb"
     assert work.servemi("package", "test", deb).returncode == 0
     archive = work.root / "archive"
     done = subprocess.run(

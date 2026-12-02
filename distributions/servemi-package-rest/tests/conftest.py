@@ -13,6 +13,7 @@ from servemi.interfaces import Sidecars
 from servemi.package_config import PACKAGE_CONFIG_MODELS
 from servemi_spec import SPEC_HEADER, check_workspace, make_integrity, validate_spec_data
 from servemi_spec.models import is_file_ref
+from servemi_spec.names import distribution_name
 from servemi_spec.yamlconf import dump_yaml, load_yaml_file, to_plain
 
 CORPUS = Path(__file__).parents[2] / "servemi-spec" / "tests" / "corpus" / "valid"
@@ -133,7 +134,7 @@ def generate_rest(tmp_path, lock):
             "deb": {
                 "release": "noble",
                 "arch": "amd64",
-                "install_root": f"/opt/{spec.name}",
+                "install_root": f"/opt/{distribution_name(spec.name)}",
                 "maintainer": "Ada <ada@example.org>",
                 "package_source": {"wheels": "file:///srv/wheels"},
             },

@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from servemi.interfaces import TestOutcome
+from servemi_spec.names import distribution_name
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 
 __all__ = ["IMAGE", "check_deb", "container_runtime"]
@@ -64,7 +65,7 @@ def check_deb(deb: Path, run: Path, *, artifact_cache: Path | None = None) -> Te
     if runtime is None:
         return TestOutcome("not-tested", "no container runtime")
     config = to_plain(load_yaml_file(run / "package-config.yaml"))
-    package = str(config["package"]["name"])
+    package = distribution_name(str(config["package"]["name"]))
     root = str(config["deb"]["install_root"])
     sources = ""
     mounts = ["-v", f"{deb.parent.resolve()}:/dist:ro", *find_links_mounts(locks=run.glob("pylock*.toml"))]

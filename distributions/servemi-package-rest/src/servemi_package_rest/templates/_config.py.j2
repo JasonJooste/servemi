@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: MIT-0 #}
-"""The config of {{ package }} (generated, do not edit)."""
+"""The config of this server (generated, do not edit)."""
 
 from typing import ClassVar
 
@@ -16,7 +16,7 @@ MODEL_COMMAND = ({{ model_command | map('tojson') | join(', ') }})
 
 
 class RestConfig(RuntimeConfig):
-    """The configuration of {{ package }}: where it listens and how it reaches the model."""
+    """The configuration of this server: where it listens and how it reaches the model."""
 
     settable: ClassVar[frozenset[str]] = frozenset({"host", "port", "model_command", "log", "env"})
 
