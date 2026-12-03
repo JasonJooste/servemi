@@ -6,7 +6,7 @@ Prepared by Jason Jooste
 Personal open-source project  
 2026-11-26
 
-> **Status:** in progress. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`), 31 (`mvp-codec`), 32 (`mvp-config-names`), 33 (`mvp-package-prefix`), 34 (`mvp-command-names`), 35 (`mvp-help-config`), 36 (`mvp-venv-detect`), 37 (`mvp-suggested-templates`), 38 (`mvp-accel-index`), 39 (`mvp-mlflow3`), 40 (`mvp-install-python`). Remaining: showing the §2.4 success test; the plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** merged into `main` (2026-12-03): every feature is merged and the §2.4 success test has been shown. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`), 31 (`mvp-codec`), 32 (`mvp-config-names`), 33 (`mvp-package-prefix`), 34 (`mvp-command-names`), 35 (`mvp-help-config`), 36 (`mvp-venv-detect`), 37 (`mvp-suggested-templates`), 38 (`mvp-accel-index`), 39 (`mvp-mlflow3`), 40 (`mvp-install-python`). The plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -122,6 +122,16 @@ The vision's CON-1 to CON-10 apply. The MVP adds:
 ### 2.4 User Characteristics
 
 The vision's user classes apply. In the MVP the author is the porter, the repository maintainer and the first consumer; the success test is that the reference models, and at least three real models chosen at the end of the phase (one pure-Python, two MLflow), go from source to a tested, published package with no hand-written glue. Published packages need HTTPS artifact sources, so the MLflow models come from HTTPS URLs or a tracking server reached over HTTPS (local directories and loopback servers are for development only, design MVP-D-008).
+
+**Shown on 2026-12-03.** The reference models pass the end-to-end suites (`tests/e2e/`). Three real models went from source to a tested package in the local archive, with no hand-written glue (a config file each), and then from the archive to a clean environment with the README's `uv tool install` command (on the tested Python, 3.12), `fetch` from their upstream HTTPS sources, and a passing `test`:
+
+| Model | Source | Artifacts |
+|-------|--------|-----------|
+| `fashion-classifier`, pure Python (the PyTorch quickstart's FashionMNIST classifier, with the PyTorch CPU index) | a model directory and its config | the weights on Hugging Face, a `resolve/<commit>` URL |
+| `iris-sklearn`, MLflow (`mlflow.sklearn`, MLflow 3.18, a named-column table in) | `runs:/57eae9fc…/model` on a public DagsHub tracking server | the logged model's files on DagsHub |
+| `fashion-pytorch`, MLflow (`mlflow.pytorch`, MLflow 3.18, a tensor in) | `runs:/f73da7dd…/model` on the same server | the logged model's files on DagsHub |
+
+The test found features 38 (the lock with an accelerator index), 39 (MLflow 3's logged models, and registered versions in both layouts) and 40 (the README's uv command and the tested Python). Two gaps are carried to P2: a transient HTTP error fails an import or a `fetch` with no retry (one 502 from DagsHub did), and a CSV example file for an input of a batched model is rejected ("expected one row object"), so the example was written inline.
 
 ### 2.5 Assumptions and Dependencies
 
