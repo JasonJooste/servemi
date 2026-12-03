@@ -285,7 +285,9 @@ def test_the_readme_has_both_install_commands_the_tested_combination_and_the_mod
     spec, config, out = generate(workspaces("knn-model"))
     text = (out / "README.md").read_text()
     assert "```\npip install servemi-model-knn-model\n```" in text
-    assert "```\nuv tool install 'servemi-model-knn-model[pinned]'\n```" in text
+    python = config.target.python
+    assert f"```\nuv tool install 'servemi-model-knn-model[pinned]' --python {python}\n```" in text
+    assert f"`--python {python}` installs it on the Python it was tested with" in text
     assert f"Tested with Python {config.target.python} on Linux x86_64" in text
     card = text[text.index("## Model card") :]
     assert f"- License: {spec.metadata.license}" in card and f"- Source: {spec.metadata.source}" in card
@@ -294,14 +296,15 @@ def test_the_readme_has_both_install_commands_the_tested_combination_and_the_mod
 
 
 def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces, generate):
-    _, _, out = generate(workspaces("table-model"))
+    _, config, out = generate(workspaces("table-model"))
     text = (out / "README.md").read_text()
     assert (
         "pip install servemi-model-table-model-cpu --extra-index-url https://download.pytorch.org/whl/cpu\n"
         in text
     )
     assert (
-        "uv tool install 'servemi-model-table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu"
+        f"uv tool install 'servemi-model-table-model-cpu[pinned]' --python {config.target.python}"
+        " --extra-index-url https://download.pytorch.org/whl/cpu"
         " --index-strategy unsafe-best-match\n" in text
     )
     assert "installs the default index's build of torch, a larger download" in " ".join(text.split())

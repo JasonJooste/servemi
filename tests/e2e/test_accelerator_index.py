@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import re
 import shutil
 import ssl
 import subprocess
@@ -160,11 +161,12 @@ def test_the_readmes_uv_command_installs_the_pinned_versions(work, lit, accelera
     assert published.returncode == 0, published.stderr
     readme = (lit / "src" / "README.md").read_text()
     strategy = ["--index-strategy", "unsafe-best-match"]
-    command = f"uv tool install 'servemi-model-lit[pinned]' --extra-index-url {index} {' '.join(strategy)}"
-    assert command in readme
+    python = re.search(r"\[pinned\]' --python (\S+)", readme).group(1)
+    command = f"uv tool install 'servemi-model-lit[pinned]' --python {python} --extra-index-url {index}"
+    assert f"{command} {' '.join(strategy)}" in readme
 
     env = dict(work.env, UV_TOOL_DIR=str(tmp_path / "tools"), UV_TOOL_BIN_DIR=str(tmp_path / "bin"))
-    install = ["uv", "tool", "install", "servemi-model-lit[pinned]"]
+    install = ["uv", "tool", "install", "servemi-model-lit[pinned]", "--python", python]
     install += ["--extra-index-url", (archive / "simple").resolve().as_uri(), "--extra-index-url", index]
 
     def run(*extra: str) -> subprocess.CompletedProcess[str]:

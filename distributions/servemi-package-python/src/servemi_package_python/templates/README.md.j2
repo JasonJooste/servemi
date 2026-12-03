@@ -16,9 +16,12 @@ pip install {{ package }}{% if index %} --extra-index-url {{ index }}{% endif %}
 versions it was tested with, install it as a tool with the `pinned` extra (`pipx install` works too):
 
 ```
-uv tool install '{{ package }}[pinned]'{% if index %} --extra-index-url {{ index }} --index-strategy unsafe-best-match{% endif %}
+uv tool install '{{ package }}[pinned]' --python {{ target_python }}{% if index %} --extra-index-url {{ index }} --index-strategy unsafe-best-match{% endif %}
 
 ```
+
+`--python {{ target_python }}` installs it on the Python it was tested with: the `pinned` versions
+apply to that Python only, and uv ignores the upper bound of a package's `Requires-Python`.
 {% if index %}
 
 `--index-strategy unsafe-best-match` lets uv take each package from whichever index has the pinned
