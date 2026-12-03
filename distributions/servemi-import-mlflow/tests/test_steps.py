@@ -62,7 +62,8 @@ def test_the_observed_form(raw, form):
 )
 def test_a_tensor_output_comes_from_any_single_column_form(raw):
     out = steps(outputs=TENSOR).postprocess(raw)
-    assert out["predictions"].dtype == np.float64 and out["predictions"].tolist() == [1.0, 2.0]
+    # the form is converted, the dtype is the model's: io.casting decides in the IO class (MVP-D-057)
+    assert out["predictions"].dtype == np.int64 and out["predictions"].tolist() == [1, 2]
 
 
 def test_a_scalar_is_a_batch_of_one():
@@ -80,7 +81,8 @@ def test_several_outputs_come_from_a_dict_or_a_dataframe_by_column():
     frame = pd.DataFrame({"score": [1.0, 2.0], "label": ["a", "b"]})
     for raw in (frame, {"score": [1.0, 2.0], "label": ["a", "b"]}):
         out = steps(outputs=SEVERAL).postprocess(raw)
-        assert out["score"].dtype == np.float32 and out["label"] == ["a", "b"]
+        # the form is converted, the dtype is not: io.casting decides in the IO class (MVP-D-057)
+        assert out["score"].dtype == np.float64 and out["label"] == ["a", "b"]
 
 
 def test_several_outputs_from_another_form_fail_naming_it():
