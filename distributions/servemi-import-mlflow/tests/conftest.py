@@ -61,8 +61,11 @@ def config(work):
 
 @pytest.fixture
 def tracking(monkeypatch, reference):
-    """A tracking server on loopback holding run ``r1`` (the tensor model) at ``model`` and registered
-    model ``scaler`` version 3 pointing at it. Returns the list of requests it answered."""
+    """A tracking server on loopback holding the tensor model twice: in MLflow 2's layout, as run
+    ``r1``'s artifacts under ``model``, and in MLflow 3's, as logged model ``m-abc`` named ``model``
+    that run ``r3`` produced. Registered model ``scaler`` has version 3 (source ``runs:/r1/model``),
+    4 (MLflow 2's artifact URI of that run) and 5 (``models:/m-abc``). Returns the requests it
+    answered."""
     model = reference("ref-mlflow-tensor")
     files = {f"model/{p.relative_to(model).as_posix()}": p for p in model.rglob("*") if p.is_file()}
     requests: list[str] = []
@@ -90,13 +93,34 @@ def tracking(monkeypatch, reference):
                     entries.append({"path": name, "is_dir": False, "file_size": files[name].stat().st_size})
                     assert "/" not in rest
                 return self._send(json.dumps({"files": entries}).encode())
+            if url.path == "/api/2.0/mlflow/model-versions/get" and query.get("name") == "scaler":
+                versions = {
+                    "3": {"source": "runs:/r1/model", "run_id": "r1"},
+                    "4": {"source": "mlflow-artifacts:/1/r1/artifacts/model", "run_id": "r1"},
+                    "5": {"source": "models:/m-abc", "run_id": "r3"},
+                }
+                found = versions.get(query.get("version", ""))
+                return self._send(json.dumps({"model_version": found} if found else {}).encode())
             if url.path == "/api/2.0/mlflow/model-versions/get":
-                found = (
-                    {"model_version": {"source": "runs:/r1/model"}}
-                    if query == {"name": "scaler", "version": "3"}
-                    else {}
+                return self._send(b"{}")
+            if url.path == "/api/2.0/mlflow/artifacts/list":
+                return self._send(b"{}")  # r3 keeps no artifacts of its own
+            if url.path == "/api/2.0/mlflow/runs/get":
+                outputs = (
+                    {"model_outputs": [{"model_id": "m-abc", "step": 0}]} if query["run_id"] == "r3" else {}
                 )
-                return self._send(json.dumps(found).encode())
+                return self._send(json.dumps({"run": {"info": {}, "outputs": outputs}}).encode())
+            if url.path == "/api/2.0/mlflow/logged-models/m-abc":
+                return self._send(
+                    json.dumps({"model": {"info": {"model_id": "m-abc", "name": "model"}}}).encode()
+                )
+            if url.path == "/api/2.0/mlflow/logged-models/m-abc/artifacts/directories":
+                entries = [{"path": n.removeprefix("model/"), "is_dir": False} for n in files]
+                return self._send(json.dumps({"files": entries}).encode())
+            if url.path == "/ajax-api/2.0/mlflow/logged-models/m-abc/artifacts/files":
+                name = f"model/{query.get('artifact_file_path', '')}"
+                if name in files:
+                    return self._send(files[name].read_bytes())
             if url.path == "/get-artifact" and query.get("run_id") == "r1" and query.get("path") in files:
                 return self._send(files[query["path"]].read_bytes())
             self._send(b"{}", 404)

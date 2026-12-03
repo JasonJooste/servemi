@@ -6,6 +6,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from servemi_import_mlflow import dependencies
 from servemi_spec.yamlconf import load_yaml_file, to_plain
 
@@ -114,6 +116,34 @@ def test_a_run_and_a_registered_model_are_read_from_the_tracking_server(work, ru
     }
 
 
+@pytest.mark.parametrize(
+    ("ref", "revision"),
+    [
+        ("runs:/r3/model", "mlflow-model:m-abc"),  # MLflow 3: the run's logged model named model
+        ("models:/m-abc", "mlflow-model:m-abc"),
+        ("models:/scaler/5", "mlflow-model:m-abc"),  # a version whose source is the logged model
+        ("models:/scaler/4", "mlflow-run:r1"),  # MLflow 2: the source is the run's artifact URI
+    ],
+)
+def test_mlflow_3_logged_models_and_mlflow_2_registered_versions(work, run, config, tracking, ref, revision):
+    """MVP-D-067: every reference gives the same files as ``runs:/r1/model``."""
+    assert run("import", "mlflow", "runs:/r1/model", "--config", config(TENSOR))[0] == 0
+    expected = {
+        n: f["sha256"] for n, f in spec_of(work, "scaler")["artifacts"]["mlflow_model"]["files"].items()
+    }
+    code, _, err = run("import", "mlflow", ref, "--config", config(TENSOR))
+    assert code == 0, err
+    files = spec_of(work, "scaler")["artifacts"]["mlflow_model"]["files"]
+    assert {n: f["sha256"] for n, f in files.items()} == expected
+    sidecar = to_plain(load_yaml_file(latest(work, "scaler") / "spec-provenance.yaml"))["meta"]
+    assert sidecar["model_ref"] == ref and sidecar["resolved_revision"] == revision
+    if revision.startswith("mlflow-model:"):
+        assert (
+            "/ajax-api/2.0/mlflow/logged-models/m-abc/artifacts/files?artifact_file_path=MLmodel"
+            in (files["MLmodel"]["source"])
+        )
+
+
 def test_the_downloads_are_in_the_artifact_cache_by_hash(work, run, config, tracking):
     import os
     from pathlib import Path
@@ -144,11 +174,21 @@ def test_references_that_cannot_be_read_say_why(work, run, config, reference, mo
     assert "runs:/<run_id>/<artifact path>" in run("import", "mlflow", "runs:/r1", "--config", cfg)[2]
     assert "only directories" in run("import", "mlflow", "s3://bucket/model", "--config", cfg)[2]
     assert "a version number" in run("import", "mlflow", "models:/scaler/latest", "--config", cfg)[2]
+    assert (
+        "or models:/m-<logged model id>" in run("import", "mlflow", "models:/scaler@prod", "--config", cfg)[2]
+    )
 
 
 def test_a_run_without_that_model_is_refused(work, run, config, tracking):
     code, _, err = run("import", "mlflow", "runs:/r1/other", "--config", config(TENSOR))
     assert code == 2 and "no MLmodel under other" in err
+    code, _, err = run("import", "mlflow", "runs:/r3/other", "--config", config(TENSOR))
+    assert code == 2 and "no MLmodel under other" in err  # r3's logged model is named model
+
+
+def test_a_registered_version_with_another_source_is_refused(work, run, config, tracking):
+    code, _, err = run("import", "mlflow", "models:/scaler/9", "--config", config(TENSOR))
+    assert code == 2 and "neither a run's artifacts nor a logged model" in err
 
 
 def test_an_unreachable_tracking_server_is_an_environment_failure(work, run, config, monkeypatch):
