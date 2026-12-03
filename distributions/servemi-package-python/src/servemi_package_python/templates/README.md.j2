@@ -13,7 +13,7 @@ pip install {{ package }}{% if index %} --extra-index-url {{ index }}{% endif %}
 ```
 
 `pip install` is for using the package as a library. To run it as a command, with exactly the
-versions it was tested with, install it as a tool with the `pinned` extra (`pipx install` works too):
+versions it was tested with, install it as a tool with the `pinned` extra (`pipx install --python` works too):
 
 ```
 uv tool install '{{ package }}[pinned]' --python {{ target_python }}{% if index %} --extra-index-url {{ index }} --index-strategy unsafe-best-match{% endif %}

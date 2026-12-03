@@ -131,7 +131,7 @@ The vision's user classes apply. In the MVP the author is the porter, the reposi
 | `iris-sklearn`, MLflow (`mlflow.sklearn`, MLflow 3.18, a named-column table in) | `runs:/57eae9fc…/model` on a public DagsHub tracking server | the logged model's files on DagsHub |
 | `fashion-pytorch`, MLflow (`mlflow.pytorch`, MLflow 3.18, a tensor in) | `runs:/f73da7dd…/model` on the same server | the logged model's files on DagsHub |
 
-The test found features 38 (the lock with an accelerator index), 39 (MLflow 3's logged models, and registered versions in both layouts) and 40 (the README's uv command and the tested Python). Two gaps are carried to P2: a transient HTTP error fails an import or a `fetch` with no retry (one 502 from DagsHub did), and a CSV example file for an input of a batched model is rejected ("expected one row object"), so the example was written inline.
+The test found features 38 (the lock with an accelerator index), 39 (MLflow 3's logged models, and registered versions in both layouts) and 40 (the README's uv command and the tested Python). Two gaps are carried to P2: a transient HTTP error fails an import or a `fetch` with no retry (one 502 from DagsHub did), and a one-row CSV example file for an input of a batched model is rejected ("expected one row object"), a known defect against R-FUNC-SPEC-012, so the example was written inline. Both are in P2's plan.
 
 ### 2.5 Assumptions and Dependencies
 
@@ -357,7 +357,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
 | R-INST-001 | `uv tool install servemi` gives the CLI with the pure-Python importer; `servemi-import-mlflow`, `servemi-package-python`, `-deb`, `-rest`, `servemi-inference-runtime` and `servemi-archive` install separately; all share one version number. | D | 12 |
-| R-INST-002 | Each pure-Python reference package (the MLflow ones have development sources, which the archive refuses, design MVP-D-008) installs with `uv tool install "<pkg>[pinned]" --extra-index-url <archive>/simple` and then `<pkg> fetch`, and with `pip install --extra-index-url <archive>/simple <pkg>` into a project environment. A package with an accelerator index installs with the README's uv command, which adds `--index-strategy unsafe-best-match` (design MVP-D-066). The uv command installs on the tested Python (`--python`, design MVP-D-068). | D | 8, 38, 40 |
+| R-INST-002 | Each pure-Python reference package (the MLflow ones have development sources, which the archive refuses, design MVP-D-008) installs with `uv tool install "<pkg>[pinned]" --python <X.Y> --extra-index-url <archive>/simple` (the tested Python, design MVP-D-068) and then `<pkg> fetch`, and with `pip install --extra-index-url <archive>/simple <pkg>` into a project environment. A package with an accelerator index installs with the README's uv command, which adds `--index-strategy unsafe-best-match` (design MVP-D-066). | D | 8, 38, 40 |
 | R-BUILD-001 | A GitHub Actions workflow builds every distribution on a `v*` tag and publishes them to PyPI with trusted publishing. | I | 12 |
 | R-BUILD-002 | `_servemi/` in each package holds `spec.yaml`, `package-config.yaml`, `pylock.toml` and both sidecars; `--version` reports the ServeMI version and the three hashes. | T | 6 |
 | R-MAINT-001 | The end-to-end suite packages, tests and runs every reference model with every MVP packager in CI. | I | 12 |
