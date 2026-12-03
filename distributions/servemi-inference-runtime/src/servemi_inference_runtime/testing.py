@@ -37,8 +37,19 @@ class TestReport:
         return all(result.passed for result in self.results)
 
 
-def _read_file(path: Path) -> Any:
+def _read_file(path: Path, row: bool = False) -> Any:
+    """A file's value in the wire form; with ``row``, a table file's one row, as one row object
+    (a batched model's table input or output, whose item is a row, MVP-D-069)."""
     suffix = path.suffix.lower()
+    if row:
+        rows = _read_file(path)
+        if not isinstance(rows, list) or len(rows) != 1:
+            count = len(rows) if isinstance(rows, list) else "no"
+            raise ValueError(
+                f"{path.name}: holds {count} rows; an example of a batched model is one item, "
+                "so its table file holds one row"
+            )
+        return rows[0]
     if suffix == ".npy":
         import numpy as np
 
@@ -64,8 +75,8 @@ def _read_file(path: Path) -> Any:
 
 
 def _resolve(value: Any, base: Path) -> Any:
-    if isinstance(value, Mapping) and "file" in value and set(value) <= {"file", "sha256"}:
-        return _read_file(base / value["file"])
+    if isinstance(value, Mapping) and "file" in value and set(value) <= {"file", "sha256", "row"}:
+        return _read_file(base / value["file"], row=bool(value.get("row")))
     return value
 
 

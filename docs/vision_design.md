@@ -1,7 +1,7 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.13  
+Version 0.14  
 Prepared by Jason Jooste  
 Personal open-source project  
 2026-12-03
@@ -42,6 +42,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-003, D-019, D-023, D-030, design principles 5 and 7, V-004 and V-006 ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.11 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: D-064 (each importer and packager is a command named after its distribution; `servemi import <importer>` and `servemi package <packager>` dispatch to them; MVP-D-060). Revised: D-045 and the commands overview. | 0.13 |
+| Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-049 (transient download errors are retried, in P2). | 0.14 |
 
 ## 1. Introduction
 
@@ -690,6 +691,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** getting artifacts: download on first use; bundle in the package; a separate weights package; per-packager behaviour; upstream references plus an explicit `fetch`; letting a source library download (e.g. `from_pretrained`). Fallbacks: upstream only; a redirect proxy; a backup mirror; a proxy with a mirror; a mirror plus sources users add. Bundled and derived artifacts: sources per kind; a `bundled` source copied by `fetch`; a generic ordered source list. Source types: pinned URLs; an `hf://` shorthand; URL schemes with `https` first. On disk: per-package directories; a shared per-user store; a system store; one namespace under ServeMI.
 - **Outcome:** an explicit per-file list in the spec (name, upstream URL pinned to a revision, checksum, size) and an explicit `fetch`; only that gives offline runs, verify-before-load, a `fetch` without the framework, and one mechanism for every source. At run time a package only verifies. Sources are URLs by scheme (`https://` and local in the MVP, others later without changing the format); an HF file is a plain `resolve/<commit>` URL. One source rule: **upstream if there is one, then the archive's mirror** (`artifacts/sha256/<hash>`), with users' `artifact_sources` first and every fallback logged. **Derived** artifacts are written at packaging time into the target archive's mirror and have only the mirror; **bundled** artifacts ship as package data and have no sources. The package config's `archive` field names the **target archive**, by default the local file archive (like a local MLflow store); its mirror URL is fixed at generation, so publishing elsewhere means regenerating. Packaging writes only derived files into the mirror; publishing copies upstream files in. On disk, each package uses its own namespace, `$XDG_CACHE_HOME/<pkg>/<version>/` next to `~/.config/<pkg>/`, and artifacts are found by name; shared weight stores aren't worth it on a user machine.
   - **Revised in the MVP phase (MVP-D-008):** development MLflow tracking servers serve artifacts over `http://localhost`. Options: reject them; treat loopback `http://` as a development source, like `file://`; accept any `http://`. Outcome: loopback `http://` is a development source: `fetch` accepts it, packages using it are marked for development only, and the archive refuses them.
+  - **Revised in the MVP phase (success test):** a transient error from a source (HTTP 429 or 5xx, a timeout, a reset connection) failed an import and would fail a `fetch` outright; one 502 from a public MLflow server did. Both retry such errors a few times with backoff before moving to the next source or failing; planned for P2 (§2.6), the details in the P2 phase documents.
 
 #### D-050 `servemi-archive`: a static layout and one opinionated server
 - **Options:** (a) the layout and a publish command; (b) (a) plus one opinionated HTTP server; (c) existing servers in a compose file; (d) no archive tool in the MVP. Reviewed and not adopted as servers, since they add little over static files: pypiserver, devpi, MinIO/Garage, `registry:2`. aptly or reprepro may still build the static apt repository (D-052).
