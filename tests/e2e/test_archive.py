@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -83,8 +84,21 @@ def test_a_published_package_installs_from_the_archive_and_fetches_from_the_mirr
     env = dict(work.env, UV_TOOL_DIR=str(tmp_path / "tools"), UV_TOOL_BIN_DIR=str(tmp_path / "bin"))
     env["PATH"] = f"{tmp_path / 'bin'}:{work.env['PATH']}"
     env["SIZED__ARTIFACTS_DIR"] = str(tmp_path / "artifacts")
+    readme = (wheel.parent.parent / "src" / "README.md").read_text()
+    python = re.search(r"\[pinned\]' --python (\S+)", readme).group(1)  # the README's command
     installed = run(
-        ["uv", "tool", "install", "servemi-model-sized[pinned]", "--extra-index-url", index], env, tmp_path
+        [
+            "uv",
+            "tool",
+            "install",
+            "servemi-model-sized[pinned]",
+            "--python",
+            python,
+            "--extra-index-url",
+            index,
+        ],
+        env,
+        tmp_path,
     )
     assert installed.returncode == 0, installed.stderr
     fetched = run(["servemi-model-sized", "fetch"], env, tmp_path)
