@@ -37,6 +37,17 @@ class TestReport:
         return all(result.passed for result in self.results)
 
 
+def _rows(path: Path, frame: Any) -> Any:
+    """A table file's one row: an example is one item, and a table field's item is one row object
+    (MVP-V-012, MVP-D-069)."""
+    rows = json.loads(frame.to_json(orient="records", date_format="iso"))
+    if len(rows) != 1:
+        raise ValueError(
+            f"{path.name}: holds {len(rows)} rows; an example is one item, so its table file holds one row"
+        )
+    return rows[0]
+
+
 def _read_file(path: Path) -> Any:
     suffix = path.suffix.lower()
     if suffix == ".npy":
@@ -49,11 +60,11 @@ def _read_file(path: Path) -> Any:
     if suffix == ".csv":
         import pandas as pd
 
-        return json.loads(pd.read_csv(path).to_json(orient="records", date_format="iso"))
+        return _rows(path, pd.read_csv(path))
     if suffix == ".parquet":
         import pandas as pd
 
-        return json.loads(pd.read_parquet(path).to_json(orient="records", date_format="iso"))
+        return _rows(path, pd.read_parquet(path))
     if suffix == ".safetensors":
         from safetensors.numpy import load_file
 

@@ -87,3 +87,22 @@ def test_the_archive_refuses_the_package_because_its_sources_are_local_files(wor
         cwd=work.root, env=work.env, capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert published.returncode == 2 and "development sources" in published.stderr
+
+
+SKLEARN_FILE = """
+metadata: {name: pricer, version: 1.0.0, description: Prices., authors: [{name: Ada}], license: MIT, source: "https://example.org/p"}
+environment: {python: ">=3.12,<3.13"}
+examples:
+  - request: {inputs: {data: {file: house.csv}}, parameters: {}}
+    response: {outputs: {predictions: 200.0}}
+    tolerance: {atol: 0.001, rtol: 0.001}
+"""
+
+
+def test_a_batched_models_table_example_file_is_its_one_row(work):
+    """R-FUNC-SPEC-012, MVP-D-069: found by the MVP's success test, where a one-row CSV failed."""
+    (work.root / "house.csv").write_text("area,rooms\n100.0,3\n", encoding="utf-8")
+    done = import_and_package(work, "ref-mlflow-sklearn", SKLEARN_FILE, ", scikit-learn==1.7.0")
+    assert done.returncode == 0, done.stdout + done.stderr
+    (entry,) = result_of(work, "pricer")
+    assert entry["status"] == "passed"
