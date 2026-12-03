@@ -5,7 +5,7 @@ from __future__ import annotations
 import tomllib
 
 from servemi.interfaces import LockRequest
-from servemi.packaging.lock import inputs_hash, lock_inputs
+from servemi.packaging.lock import inputs_hash, lock_inputs, lock_project
 
 
 def package(run, capsys, imported, *args):
@@ -115,3 +115,25 @@ def test_a_hand_edited_lock_table_is_stale(work, imported, fake, run, capsys):
     code, _, err = package(run, capsys, imported, "--lock", kept)
     assert code == 2
     assert "stale lock" in err
+
+
+def test_without_an_index_the_lock_project_has_only_the_dependencies():
+    text = lock_project(LockRequest("pylock.toml", ("numpy>=1.26",), "3.12.0", None))
+    data = tomllib.loads(text)
+    assert data["project"]["dependencies"] == ["numpy>=1.26"]
+    assert "tool" not in data
+
+
+def test_with_an_index_only_the_index_tables_packages_come_from_it():
+    """MVP-D-066: the accelerator index is explicit, so numpy and the rest come from PyPI."""
+    deps = ("Torch>=2.4", "torchvision[extra]>=0.19", "numpy>=2.0")
+    text = lock_project(LockRequest("pylock.toml", deps, "3.12.0", "https://example.org/cpu"))
+    data = tomllib.loads(text)
+    assert data["project"]["dependencies"] == list(deps)
+    assert data["tool"]["uv"]["index"] == [
+        {"name": "accelerator", "url": "https://example.org/cpu", "explicit": True}
+    ]
+    assert data["tool"]["uv"]["sources"] == {
+        "torch": {"index": "accelerator"},
+        "torchvision": {"index": "accelerator"},
+    }

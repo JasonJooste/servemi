@@ -24,6 +24,7 @@ from servemi import __version__
 from servemi.interfaces import Sidecars
 from servemi.package_config import PythonConfig
 from servemi.packaging.config_stage import config_text
+from servemi.packaging.lock import accelerator_packages
 from servemi_package_python.docs import describe_docs, indent_docstring
 from servemi_package_python.rewrite import rewrite_imports, top_level_names
 from servemi_package_python.schema import SchemaContext, schema_context
@@ -310,6 +311,7 @@ def generate_source(
             requires_python=spec.environment.python,
             target_python=config.target.python,
             index=spec.environment.index,
+            accelerator=" and ".join(accelerator_packages(spec.environment.dependencies)),
             env_prefix=config.package.env_prefix,
             inputs=inputs,
             outputs=outputs,
