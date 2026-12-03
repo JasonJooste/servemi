@@ -151,7 +151,7 @@ docstring of `scripts/git-hooks/llm.py` has examples.
 ### Licensing of copied files
 
 ServeMI is MIT-licensed, except the files that are written into generated packages: the Jinja
-templates and the few files copied byte for byte (the REST app, the MLflow steps module). Those are licensed **MIT-0** (no attribution needed), so a
+templates and the few files copied into a package (the REST app and its session client, and the MLflow steps module, whose `CONFIG` line import fills in). Those are licensed **MIT-0** (no attribution needed), so a
 generated package can carry the model's licence alone (R-COMP-001, D-008). Each such file starts
 with an `SPDX-License-Identifier: MIT-0` header, and a CI check enforces it. By contributing to
 those files you agree to license your contribution under MIT-0.

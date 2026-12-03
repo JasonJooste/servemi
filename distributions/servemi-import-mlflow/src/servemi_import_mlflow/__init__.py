@@ -55,12 +55,14 @@ def dependencies(text: str) -> list[str]:
     found: list[str] = []
     for line in text.splitlines():
         line = line.split(" #")[0].strip()
-        if not line or line.startswith(("#", "-")):
+        if not line or line.startswith("#"):
             continue
         line = _LOCAL_VERSION.sub(r"\1", line)
         try:
-            Requirement(line)
+            parsed = Requirement(line) if not line.startswith("-") else None
         except InvalidRequirement:
+            parsed = None
+        if parsed is None or parsed.url:  # an option, a path, or a URL: nothing a spec can hold
             log.warning(f"requirements.txt: skipped {line!r}, which isn't a requirement the spec can hold")
             continue
         found.append(line)

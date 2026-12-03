@@ -225,3 +225,33 @@ def test_python_kind_values_are_strict_in_python_and_in_json(echo):
     assert module.Params(times=3).times == 3
     run = echo.cli("predict", stdin='{"inputs": {"text": "ab"}, "parameters": {"times": "3"}}')
     assert run.returncode == 2 and json.loads(run.stdout)["error"]["code"] == "invalid_input"
+
+
+def test_fetch_and_the_constructor_warn_about_a_cuda_torch(echo, tmp_path):
+    """R-FUNC-INF-013: a CUDA build installed (a dist-info is enough for ``importlib.metadata``)."""
+    import subprocess
+    import sys
+
+    fake = tmp_path / "fake-site"
+    info = fake / "torch-2.4.0+cu121.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: torch\nVersion: 2.4.0+cu121\n", encoding="utf-8"
+    )
+    env = {**echo.env, "PYTHONPATH": f"{fake}:{echo.env.get('PYTHONPATH', '')}"}
+
+    fetched = echo.cli("fetch", env=env)
+    assert fetched.returncode == 0, fetched.stderr.decode()
+    made = subprocess.run(
+        [sys.executable, "-c", f"import {echo.module} as m; m.Model()"],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    assert made.returncode == 0, made.stderr.decode()
+    for stderr in (fetched.stderr.decode(), made.stderr.decode()):
+        assert (
+            stderr.count("runs on the CPU only") == 1
+            and "torch (cu121)" in stderr
+            and "--index-url" in stderr
+        )

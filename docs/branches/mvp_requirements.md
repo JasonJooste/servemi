@@ -431,7 +431,7 @@ Each feature adds the per-requirement rows to the table below as its tests land:
 | Requirement | Test | Status |
 |-------------|------|--------|
 | R-FUNC-SPEC-001 | `test_yamlconf.py` (strict loader), `test_spec_valid.py` (YAML and JSON round trips, `.json` rejected) | passing |
-| R-FUNC-SPEC-002 | `test_spec_invalid.py` (147 invalid specs, each naming its field), `test_spec_valid.py` (every valid spec passes); "no packager defines a default" is inspected in features 5 and 6 | passing (part) |
+| R-FUNC-SPEC-002 | `test_spec_invalid.py` (147 invalid specs, each naming its field), `test_spec_valid.py` (every valid spec passes); "no packager defines a default" inspected on 2026-12-03: no `servemi-package-*` module gives a spec field a value the spec doesn't hold (the deb and REST copyright files fall back to the package name for authors, which a valid spec, with at least one author, never reaches) | passing |
 | R-FUNC-SPEC-003 | `test_spec_invalid.py` (`spec-version-*`), `test_partial_and_errors.py` | passing |
 | R-FUNC-SPEC-004, -005, -006 | `test_spec_invalid.py` (`input-name-*`, `input-kind-*`, `parameter-*`, `python-nested-tensor`), `test_rules.py` (an input and a parameter may share a name); the conformance test across interfaces is in feature 6 | passing (part) |
 | R-FUNC-SPEC-007 | `test_export.py` (the batch form of every kind); the generated pipeline's loops are in feature 6 | passing (part) |
@@ -505,7 +505,7 @@ The tests of feature 6 are in `distributions/servemi-package-python/tests/runtim
 | R-OBS-002 | `test_cli_python.py` (`--version`), `servemi-package-rest/tests/test_app.py` and `tests/e2e/test_rest.py` (`/metadata`) | passing |
 | R-PERF-001 | `test_serve.py` (500 requests after 20 warm-ups: the median added latency of a session request is at most 50 ms) | passing |
 | R-FUNC-PKG-002, R-FUNC-PKG-012, R-FUNC-PKG-013 | `distributions/servemi-package-python/tests/test_generate.py` (`ruff check` and `ruff format --check` over every rendered file), `test_cli_python.py` (the package runs with every `servemi*` module blocked but the runtime and `servemi-spec`; `pytest --pyargs <mod>.tests` runs the generated example tests; `<pkg> test`); the clean-environment install is in the feature 7 table | passing |
-| R-FUNC-INF-013 | `test_cli_python.py` (CUDA builds warn, naming the package and the CPU index command; CPU builds don't) | passing (part: the warning from `fetch` and the constructor is not tested) |
+| R-FUNC-INF-013 | `test_cli_python.py` (CUDA builds warn, naming the package and the CPU index command; CPU builds don't; `fetch` and the constructor each warn once with a CUDA torch installed) | passing |
 | R-REL-002 | `test_artifacts.py` (missing and corrupted artifacts), `test_cli_python.py` (a missing dependency) | passing |
 | R-FUNC-SPEC-016, R-FUNC-SPEC-017 (the adapters' part) | `test_schema_equality.py` (each tensor and table adapter's schema equals `servemi_spec.export_json_schema`, single and batch) | passing |
 | R-COMP-001 | `test_spdx.py` and `scripts/check_spdx.py` (the CI job is feature 12's) | passing |
