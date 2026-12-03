@@ -92,7 +92,7 @@ def _convert(value: Any, output: dict[str, Any]) -> Any:
 
     kind = output["kind"]
     if kind == "tensor":
-        return np.asarray(value).astype(output["dtype"])
+        return np.asarray(value)  # the dtype as returned: io.casting applies (MVP-D-057)
     if kind == "python":
         return value.tolist() if hasattr(value, "tolist") else list(value)
     return value if isinstance(value, pd.DataFrame) else pd.DataFrame(value)
