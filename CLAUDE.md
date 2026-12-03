@@ -1,9 +1,12 @@
 # ServeMI
 
-ServeMI (*Serve Model Inference*) turns ML models into ready-to-use packages (Python, Debian, REST, ROS, …) from one complete, declarative spec. There is no code yet: the project is at the requirements and design stage.
+ServeMI (*Serve Model Inference*) turns ML models into ready-to-use packages (Python, Debian, REST, ROS, …) from one complete, declarative spec. The MVP (two importers, three packagers, a local archive) is built and merged; later phases are planned in `docs/`.
 
 ## Layout
 - `docs/`: the vision SRS and SDD (`vision_requirements.md`, `vision_design.md`), one requirements and design pair per phase in `docs/branches/` (`<phase>_requirements.md`, `<phase>_design.md`), and the vendored templates in `docs/des_req_templates/`.
+- `distributions/`: one directory per distribution of the uv workspace (`servemi-spec`, `servemi`, `servemi-inference-runtime`, the importers, the packagers, `servemi-archive`), each with its `tests/`.
+- `tests/e2e/` (end-to-end suites, real `servemi` and `uv`, the network) and `tests/reference/` (the reference MLflow models).
+- `docs/guide/`: the user guide, its snippets run as tests (Sybil).
 - `scripts/git-hooks/`: the document checks (see below), turned on by `make hooks`.
 
 ## Requirements, design and branches

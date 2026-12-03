@@ -210,9 +210,16 @@ def test_another_importers_setting_is_refused(work, run, config, reference):
     assert code != 0 and "entry" in err
 
 
-def test_the_requirements_lose_their_local_versions():
-    text = "# a comment\ntorch==2.4.0+cpu\nnumpy>=1.26  # pinned\n-r other.txt\n\nscikit-learn==1.5.2+cu121\nnot a requirement !!\n"
-    assert dependencies(text) == ["torch==2.4.0", "numpy>=1.26", "scikit-learn==1.5.2"]
+def test_the_requirements_lose_their_local_versions(caplog):
+    text = (
+        "# a comment\ntorch==2.4.0+cpu\nnumpy>=1.26  # pinned\n-r other.txt\n\nscikit-learn==1.5.2+cu121\n"
+        "not a requirement !!\nmylib @ https://example.org/mylib-1.0-py3-none-any.whl\n"
+    )
+    with caplog.at_level("WARNING", logger="servemi"):
+        assert dependencies(text) == ["torch==2.4.0", "numpy>=1.26", "scikit-learn==1.5.2"]
+    skipped = [r.getMessage() for r in caplog.records]
+    assert len(skipped) == 3  # the option, the line that isn't one, and the URL: each with a warning
+    assert all("isn't a requirement the spec can hold" in m for m in skipped)
 
 
 TENSOR = """
