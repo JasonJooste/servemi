@@ -20,5 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The runtime modules and Jinja templates that are copied into generated packages are licensed
-MIT-0 instead (see CONTRIBUTING.md, "Licensing of copied files").
+The files written into generated packages, the Jinja templates and the files copied byte for byte
+(the REST app, the MLflow steps module), are licensed MIT-0 instead (see CONTRIBUTING.md,
+"Licensing of copied files"). The inference runtime library, which generated packages import, is
+MIT like the rest.

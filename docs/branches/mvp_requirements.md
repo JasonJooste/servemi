@@ -1,10 +1,10 @@
 # Software Requirements Specification
 ## For ServeMI — MVP phase
 
-Version 0.1  
+Version 1.0  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-26
+2026-12-03
 
 > **Status:** merged into `main` (2026-12-03): every feature is merged and the §2.4 success test has been shown. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`), 31 (`mvp-codec`), 32 (`mvp-config-names`), 33 (`mvp-package-prefix`), 34 (`mvp-command-names`), 35 (`mvp-help-config`), 36 (`mvp-venv-detect`), 37 (`mvp-suggested-templates`), 38 (`mvp-accel-index`), 39 (`mvp-mlflow3`), 40 (`mvp-install-python`), 41 (`mvp-table-example-row`). The plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
@@ -39,6 +39,7 @@ Personal open-source project
 | Name | Date | Reason For Changes | Version |
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | First draft. | 0.1 |
+| Jason Jooste | 2026-12-03 | The phase is complete: features 1 to 41 are merged and the success test is shown; merged into `main`. | 1.0 |
 
 ## 1. Introduction
 

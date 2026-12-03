@@ -1,10 +1,10 @@
 # Software Design Description
 ## For ServeMI — MVP phase
 
-Version 0.1  
+Version 1.0  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-11-26
+2026-12-03
 
 > **Status:** merged into `main` (2026-12-03) (features 1 to 41, `mvp-poc`, `mvp-spec`, `mvp-config`, `mvp-import`, `mvp-package`, `mvp-runtime`, `mvp-test`, `mvp-archive`, `mvp-mlflow`, `mvp-deb`, `mvp-rest`, `mvp-release`, `mvp-mlflow-config`, `mvp-scalar-tensor`, `mvp-shape-literals`, `mvp-init-signature`, `mvp-artifact-suggestion`, `mvp-example-suggestion`, `mvp-authors-suggestion`, `mvp-venv`, `mvp-suggested-alignment`, `mvp-io-descriptions`, `mvp-lean-dependencies`, `mvp-open-ranges`, `mvp-lowest-pythons`, `mvp-inference-runtime`, `mvp-example-paths`, `mvp-example-carry`, `mvp-local-runtime`, `mvp-package-clarity`, `mvp-codec`, `mvp-config-names`, `mvp-package-prefix`, `mvp-command-names`, `mvp-help-config`, `mvp-venv-detect`, `mvp-suggested-templates`, `mvp-accel-index`, `mvp-mlflow3`, `mvp-install-python` and `mvp-table-example-row`, are done). Every decision below is accepted; the feature plan and its progress are in [SRS §2.6](mvp_requirements.md#26-apportioning-of-requirements). Open questions are in the [MVP SRS appendix](mvp_requirements.md#appendix-a-open-questions).
 
@@ -29,6 +29,7 @@ Personal open-source project
 | Name | Date | Reason For Changes | Version |
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | First draft. | 0.1 |
+| Jason Jooste | 2026-12-03 | The phase is complete: features 1 to 41 are merged and the success test is shown; merged into `main`. | 1.0 |
 
 ## 1. Introduction
 
@@ -716,6 +717,8 @@ Config (`<REST_PREFIX>__…`, `rest.env_prefix`, `/etc/<rest>/config.yaml`): `ho
 ├── results/<distributable>.test-result.yaml       # the entry that allowed publishing it
 └── .server/compose.yaml, .server/nginx.conf       # written by `servemi-archive serve`
 ```
+
+`servemi-archive serve` writes a compose file running the `nginx:stable-alpine` image with the archive mounted read-only. Publishing downloads an upstream artifact it doesn't hold with a 60-second timeout per request.
 
 `servemi-archive publish <distributable>… [--archive DIR]` reads `test-result.yaml` from the run holding each distributable, checks that run's `package-config.yaml` against its integrity block, refuses one without a `passed` entry whose sha256 matches ("not published: knn_model-1.0.0-py3-none-any.whl has no passing test result"), refuses a package whose spec artifacts have development sources (MVP-D-008; the `file://` mirror URL of a local target archive is not one), copies every upstream artifact into `artifacts/sha256/` (verifying first, skipping hashes already there), then the distributable, then rewrites the indexes. `Packages` is written by ServeMI from each deb's control file (`dpkg-deb --field`), with no `dpkg-dev` dependency, with `Filename`, `Size` and `SHA256`; `Packages.gz` and a `Release` that lists both come with it. A deb is published like a wheel and its checks apply to the run's wheel too: its artifacts are the ones the deb's postinst fetches (MVP-D-036). `servemi-archive serve [--port 8080]` writes the compose file (nginx, read-only bind mount, dotfiles denied) and prints `docker compose -f <archive>/.server/compose.yaml up -d`.
 
