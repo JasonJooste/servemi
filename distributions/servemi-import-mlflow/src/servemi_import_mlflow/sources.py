@@ -1,4 +1,5 @@
-"""Where an MLflow model comes from: a directory, ``runs:/<run_id>/<path>`` or ``models:/<name>/<version>``.
+"""Where an MLflow model comes from: a directory, ``runs:/<run_id>/<path>``, ``models:/<name>/<version>`` or
+``models:/m-<id>``, in MLflow 2's layout (a run's artifacts) or MLflow 3's (a logged model, MVP-D-067).
 
 A run is read from the tracking server in ``MLFLOW_TRACKING_URI`` through its REST API; nothing here
 imports ``mlflow``. The model's files are downloaded into ServeMI's artifact cache
@@ -93,23 +94,6 @@ def _stage(cache: ArtifactCache, key: str, files: dict[str, bytes]) -> Path:
     return stage
 
 
-def _run(ref: str, run_id: str, path: str, cache: ArtifactCache, version: str | None) -> MlflowSource:
-    base = _tracking_uri(ref)
-    prefix = path.strip("/")
-    names = _list(base, run_id, prefix)
-    if not any(n == f"{prefix}/MLmodel" if prefix else n == "MLmodel" for n in names):
-        raise ServemiError(f"{ref}: run {run_id} has no MLmodel under {prefix or '/'} (not an MLflow model)")
-    files: dict[str, bytes] = {}
-    urls: dict[str, str] = {}
-    for name in names:
-        relative = name[len(prefix) + 1 :] if prefix else name
-        query = urllib.parse.urlencode({"path": name, "run_id": run_id})
-        urls[relative] = f"{base}/get-artifact?{query}"
-        files[relative] = _get(urls[relative])
-    root = _stage(cache, f"{base}|{run_id}|{prefix}", files)
-    return MlflowSource(root=root, ref=ref, revision=f"mlflow-run:{run_id}", urls=urls, model_version=version)
-
-
 def _directory(ref: str, root: Path) -> MlflowSource:
     if not (root / "MLmodel").is_file():
         raise ServemiError(f"{ref}: not an MLflow model directory (no MLmodel file)")
@@ -128,6 +112,103 @@ def _directory(ref: str, root: Path) -> MlflowSource:
     return MlflowSource(root=root, ref=ref, revision=revision, urls=urls)
 
 
+def _run_files(base: str, run_id: str, prefix: str) -> dict[str, str] | None:
+    """MLflow 2's layout: the model's files among the run's own artifacts, as ``{relative path: URL}``;
+    None when the run has no ``MLmodel`` under ``prefix``."""
+    names = _list(base, run_id, prefix)
+    if not any(n == f"{prefix}/MLmodel" if prefix else n == "MLmodel" for n in names):
+        return None
+    urls: dict[str, str] = {}
+    for name in names:
+        relative = name[len(prefix) + 1 :] if prefix else name
+        urls[relative] = f"{base}/get-artifact?{urllib.parse.urlencode({'path': name, 'run_id': run_id})}"
+    return urls
+
+
+def _logged_list(base: str, model_id: str, path: str = "") -> list[str]:
+    """Every file of a logged model (MLflow 3), as paths relative to its artifact root."""
+    found: list[str] = []
+    endpoint = f"logged-models/{urllib.parse.quote(model_id)}/artifacts/directories"
+    listing = _api(base, endpoint, **({"artifact_directory_path": path} if path else {}))
+    for entry in listing.get("files", []):
+        if entry.get("is_dir"):
+            found.extend(_logged_list(base, model_id, entry["path"]))
+        else:
+            found.append(entry["path"])
+    return found
+
+
+def _logged_files(base: str, model_id: str) -> dict[str, str] | None:
+    """MLflow 3's layout: a logged model's files, as ``{relative path: URL}``; None without ``MLmodel``."""
+    names = _logged_list(base, model_id)
+    if "MLmodel" not in names:
+        return None
+    files = f"{base}/ajax-api/2.0/mlflow/logged-models/{urllib.parse.quote(model_id)}/artifacts/files"
+    return {name: f"{files}?{urllib.parse.urlencode({'artifact_file_path': name})}" for name in names}
+
+
+def _logged_model_of_run(base: str, run_id: str, name: str) -> str | None:
+    """The id of the logged model named ``name`` that run ``run_id`` produced (MLflow 3), if any."""
+    outputs = _api(base, "runs/get", run_id=run_id).get("run", {}).get("outputs", {}) or {}
+    for output in outputs.get("model_outputs", []) or []:
+        model_id = str(output.get("model_id", ""))
+        info = _api(base, f"logged-models/{urllib.parse.quote(model_id)}").get("model", {}).get("info", {})
+        if model_id and info.get("name") == name:
+            return model_id
+    return None
+
+
+def _source(
+    ref: str, key: str, urls: dict[str, str], cache: ArtifactCache, revision: str, version: str | None
+) -> MlflowSource:
+    root = _stage(cache, key, {relative: _get(url) for relative, url in urls.items()})
+    return MlflowSource(root=root, ref=ref, revision=revision, urls=urls, model_version=version)
+
+
+def _run(ref: str, run_id: str, path: str, cache: ArtifactCache, version: str | None) -> MlflowSource:
+    """``runs:/<run_id>/<path>``: the run's own artifacts (MLflow 2), else its logged model named
+    ``<path>`` (MLflow 3)."""
+    base = _tracking_uri(ref)
+    prefix = path.strip("/")
+    urls = _run_files(base, run_id, prefix)
+    if urls is not None:
+        return _source(ref, f"{base}|{run_id}|{prefix}", urls, cache, f"mlflow-run:{run_id}", version)
+    model_id = _logged_model_of_run(base, run_id, prefix)
+    if model_id is not None:
+        return _logged(ref, model_id, cache, version)
+    raise ServemiError(f"{ref}: run {run_id} has no MLmodel under {prefix or '/'} (not an MLflow model)")
+
+
+def _logged(ref: str, model_id: str, cache: ArtifactCache, version: str | None) -> MlflowSource:
+    """A logged model (MLflow 3), ``models:/m-<id>``."""
+    base = _tracking_uri(ref)
+    urls = _logged_files(base, model_id)
+    if urls is None:
+        raise ServemiError(f"{ref}: logged model {model_id} has no MLmodel (not an MLflow model)")
+    return _source(ref, f"{base}|{model_id}", urls, cache, f"mlflow-model:{model_id}", version)
+
+
+def _registered(ref: str, name: str, version: str, cache: ArtifactCache) -> MlflowSource:
+    """``models:/<name>/<version>``, by the version's source: a run's artifacts (``runs:/…``, or in
+    MLflow 2 the artifact URI under ``<run_id>/artifacts/``) or a logged model (``models:/m-…``)."""
+    base = _tracking_uri(ref)
+    found = _api(base, "model-versions/get", name=name, version=version).get("model_version", {})
+    source = str(found.get("source", ""))
+    run_id = str(found.get("run_id", "") or "")
+    if source.startswith("runs:/"):
+        source_run, _, path = source.removeprefix("runs:/").partition("/")
+        return _run(ref, source_run, path, cache, version)
+    if source.startswith("models:/"):
+        return _logged(ref, source.removeprefix("models:/"), cache, version)
+    marker = f"/{run_id}/artifacts/" if run_id else None
+    if marker and marker in source:
+        return _run(ref, run_id, source.split(marker, 1)[1], cache, version)
+    raise ServemiError(
+        f"{ref}: the model version's source is {source!r}, "
+        "which is neither a run's artifacts nor a logged model"
+    )
+
+
 def resolve(ref: str, cache: ArtifactCache) -> MlflowSource:
     if ref.startswith("runs:/"):
         run_id, _, path = ref.removeprefix("runs:/").lstrip("/").partition("/")
@@ -136,15 +217,13 @@ def resolve(ref: str, cache: ArtifactCache) -> MlflowSource:
         return _run(ref, run_id, path, cache, None)
     if ref.startswith("models:/"):
         name, _, version = ref.removeprefix("models:/").lstrip("/").partition("/")
+        if name.startswith("m-") and not version:
+            return _logged(ref, name, cache, None)
         if not name or not version.isdigit():
-            raise ServemiError(f"{ref}: expected models:/<name>/<version> (a version number)")
-        base = _tracking_uri(ref)
-        found = _api(base, "model-versions/get", name=name, version=version).get("model_version", {})
-        source = str(found.get("source", ""))
-        if not source.startswith("runs:/"):
-            raise ServemiError(f"{ref}: the model version's source is {source!r}, not a runs:/ URI")
-        run_id, _, path = source.removeprefix("runs:/").partition("/")
-        return _run(ref, run_id, path, cache, version)
+            raise ServemiError(
+                f"{ref}: expected models:/<name>/<version> (a version number) or models:/m-<logged model id>"
+            )
+        return _registered(ref, name, version, cache)
     if "://" in ref or ref.startswith(("s3:", "gs:", "dbfs:")):
         raise ServemiError(f"{ref}: only directories, runs:/ and models:/ references are supported")
     root = Path(ref)

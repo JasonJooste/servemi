@@ -7,7 +7,7 @@ It has no dependency on ServeMI. This page uses the model of [Getting started](.
 import subprocess, sys
 for command in (
     [sys.executable, "-m", "servemi", "import", "python", "./knn", "--config", "knn.yaml"],
-    [sys.executable, "-m", "servemi", "package", "specs/knn-model/latest", "--packager", "python"],
+    [sys.executable, "-m", "servemi", "package", "python", "specs/knn-model/latest"],
 ):
     done = subprocess.run(command, cwd=root, env=scratch.env, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
