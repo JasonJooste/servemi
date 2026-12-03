@@ -301,9 +301,15 @@ def test_the_readme_adds_the_accelerator_index_when_the_spec_has_one(workspaces,
         in text
     )
     assert (
-        "uv tool install 'servemi-model-table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu\n"
-        in text
+        "uv tool install 'servemi-model-table-model-cpu[pinned]' --extra-index-url https://download.pytorch.org/whl/cpu"
+        " --index-strategy unsafe-best-match\n" in text
     )
+    assert "installs the default index's build of torch, a larger download" in " ".join(text.split())
+
+
+def test_without_an_index_the_readme_has_no_index_strategy(workspaces, generate):
+    _, _, out = generate(workspaces("knn-model"))
+    assert "index-strategy" not in (out / "README.md").read_text()
 
 
 def test_a_scalar_tensor_is_an_array_of_any_rank_in_the_schema(workspaces, generate):

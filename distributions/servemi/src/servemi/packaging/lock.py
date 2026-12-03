@@ -1,4 +1,4 @@
-"""The lock stage (MVP-V-007, MVP-D-019): one ``pylock.toml`` per resolution, keyed by its inputs.
+"""The lock stage (MVP-V-007, MVP-D-019, MVP-D-066): one ``pylock.toml`` per resolution, by inputs.
 
 The inputs hash is the sha256 of the RFC 8785 canonical JSON of ``{dependencies, python, index,
 platform}``, plus ``local_wheels`` while ServeMI's own distributions are built from a checkout
@@ -13,19 +13,31 @@ import hashlib
 import logging
 import tempfile
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import rfc8785
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from servemi.errors import EXIT_INVALID, ServemiError
 from servemi.interfaces import LockRequest
 from servemi.packaging.local_wheels import local_sources_digest, local_wheels, needs_local_wheels
 from servemi.packaging.uv import run_uv
+from servemi_spec.models import INDEX_TABLE
 
 log = logging.getLogger("servemi")
 
-__all__ = ["inputs_hash", "lock_inputs", "lock_request_inputs", "lock_stage", "resolve"]
+__all__ = [
+    "accelerator_packages",
+    "inputs_hash",
+    "lock_inputs",
+    "lock_project",
+    "lock_request_inputs",
+    "lock_stage",
+    "resolve",
+]
 
 
 def inputs_hash(inputs: dict[str, Any]) -> str:
@@ -74,6 +86,28 @@ def _table(request: LockRequest, digest: str, local: str | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+def accelerator_packages(dependencies: Sequence[str]) -> list[str]:
+    """The dependencies that come from the accelerator index (those in the index table), by name."""
+    names = (canonicalize_name(Requirement(dep).name) for dep in dependencies)
+    return sorted({name for name in names if name in INDEX_TABLE})
+
+
+def lock_project(request: LockRequest) -> str:
+    """The ``pyproject.toml`` the lock resolves (MVP-D-066): the dependencies, and with an accelerator
+    index, that index as an explicit one with only the index table's packages pinned to it, so that
+    every other package comes from PyPI."""
+    lines = ["[project]", 'name = "servemi-lock"', 'version = "0"', "dependencies = ["]
+    lines += [f"    {_toml_string(dep)}," for dep in request.dependencies]
+    lines.append("]")
+    if request.index is not None:
+        lines += ["", "[[tool.uv.index]]", 'name = "accelerator"', f"url = {_toml_string(request.index)}"]
+        lines += ["explicit = true", "", "[tool.uv.sources]"]
+        lines += [
+            f'{name} = {{ index = "accelerator" }}' for name in accelerator_packages(request.dependencies)
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -> None:
     """Resolve ``request`` with ``uv pip compile`` for its Python and platform, into ``target``.
 
@@ -83,13 +117,13 @@ def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -
     local = _local(request, cache_dir)
     digest = inputs_hash(lock_request_inputs(request, local))
     with tempfile.TemporaryDirectory(prefix="servemi-lock-") as tmp:
-        requirements = Path(tmp) / "requirements.in"
-        requirements.write_text("".join(f"{dep}\n" for dep in request.dependencies), encoding="utf-8")
+        project = Path(tmp) / "pyproject.toml"
+        project.write_text(lock_project(request), encoding="utf-8")
         produced = Path(tmp) / "pylock.toml"
         args = [
             "pip",
             "compile",
-            str(requirements),
+            str(project),
             "--python-version",
             request.python,
             "--python-platform",
@@ -99,8 +133,6 @@ def resolve(request: LockRequest, target: Path, cache_dir: Path | None = None) -
             "-o",
             str(produced),
         ]
-        if request.index is not None:
-            args += ["--extra-index-url", request.index]
         if local is not None:
             assert cache_dir is not None
             wheels = local_wheels(cache_dir)
