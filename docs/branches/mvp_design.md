@@ -1356,13 +1356,13 @@ The MLflow models are produced by `tests/reference/mlflow/make.py` with a pinned
 - **Rejected:** (b), as the success test showed it doesn't hold; (c), as it still leaves uv choosing the Python and breaks the markers' purpose (MVP-D-038); (d), as a command copied without its prose installs the wrong set silently.
 - **Revisit:** if uv starts respecting `Requires-Python` upper bounds, or when packages carry more than one tested Python.
 
-#### MVP-D-069 A batched model's table example file is its one row
+#### MVP-D-069 A table example file holds one row
 - **Implements:** R-FUNC-SPEC-012
-- **Context:** In the §2.4 success test, a one-row CSV example for the input of a batched sklearn model failed its example with "expected one row object". In a batched model one request is one item, and a table input's item is a row (MVP-V-012), but the runtime read every table file as a list of rows, so a CSV or Parquet example could only serve a model that isn't batched; MVP SRS R-FUNC-SPEC-012 promises table files without that exception.
-- **Options:** (a) the runtime reads a one-row file as a row object whenever it has one row (but a model that isn't batched may take a table of one row); (b) the packager, which knows whether the spec is batched and each field's kind, marks such a file in `_examples/examples.json` (`"row": true`), and the runtime reads exactly one row from it; (c) the wire format accepts a list of one row for a batched item (a change of the wire format for an example's sake); (d) narrow R-FUNC-SPEC-012 to models that aren't batched.
-- **Outcome:** (b). A file with another number of rows fails that example, naming the file and the count. The mark is written by the Python packager for inputs and expected outputs alike, so the REST package's test, which reads the same `examples.json`, behaves the same.
-- **Rejected:** (a), as it guesses; (c), as above; (d), as the success test showed it's a case people meet first.
-- **Revisit:** when IO groups share example files between models (P2), which may be batched or not.
+- **Context:** In the §2.4 success test, a one-row CSV example for a table input failed its example with "expected one row object". An example is one item (MVP-V-002), and a table field's single item is one row object, whether the model is batched or not (MVP-V-012, vision R-FUNC-SPEC-015, D-015), but the runtime read every table file as a list of rows, so no CSV or Parquet example could ever pass, although MVP SRS R-FUNC-SPEC-012 promises them.
+- **Options:** (a) the runtime reads a table file as its one row, and a file with another number of rows fails the example; (b) the packager marks table files in `_examples/examples.json` and the runtime reads the marked ones as a row (a mark for what is always true); (c) the wire format accepts a list of one row for an item (a change of the wire format for an example's sake); (d) drop table files from R-FUNC-SPEC-012.
+- **Outcome:** (a). The error names the file and its row count. Both the Python package's `test` and the REST package's test read files through `servemi_inference_runtime.testing`, so both follow it. The row count is checked when the example runs (`test`, `servemi package test`), not at import: the spec library doesn't read table files (MVP-D-028's check of examples against the IO schema covers inline values).
+- **Rejected:** (b), (c) and (d), as in the options.
+- **Revisit:** if table examples ever need several items, i.e. batch examples (MVP-V-002 keeps examples single).
 
 ## 5. Appendixes
 

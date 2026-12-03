@@ -262,17 +262,6 @@ def _examples_json(spec: Spec, renames: dict[str, str]) -> str:
         return value
 
     examples = fix(spec_data(spec)["examples"])
-    if spec.io.batched:  # one request is one item: a table file holds that item's one row (MVP-D-069)
-        for example in examples:
-            for side, fields in (("request", spec.io.inputs), ("response", spec.io.outputs)):
-                values = (example.get(side) or {}).get("inputs" if side == "request" else "outputs") or {}
-                for name, value in values.items():
-                    if (
-                        isinstance(fields.get(name), TableField)
-                        and isinstance(value, dict)
-                        and "file" in value
-                    ):
-                        value["row"] = True
     return json.dumps(examples, indent=2, ensure_ascii=False) + "\n"
 
 

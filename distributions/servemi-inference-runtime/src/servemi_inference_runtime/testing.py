@@ -37,19 +37,19 @@ class TestReport:
         return all(result.passed for result in self.results)
 
 
-def _read_file(path: Path, row: bool = False) -> Any:
-    """A file's value in the wire form; with ``row``, a table file's one row, as one row object
-    (a batched model's table input or output, whose item is a row, MVP-D-069)."""
+def _rows(path: Path, frame: Any) -> Any:
+    """A table file's one row: an example is one item, and a table field's item is one row object
+    (MVP-V-012, MVP-D-069)."""
+    rows = json.loads(frame.to_json(orient="records", date_format="iso"))
+    if len(rows) != 1:
+        raise ValueError(
+            f"{path.name}: holds {len(rows)} rows; an example is one item, so its table file holds one row"
+        )
+    return rows[0]
+
+
+def _read_file(path: Path) -> Any:
     suffix = path.suffix.lower()
-    if row:
-        rows = _read_file(path)
-        if not isinstance(rows, list) or len(rows) != 1:
-            count = len(rows) if isinstance(rows, list) else "no"
-            raise ValueError(
-                f"{path.name}: holds {count} rows; an example of a batched model is one item, "
-                "so its table file holds one row"
-            )
-        return rows[0]
     if suffix == ".npy":
         import numpy as np
 
@@ -60,11 +60,11 @@ def _read_file(path: Path, row: bool = False) -> Any:
     if suffix == ".csv":
         import pandas as pd
 
-        return json.loads(pd.read_csv(path).to_json(orient="records", date_format="iso"))
+        return _rows(path, pd.read_csv(path))
     if suffix == ".parquet":
         import pandas as pd
 
-        return json.loads(pd.read_parquet(path).to_json(orient="records", date_format="iso"))
+        return _rows(path, pd.read_parquet(path))
     if suffix == ".safetensors":
         from safetensors.numpy import load_file
 
@@ -75,8 +75,8 @@ def _read_file(path: Path, row: bool = False) -> Any:
 
 
 def _resolve(value: Any, base: Path) -> Any:
-    if isinstance(value, Mapping) and "file" in value and set(value) <= {"file", "sha256", "row"}:
-        return _read_file(base / value["file"], row=bool(value.get("row")))
+    if isinstance(value, Mapping) and "file" in value and set(value) <= {"file", "sha256"}:
+        return _read_file(base / value["file"])
     return value
 
 
