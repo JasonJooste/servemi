@@ -756,6 +756,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Context:** At the MVP's first release, PyPI refused the name `servemi` as too similar to an existing project: its check folds `i` and `l` together, so `servemi` collides with `serveml`, a serving tool last released in 2020. The other distribution names (`servemi-spec`, …) were free. Added in the MVP phase (MVP-D-070).
 - **Options:** (a) publish the CLI distribution under another name, keeping its command and import name `servemi`; (b) ask PyPI's admins for the name under PEP 541 (abandoned projects), a long queue with no promised outcome; (c) rename the whole project.
 - **Outcome:** (a), as `servemi-cli`: `uv tool install servemi-cli` gives the `servemi` command, as `scikit-learn` gives `sklearn`. (c) would rename the domain, the repository, every distribution and the generated packages' `servemi-model-` prefix for one asymmetry.
+- **The first upload:** PyPI accepts only one pending trusted publisher per repository, workflow and environment, and `release.yml` publishes every distribution from one job, so 0.1.0 is uploaded by hand to create the projects; each then trusts `release.yml`, which publishes every later release (R-BUILD-001; options in MVP-D-070).
 - **Revisit:** if `servemi` becomes available on PyPI.
 
 ## 5. Appendixes
