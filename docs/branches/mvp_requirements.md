@@ -39,7 +39,7 @@ Personal open-source project
 | Name | Date | Reason For Changes | Version |
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | First draft. | 0.1 |
-| Jason Jooste | 2026-12-03 | The phase is complete: features 1 to 41 are merged and the success test is shown; merged into `main`. | 1.0 |
+| Jason Jooste | 2026-12-03 | The phase is complete: features 1 to 41 are merged and the success test is shown; ready to merge into `main`. | 1.0 |
 | Jason Jooste | 2026-12-07 | Feature 42: the first release (the CLI distribution is `servemi-cli`, CI's first run fixed; design MVP-D-070). The merge into `main` was on 2026-12-07. | 1.1 |
 
 ## 1. Introduction
@@ -89,7 +89,7 @@ Section 2 gives the MVP's context, constraints, assumptions and the feature plan
 
 ### 2.1 Product Perspective
 
-The MVP is ServeMI's first release, on PyPI as `servemi` with its first-party distributions (vision V-002). Its end-to-end path:
+The MVP is ServeMI's first release, on PyPI as `servemi-cli` (the `servemi` command, vision D-065) with its first-party distributions (vision V-002). Its end-to-end path:
 
 ```
 reference model ──servemi import──▶ specs/<name>/<run>/ ──servemi package──▶ packages/<name>/<packager>/<run>/
@@ -259,7 +259,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-FUNC-IMP-001 | `servemi import python <dir>` and `servemi import mlflow <ref>` exist; any other source fails with "no importer '<x>'; available: python, mlflow". `servemi import mlflow` without `servemi-import-mlflow` installed fails with "no importer 'mlflow' installed; install servemi-import-mlflow (`uv tool install servemi --with servemi-import-mlflow`, or `pip install servemi-import-mlflow`)" (design MVP-V-001). `servemi-import-python <dir>` and `servemi-import-mlflow <ref>` do the same (MVP-D-060). | T | 4, 9, 34 |
+| R-FUNC-IMP-001 | `servemi import python <dir>` and `servemi import mlflow <ref>` exist; any other source fails with "no importer '<x>'; available: python, mlflow". `servemi import mlflow` without `servemi-import-mlflow` installed fails with "no importer 'mlflow' installed; install servemi-import-mlflow (`uv tool install servemi-cli --with servemi-import-mlflow`, or `pip install servemi-import-mlflow`)" (design MVP-V-001). `servemi-import-python <dir>` and `servemi-import-mlflow <ref>` do the same (MVP-D-060). | T | 4, 9, 34 |
 | R-FUNC-IMP-002 | Downloads go to `~/.cache/servemi/artifacts/sha256/<hash>` (design MVP-D-014). No MVP source publishes file hashes, so there is nothing to verify downloads against beyond the spec's own checksums. When a re-import's files differ from the previous successful run's checksums, import prints each changed artifact with old and new checksum, and continues. | T | 4, 9 |
 | R-FUNC-IMP-003 | Import copies `*.py` and `py.typed` files (recursively, keeping the layout) into `code/`, warns per skipped file, and writes `code/_servemi_steps.py` (design MVP-D-009) for every model. Import never imports or runs the user code or the steps module (a test uses a module that raises on import). | T | 4 |
 | R-FUNC-IMP-004 | The pure-Python importer extracts by static analysis of the code and its annotations only, never importing it (design MVP-D-010); a test extracts from code that uses a type alias, a re-exported class, an inherited field and a module-level constant as a bound. When a signature and an example disagree (e.g. dtype), import fails naming both sources and the field. | T | 4 |
@@ -413,6 +413,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 | 39 `mvp-mlflow3` | `distributions/servemi-import-mlflow/tests/test_import.py` (a fake server with both layouts: a run's logged model, `models:/m-<id>`, registered versions whose source is a logged model or MLflow 2's artifact URI, the refusals), `tests/e2e/test_mlflow_server.py` (a real MLflow 3.18 server with an MLflow 3 and an MLflow 2 client; needs `uv` and the network, like the other e2e suites) | passing |
 | 40 `mvp-install-python` | `distributions/servemi-package-python/tests/test_generate.py` (the uv command's `--python <target>` and the sentence saying why), `tests/e2e/test_archive.py` and `tests/e2e/test_accelerator_index.py` (installing with the README's `--python`) | passing |
 | 41 `mvp-table-example-row` | `distributions/servemi-inference-runtime/tests/test_example_files.py`, `tests/e2e/test_mlflow.py` (a one-row CSV example for the sklearn reference model) | passing |
+| 42 `mvp-pypi` | `distributions/servemi-package-python/tests/runtime/test_artifacts.py` (flags are never abbreviated; `fetch --artifact` passes on Python 3.11 and 3.12 in CI), `distributions/servemi/tests/import_/test_pipeline.py` (the install hint names `servemi-cli`), `ci.yml`'s `determinism` and `offline` jobs | passing |
 | 26 `mvp-inference-runtime` | `distributions/servemi-package-python/tests/` (the layout holds no runtime file, the one runtime requirement, the typed wrapper, the lowest-bounds tests with the runtime's own requirements at their lowest), `distributions/servemi-inference-runtime/tests/`, `tests/e2e/` (`UV_FIND_LINKS` to the two wheels) | passing |
 | 24 `mvp-open-ranges` | `test_generate.py` (`test_pyproject`, the table model's dependencies), `tests/runtime/test_lowest_bounds.py`, `servemi-package-rest/tests/test_tree.py` | passing |
 | 23 `mvp-lean-dependencies` | `distributions/servemi-package-python/tests/test_generate.py` (the schema and pyproject tests) | passing |
