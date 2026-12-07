@@ -88,7 +88,9 @@ def digest() -> int:
 
 
 def offline() -> int:
-    with tempfile.TemporaryDirectory() as tmp:
+    # The steps run as root under ``sudo unshare``: no bytecode, which root would write into the
+    # environment where the runner's user could not delete it.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = Path(tmp)
         wheel = next((package(root).resolve() / "dist").glob("*.whl"))
         run("uv", "venv", "venv", cwd=root)
@@ -96,7 +98,7 @@ def offline() -> int:
         run("uv", "pip", "install", "--python", python, wheel, cwd=root)
         command = root / "venv" / "bin" / "servemi-model-shout"
         run(command, "fetch", cwd=root)
-        env = {**os.environ, "HOME": str(root / "home")}
+        env = {**os.environ, "HOME": str(root / "home"), "PYTHONDONTWRITEBYTECODE": "1"}
         request = root / "request.json"
         request.write_text('{"inputs": {"text": "hi"}, "parameters": {}}', encoding="utf-8")
         # CI has passwordless sudo; SERVEMI_CI_NO_NETNS=1 runs the same steps without the namespace
