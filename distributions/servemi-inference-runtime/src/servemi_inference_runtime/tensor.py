@@ -98,6 +98,8 @@ class Tensor:
         else:
             raise fail(f"expected an array, got {type(value).__name__}")
         if array.dtype != self.np_dtype:
+            if array.dtype == np.bool_:  # a bool is never a number, as in the spec's JSON Schema (MVP-D-057)
+                raise fail(f"expected dtype {self.dtype}, got bool, which is never cast to a number")
             if not np.can_cast(array.dtype, self.np_dtype, casting="safe"):
                 raise fail(f"expected dtype {self.dtype}, got {array.dtype}, which can't be cast safely")
             array = array.astype(self.np_dtype)

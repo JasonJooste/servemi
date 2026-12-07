@@ -124,3 +124,5 @@ def test_casting_of_table_columns():
         Table(columns, batch=True, casting="exact").validate(ints)
     floats = pd.DataFrame({"x": [1.0, 2.0]})
     assert Table(columns, batch=True, casting="exact").validate(floats)["x"].tolist() == [1.0, 2.0]
+    with pytest.raises(PydanticCustomError, match="expected a number"):
+        Table(columns, batch=True).validate(pd.DataFrame({"x": [True, False]}))  # a bool is never a number

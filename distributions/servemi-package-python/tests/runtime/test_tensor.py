@@ -180,6 +180,9 @@ def test_safe_casting_widens_and_refuses_what_loses_precision():
         Tensor("float32", (2,)).validate(np.array([1.0, 2.0]))  # float64 to float32 loses precision
     with pytest.raises(PydanticCustomError, match="expected an array"):
         tensor.validate("12")
+    with pytest.raises(PydanticCustomError, match="never cast to a number"):
+        tensor.validate(np.array([True, False]))  # numpy calls it safe; ServeMI's rule doesn't (MVP-D-057)
+    assert Tensor("bool", (2,)).validate([True, False]).dtype == np.bool_
 
 
 def test_exact_casting_takes_only_arrays_of_the_declared_dtype():

@@ -42,7 +42,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-003, D-019, D-023, D-030, design principles 5 and 7, V-004 and V-006 ("config" for what was called "settings"; only pydantic-settings' own names keep the word; MVP-D-058). | 0.11 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: D-064 (each importer and packager is a command named after its distribution; `servemi import <importer>` and `servemi package <packager>` dispatch to them; MVP-D-060). Revised: D-045 and the commands overview. | 0.13 |
-| Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-049 (transient download errors are retried, in P2); D-016 (the deb installs the accelerator builds through the lock's URLs, passing no index). | 0.14 |
+| Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-049 (transient download errors are retried, in P2); D-016 (the deb installs the accelerator builds through the lock's URLs, passing no index); D-062 (under `safe` a bool never becomes a number). | 0.14 |
 
 ## 1. Introduction
 
@@ -668,7 +668,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 #### D-062 The spec defines the runtime's behaviour: one casting rule, strict IO classes
 - **Context:** Reviewing the generated package (2026-12-02) showed a package accepting more than its spec declared: tensors cast by a rule no spec mentioned, and python-kind values converted by pydantic's lax mode (`"1"` for an `int`). A spec that is the single source of truth (principle 1) should also say how strict the package is. A first plan to make up for numpydantic's gaps put a series of pre-validation steps into the generated code and the spec, which was rejected (MVP-D-057).
 - **Options:** (a) document the libraries' behaviour as the format's; (b) one spec field for the whole IO, `io.casting: safe | exact`, with strict classes otherwise; (c) a casting field per tensor and table; (d) (b) plus per-field overrides.
-- **Outcome:** (b). Nothing a package accepts beyond the exact declared form is left unstated (principle 13, CON-10). `safe`, the default, casts tensors and table columns where numpy calls it safe and accepts lists for arrays; `exact` casts nothing. The IO classes are strict for python-kind values under both rules. Casting happens in the IO classes' own check at the boundary, not in the steps module (D-027 unchanged), and the rule is visible on each generated field. Most models keep `safe`; one that needs `exact` writes its callers' values exactly.
+- **Outcome:** (b). Nothing a package accepts beyond the exact declared form is left unstated (principle 13, CON-10). `safe`, the default, casts tensors and table columns where numpy calls it safe, except that a bool never becomes a number, as in the spec's JSON Schema (*revised in the MVP phase*, MVP-D-057), and accepts lists for arrays; `exact` casts nothing. The IO classes are strict for python-kind values under both rules. Casting happens in the IO classes' own check at the boundary, not in the steps module (D-027 unchanged), and the rule is visible on each generated field. Most models keep `safe`; one that needs `exact` writes its callers' values exactly.
 - **Revisit:** if a model needs different rules for different fields; then (d), which breaks no spec.
 
 #### D-063 Every name a package derives from its package name is prefixed `servemi-model-`
