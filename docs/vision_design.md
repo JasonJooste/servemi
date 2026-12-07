@@ -1,10 +1,10 @@
 # Software Design Description
 ## For ServeMI — Vision
 
-Version 0.14  
+Version 0.15  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-12-03
+2026-12-07
 
 > **Status:** Vision baseline. This document is deliberately light: it fixes the general structure, the design principles and the decisions behind them. Field names, file layouts, module names and messages shown here are illustrative; each phase's design document fixes them ([CONTRIBUTING.md](../CONTRIBUTING.md#phase-documents)). Open questions are in the [SRS appendix](vision_requirements.md#appendix-a-open-questions).
 
@@ -43,6 +43,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: D-064 (each importer and packager is a command named after its distribution; `servemi import <importer>` and `servemi package <packager>` dispatch to them; MVP-D-060). Revised: D-045 and the commands overview. | 0.13 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-049 (transient download errors are retried, in P2); D-016 (the deb installs the accelerator builds through the lock's URLs, passing no index); D-062 (under `safe` a bool never becomes a number). | 0.14 |
+| Jason Jooste | 2026-12-07 | Added in the MVP phase: D-065 (ServeMI's CLI distribution is `servemi-cli`; MVP-D-070). Revised: V-002, D-007, D-064. | 0.15 |
 
 ## 1. Introduction
 
@@ -160,7 +161,7 @@ Every part of ServeMI follows these. A branch design that needs to break one cha
 | Distribution | Holds |
 |--------------|-------|
 | `servemi-spec` | The spec schema (pydantic models), validation, YAML and JSON (de)serialisation, the integrity check. Library only, apart from the strict YAML loader, the merge rule and level loader, and the table of configuration scopes, which ServeMI's tools and the inference runtime both use (`servemi_spec.yamlconf`, MVP-D-002, MVP-D-029). |
-| `servemi` | The CLI; import (download, canonicalise, extract, merge, workspaces, suggested config); the pure-Python importer; `servemi package` and the package-config machinery; config migration (P6). |
+| `servemi-cli` | The `servemi` CLI (import name `servemi`, D-065); import (download, canonicalise, extract, merge, workspaces, suggested config); the pure-Python importer; `servemi package` and the package-config machinery; config migration (P6). |
 | `servemi-import-<src>` | One per other importer (mlflow, timm, onnx, cog, hf), with the steps-module templates it writes. |
 | `servemi-package-<packager>` | One per packager (python, deb, rest, ros, conda, onnx), each with its templates and the files only its own packages need (e.g. the REST server's serve-session client; MIT-0, D-008). |
 | `servemi-inference-runtime` | What a generated Python package imports at run time (R-FUNC-PKG-002, D-003, MVP-D-050): configuration, wire format, the command-line helpers the package's `cli.py` calls, serve sessions, artifacts, codecs. Depends on `servemi-spec` and the libraries the wire adapters use; installed in the model's environment, so its ranges are open-topped (except the exact pin of `servemi-spec`, as for every ServeMI distribution, MVP-V-001). |
@@ -408,7 +409,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-007 One monorepo with a thin core
 - **Options:** (a) monorepo, fat core; (b) monorepo, thin core; (c) a repo per distribution.
-- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-inference-runtime`, `servemi`, one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
+- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-inference-runtime`, `servemi-cli` (the `servemi` command; *revised in the MVP phase*, D-065), one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
   - **Revised in the MVP phase (MVP-D-002, MVP-D-050):** the strict YAML loader and merge rule live in `servemi-spec` (ServeMI needs them without any packager), everything a generated Python package imports lives in `servemi-inference-runtime` (which depends on `servemi-spec` for the loader and so adds no ServeMI tool to a model's environment), and a packager's own files (the REST session client) in that packager. Options weighed: everything in `servemi-package-python` with `servemi` depending on it; two copies kept in sync; the loader in the runtime with `servemi-spec` depending on it (rejected: it would put numpy and pandas in ServeMI's own install); this split. V-002 records it.
 
 #### D-008 MIT, with MIT-0 for everything written into packages
@@ -681,7 +682,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 #### D-064 Each importer and packager is a command named after its distribution; `servemi` dispatches
 - **Context:** the review of the generated package (2026-12-02) found the command line inconsistent: the importer was a positional word (`servemi import python`) while the packager was an option (`--packager python`), `import-and-package` didn't say which positional was which, and no command matched a distribution a user installs.
 - **Options:** (a) one `servemi` command, made consistent (the packager a positional word); (b) one command per distribution and no umbrella (no overview, no install hint, chaining left to the user); (c) (b) plus `servemi` as a thin git-style front end; (d) per-distribution commands chained by a pipe, with no `import-and-package` (stdout becomes a stable interface; errors mid-pipe are harder to read).
-- **Outcome:** (c). `servemi-import-python`, `servemi-import-mlflow`, `servemi-package-python`, `servemi-package-deb` and `servemi-package-rest` each work alone and from other tools, next to `servemi-archive`. `servemi import <importer> …` and `servemi package <packager> …` run the same commands, found through the fixed first-party tables (D-006: no search of `$PATH`, no plugin interface), and a missing tool names the distribution to install. `servemi import-and-package <importer> <packager> <model>` names the importer, then the packager, then the model. `servemi package test <file>` stays one shared command: it calls each packager's `install`. The pure-Python importer ships in `servemi`, which provides its command `servemi-import-python`; moving it into its own distribution would end `uv tool install servemi` giving a working importer (R-INST-001).
+- **Outcome:** (c). `servemi-import-python`, `servemi-import-mlflow`, `servemi-package-python`, `servemi-package-deb` and `servemi-package-rest` each work alone and from other tools, next to `servemi-archive`. `servemi import <importer> …` and `servemi package <packager> …` run the same commands, found through the fixed first-party tables (D-006: no search of `$PATH`, no plugin interface), and a missing tool names the distribution to install. `servemi import-and-package <importer> <packager> <model>` names the importer, then the packager, then the model. `servemi package test <file>` stays one shared command: it calls each packager's `install`. The pure-Python importer ships in `servemi-cli`, which provides its command `servemi-import-python`; moving it into its own distribution would end `uv tool install servemi-cli` giving a working importer (R-INST-001; *revised in the MVP phase*: the distribution is `servemi-cli`, D-065).
 - **Revisit:** if the pure-Python importer becomes a distribution of its own.
 
 ### Artifacts and repositories
@@ -750,6 +751,13 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 - **Options:** (a) an example on every object; (b) examples on the callables only; classes show their fields.
 - **Outcome:** (b). A class is not called, and an example that only validates a request repeats the callables' one. The example is the first spec example without a file reference, since a file reference is no literal to show.
 - **Revisit:** if users ask for examples on the classes.
+
+#### D-065 ServeMI's CLI distribution is `servemi-cli`
+- **Context:** At the MVP's first release, PyPI refused the name `servemi` as too similar to an existing project: its check folds `i` and `l` together, so `servemi` collides with `serveml`, a serving tool last released in 2020. The other distribution names (`servemi-spec`, …) were free. Added in the MVP phase (MVP-D-070).
+- **Options:** (a) publish the CLI distribution under another name, keeping its command and import name `servemi`; (b) ask PyPI's admins for the name under PEP 541 (abandoned projects), a long queue with no promised outcome; (c) rename the whole project.
+- **Outcome:** (a), as `servemi-cli`: `uv tool install servemi-cli` gives the `servemi` command, as `scikit-learn` gives `sklearn`. (c) would rename the domain, the repository, every distribution and the generated packages' `servemi-model-` prefix for one asymmetry.
+- **The first upload:** PyPI accepts only one pending trusted publisher per repository, workflow and environment, and `release.yml` publishes every distribution from one job, so 0.1.0 is uploaded by hand to create the projects; each then trusts `release.yml`, which publishes every later release (R-BUILD-001; options in MVP-D-070).
+- **Revisit:** if `servemi` becomes available on PyPI.
 
 ## 5. Appendixes
 

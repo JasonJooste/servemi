@@ -18,8 +18,8 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "servemi",
     "servemi-archive",
+    "servemi-cli",
     "servemi-import-mlflow",
     "servemi-inference-runtime",
     "servemi-package-deb",
@@ -1574,7 +1574,22 @@ wheels = [
 ]
 
 [[package]]
-name = "servemi"
+name = "servemi-archive"
+version = "0.1.0"
+source = { editable = "distributions/servemi-archive" }
+dependencies = [
+    { name = "servemi-cli" },
+    { name = "servemi-spec" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "servemi-cli", editable = "distributions/servemi" },
+    { name = "servemi-spec", editable = "distributions/servemi-spec" },
+]
+
+[[package]]
+name = "servemi-cli"
 version = "0.1.0"
 source = { editable = "distributions/servemi" }
 dependencies = [
@@ -1599,28 +1614,13 @@ requires-dist = [
 ]
 
 [[package]]
-name = "servemi-archive"
-version = "0.1.0"
-source = { editable = "distributions/servemi-archive" }
-dependencies = [
-    { name = "servemi" },
-    { name = "servemi-spec" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "servemi", editable = "distributions/servemi" },
-    { name = "servemi-spec", editable = "distributions/servemi-spec" },
-]
-
-[[package]]
 name = "servemi-import-mlflow"
 version = "0.1.0"
 source = { editable = "distributions/servemi-import-mlflow" }
 dependencies = [
     { name = "packaging" },
     { name = "pyyaml" },
-    { name = "servemi" },
+    { name = "servemi-cli" },
     { name = "servemi-spec" },
 ]
 
@@ -1628,7 +1628,7 @@ dependencies = [
 requires-dist = [
     { name = "packaging", specifier = ">=24.2" },
     { name = "pyyaml", specifier = ">=6" },
-    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-cli", editable = "distributions/servemi" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 
@@ -1665,7 +1665,7 @@ source = { editable = "distributions/servemi-package-deb" }
 dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
-    { name = "servemi" },
+    { name = "servemi-cli" },
     { name = "servemi-package-python" },
     { name = "servemi-spec" },
 ]
@@ -1674,7 +1674,7 @@ dependencies = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "packaging", specifier = ">=24.2" },
-    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-cli", editable = "distributions/servemi" },
     { name = "servemi-package-python", editable = "distributions/servemi-package-python" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
@@ -1686,7 +1686,7 @@ source = { editable = "distributions/servemi-package-python" }
 dependencies = [
     { name = "jinja2" },
     { name = "packaging" },
-    { name = "servemi" },
+    { name = "servemi-cli" },
     { name = "servemi-spec" },
 ]
 
@@ -1694,7 +1694,7 @@ dependencies = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "packaging", specifier = ">=24.2" },
-    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-cli", editable = "distributions/servemi" },
     { name = "servemi-spec", editable = "distributions/servemi-spec" },
 ]
 
@@ -1704,7 +1704,7 @@ version = "0.1.0"
 source = { editable = "distributions/servemi-package-rest" }
 dependencies = [
     { name = "jinja2" },
-    { name = "servemi" },
+    { name = "servemi-cli" },
     { name = "servemi-inference-runtime" },
     { name = "servemi-package-deb" },
     { name = "servemi-package-python" },
@@ -1714,7 +1714,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
-    { name = "servemi", editable = "distributions/servemi" },
+    { name = "servemi-cli", editable = "distributions/servemi" },
     { name = "servemi-inference-runtime", editable = "distributions/servemi-inference-runtime" },
     { name = "servemi-package-deb", editable = "distributions/servemi-package-deb" },
     { name = "servemi-package-python", editable = "distributions/servemi-package-python" },

@@ -11,6 +11,7 @@ on two runners and compares the lines.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -55,8 +56,12 @@ def run(*command: str | Path, cwd: Path, check: bool = True, **kwargs):
 
 
 def use_local_wheels(root: Path) -> None:
-    """Until the runtime and the spec library are on an index, ``uv`` finds their wheels here (MVP-D-050)."""
-    out = root / "wheels"
+    """Until the runtime and the spec library are on an index, ``uv`` finds their wheels here (MVP-D-050).
+
+    The lock names the wheels by path, so the directory is the same in every run: a temporary one
+    would give each run its own lock, and so its own source (R-FUNC-PKG-003)."""
+    out = Path(tempfile.gettempdir()) / "servemi-ci-wheels"
+    shutil.rmtree(out, ignore_errors=True)
     here = Path(__file__).resolve().parents[1] / "distributions"
     for name in ("servemi-spec", "servemi-inference-runtime"):
         run("uv", "build", "--wheel", "--out-dir", out, here / name, cwd=root)
@@ -70,7 +75,7 @@ def package(root: Path) -> Path:
     (root / "config.yaml").write_text(CONFIG, encoding="utf-8")
     servemi = [sys.executable, "-m", "servemi"]
     run(*servemi, "import", "python", "./model", "--config", "config.yaml", cwd=root)
-    run(*servemi, "package", "specs/shout/latest", "--packager", "python", cwd=root)
+    run(*servemi, "package", "python", "specs/shout/latest", cwd=root)
     return root / "packages" / "shout" / "python" / "latest"
 
 
@@ -89,7 +94,7 @@ def offline() -> int:
         run("uv", "venv", "venv", cwd=root)
         python = root / "venv" / "bin" / "python"
         run("uv", "pip", "install", "--python", python, wheel, cwd=root)
-        command = root / "venv" / "bin" / "shout"
+        command = root / "venv" / "bin" / "servemi-model-shout"
         run(command, "fetch", cwd=root)
         env = {**os.environ, "HOME": str(root / "home")}
         request = root / "request.json"

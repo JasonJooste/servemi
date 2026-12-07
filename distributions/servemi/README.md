@@ -1,3 +1,3 @@
-# servemi
+# servemi-cli
 
-The ServeMI command line: import, packaging and the configuration machinery. See the repository documentation.
+The ServeMI command line, `servemi`: import, packaging and the configuration machinery. Install it with `uv tool install servemi-cli`. See the repository documentation.

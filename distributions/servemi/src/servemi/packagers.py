@@ -24,7 +24,7 @@ def load_packager(name: str):  # noqa: ANN201
     if find_spec(module) is None:
         raise ServemiError(
             f"no packager '{name}' installed; install {distribution} "
-            f"(`uv tool install servemi --with {distribution}`, or `pip install {distribution}`)"
+            f"(`uv tool install servemi-cli --with {distribution}`, or `pip install {distribution}`)"
         )
     packager = getattr(import_module(module), "PACKAGER", None)
     if packager is None:

@@ -136,6 +136,14 @@ def test_unknown_and_bundled_artifact_names_are_refused(artifacts, tmp_path):
     assert "part of the package" in artifacts.cli("fetch", "--artifact", f"labels={local}").stderr.decode()
 
 
+def test_flags_are_never_abbreviated(artifacts):
+    """``--artifact`` is the fetch flag on every Python, never an abbreviation of the main parser's
+    ``--artifacts-dir`` (MVP-D-070), and an abbreviation of a fetch flag is refused."""
+    run = artifacts.cli("fetch", "--artifacts", "x")
+    assert run.returncode == 2
+    assert "unrecognized arguments: --artifacts" in run.stderr.decode()
+
+
 def test_nothing_needs_the_network_after_fetch(artifacts, monkeypatch):
     artifacts.cli("fetch")
     shutil.rmtree(artifacts.remote_dir)

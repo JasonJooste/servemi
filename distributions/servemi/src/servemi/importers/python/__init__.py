@@ -40,7 +40,7 @@ def _revision(root: Path) -> str | None:
 
 class PythonImporter:
     name: ClassVar[str] = "python"
-    distribution: ClassVar[str] = "servemi"
+    distribution: ClassVar[str] = "servemi-cli"
     config_model: ClassVar[type[BaseModel]] = PythonImporterConfig
 
     def download(self, ref: str, config: BaseModel, cache: ArtifactCache) -> Source:

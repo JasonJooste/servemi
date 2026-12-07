@@ -11,7 +11,7 @@ __all__ = ["IMPORTERS", "load_importer"]
 
 #: name -> (distribution, module that holds ``Importer``); ``servemi`` finds importers by this table.
 IMPORTERS: dict[str, tuple[str, str]] = {
-    "python": ("servemi", "servemi.importers.python"),
+    "python": ("servemi-cli", "servemi.importers.python"),
     "mlflow": ("servemi-import-mlflow", "servemi_import_mlflow"),
 }
 
@@ -23,7 +23,7 @@ def load_importer(name: str):  # noqa: ANN201
     if find_spec(module) is None:
         raise ServemiError(
             f"no importer '{name}' installed; install {distribution} "
-            f"(`uv tool install servemi --with {distribution}`, or `pip install {distribution}`)"
+            f"(`uv tool install servemi-cli --with {distribution}`, or `pip install {distribution}`)"
         )
     importer = getattr(import_module(module), "IMPORTER", None)
     if importer is None:

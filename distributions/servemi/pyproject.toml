@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "servemi"
+name = "servemi-cli"
 version = "0.1.0"
 description = "ServeMI turns ML models into ready-to-use packages from one complete, declarative spec."
 readme = "README.md"

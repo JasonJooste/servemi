@@ -52,7 +52,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --all-packages
-      - run: uv run python scripts/ci_checks.py digest | tail -1 > digest.txt
+      - shell: bash  # with pipefail, so a failed digest fails the job
+        run: uv run python scripts/ci_checks.py digest | tail -1 > digest.txt
       - uses: actions/upload-artifact@v4
         with:
           name: digest-${{ matrix.runner }}

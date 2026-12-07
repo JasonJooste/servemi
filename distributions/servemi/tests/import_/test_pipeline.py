@@ -293,7 +293,7 @@ def test_the_sidecar_records_the_run(knn, capsys, latest, run):
     run(["import", "python", knn["model"], "--config", knn["config"]], capsys)
     workspace = latest(knn["work"])
     meta = to_plain(load_yaml_file(workspace / "spec-provenance.yaml"))["meta"]
-    assert meta["importer"] == {"name": "python", "distribution": "servemi", "version": "0.1.0"}
+    assert meta["importer"] == {"name": "python", "distribution": "servemi-cli", "version": "0.1.0"}
     assert meta["importer_config"] == {
         "entry": "knn.model:KnnModel",
         "extract_io": True,
@@ -445,7 +445,7 @@ def test_the_mlflow_importer_needs_its_distribution(knn, capsys, run, monkeypatc
     assert code == 2
     assert "no importer 'mlflow' installed; install servemi-import-mlflow" in err
     assert (
-        "uv tool install servemi --with servemi-import-mlflow" in err
+        "uv tool install servemi-cli --with servemi-import-mlflow" in err
         and "pip install servemi-import-mlflow" in err
     )
 
