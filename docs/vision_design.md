@@ -43,7 +43,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: design principle 14 and D-063 (every name a package derives from its package name is prefixed `servemi-model-`; MVP-D-059). | 0.12 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase: D-064 (each importer and packager is a command named after its distribution; `servemi import <importer>` and `servemi package <packager>` dispatch to them; MVP-D-060). Revised: D-045 and the commands overview. | 0.13 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: D-049 (transient download errors are retried, in P2); D-016 (the deb installs the accelerator builds through the lock's URLs, passing no index); D-062 (under `safe` a bool never becomes a number). | 0.14 |
-| Jason Jooste | 2026-12-07 | Added in the MVP phase: D-065 (ServeMI's CLI distribution is `servemi-cli`; MVP-D-070). Revised: V-002, D-064. | 0.15 |
+| Jason Jooste | 2026-12-07 | Added in the MVP phase: D-065 (ServeMI's CLI distribution is `servemi-cli`; MVP-D-070). Revised: V-002, D-007, D-064. | 0.15 |
 
 ## 1. Introduction
 
@@ -409,7 +409,7 @@ servemi-docker: a separate tool that containerises an assembled package (D-040)
 
 #### D-007 One monorepo with a thin core
 - **Options:** (a) monorepo, fat core; (b) monorepo, thin core; (c) a repo per distribution.
-- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-inference-runtime`, `servemi`, one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
+- **Outcome:** (b). One uv workspace holding `servemi-spec`, `servemi-inference-runtime`, `servemi-cli` (the `servemi` command; *revised in the MVP phase*, D-065), one distribution per packager and per external importer, `servemi-docker`, `servemi-archive` and, from P2, `servemi-bulk`, all released together, so a schema change is one PR. Distributions are named after the command they extend: `servemi-import-<source>` and `servemi-package-<packager>`.
   - **Revised in the MVP phase (MVP-D-002, MVP-D-050):** the strict YAML loader and merge rule live in `servemi-spec` (ServeMI needs them without any packager), everything a generated Python package imports lives in `servemi-inference-runtime` (which depends on `servemi-spec` for the loader and so adds no ServeMI tool to a model's environment), and a packager's own files (the REST session client) in that packager. Options weighed: everything in `servemi-package-python` with `servemi` depending on it; two copies kept in sync; the loader in the runtime with `servemi-spec` depending on it (rejected: it would put numpy and pandas in ServeMI's own install); this split. V-002 records it.
 
 #### D-008 MIT, with MIT-0 for everything written into packages
