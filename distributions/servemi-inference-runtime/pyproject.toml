@@ -19,6 +19,11 @@ dependencies = [
     "pandera>=0.27.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/jasonjooste/servemi"
+Repository = "https://github.com/jasonjooste/servemi"
+Changelog = "https://github.com/jasonjooste/servemi/blob/main/CHANGELOG.md"
+
 [tool.uv.sources]
 servemi-spec = { workspace = true }
 

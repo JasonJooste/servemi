@@ -15,7 +15,7 @@ jobs:
       - name: Build every distribution
         run: |
           for d in distributions/*/; do
-            uv build --package "$(basename "$d")" --out-dir dist
+            uv build "$d" --out-dir dist
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -34,3 +34,5 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true  # 0.1.0 was uploaded by hand to create the projects (MVP-D-070)

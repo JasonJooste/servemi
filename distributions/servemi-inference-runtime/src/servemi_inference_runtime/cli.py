@@ -40,7 +40,12 @@ C = TypeVar("C", bound=RuntimeConfig)
 
 class ArgumentParser(argparse.ArgumentParser):
     """``argparse.ArgumentParser`` whose usage errors are an :class:`InvalidInput` (exit 2), so a
-    failed ``predict`` still writes its error document."""
+    failed ``predict`` still writes its error document. Flags are never abbreviated: on Python
+    before 3.13 an abbreviation after the command could also match a flag of the main parser."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
 
     def parse_args(self, args: Sequence[str] | None = None, namespace: Any = None) -> Any:  # type: ignore[override]
         """As ``argparse``'s, but a flag with a snake_case segment names its kebab-case spelling."""

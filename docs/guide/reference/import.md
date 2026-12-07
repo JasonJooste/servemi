@@ -11,7 +11,7 @@ servemi import python ./knn --config knn.yaml
 
 Each importer is also a command named after its distribution: `servemi-import-python ./knn` and
 `servemi-import-mlflow <ref>` do what `servemi import python ./knn` and `servemi import mlflow <ref>` do
-(the pure-Python importer ships in `servemi` itself).
+(the pure-Python importer ships in `servemi-cli`, the distribution of `servemi` itself).
 
 Import is automatic: it never prompts, takes every value from the levels below, and fails listing
 every field still missing. `-i`/`--interactive` is not available yet.

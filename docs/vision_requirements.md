@@ -1,10 +1,10 @@
 # Software Requirements Specification
 ## For ServeMI — Vision
 
-Version 0.20  
+Version 0.21  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-12-03
+2026-12-07
 
 > **Status:** Vision baseline. Only deliberately deferred questions remain open; they are marked `❓ OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions). The reasoning behind decisions is in the design decisions of [vision_design.md](vision_design.md) (`D-nnn`). Requirements are in table form. Each phase's requirements document cites the ones it covers by ID and adds what the vision leaves out: acceptance criteria, exact limits, edge cases and verification.
 
@@ -58,6 +58,7 @@ Personal open-source project
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-IMP-027 (split: a `.venv` or `venv` in the model's directory is found in the MVP, the active environment stays P3; MVP-D-064). | 0.18 |
 | Jason Jooste | 2026-12-03 | Revised in the MVP phase: R-FUNC-IMP-028 (brought forward and widened: template entries for empty collections, long forms and unchosen kinds). Added: R-FUNC-IMP-030 (P3: a JSON Schema header line in the suggested config); MVP-D-065. | 0.19 |
 | Jason Jooste | 2026-12-03 | Added in the MVP phase, for P2: retries of transient download errors in import and `fetch` (R-FUNC-INF-014, R-FUNC-IMP-020, §2.6; D-049), found by the MVP's success test. §2.6's MVP and P3 rows name the two parts of R-FUNC-IMP-027. Revised: R-FUNC-PKG-007 (the deb installs the accelerator builds through the lock's URLs, passing no index; D-016); R-FUNC-SPEC-023 (under `safe` a bool never becomes a number; D-062, MVP-D-057). | 0.20 |
+| Jason Jooste | 2026-12-07 | Revised in the MVP phase: R-INST-001 (ServeMI's CLI distribution is `servemi-cli`); R-BUILD-001 (0.1.0 is uploaded by hand to create the PyPI projects); D-065, MVP-D-070. | 0.21 |
 
 ## 1. Introduction
 
@@ -527,14 +528,14 @@ N/A: ServeMI is aimed at prototyping, with no uptime goals. The REST package giv
 
 | ID | Statement | Phase | Verify |
 |----|-----------|-------|--------|
-| R-INST-001 | ServeMI shall be installable with `pip install servemi` (or `uv tool install` / `pipx`), bringing the CLI, import and the pure-Python importer. Each packager and each other importer is a separate distribution, all in one repository and released together. | MVP | D |
+| R-INST-001 | ServeMI shall be installable with `pip install servemi-cli` (or `uv tool install` / `pipx`), bringing the `servemi` CLI, import and the pure-Python importer (PyPI refuses the bare name `servemi` as too close to an existing project's, D-065). Each packager and each other importer is a separate distribution, all in one repository and released together. | MVP | D |
 | R-INST-002 | Python packages shall install with a single install command (R-FUNC-PKG-005) plus a single `fetch`, with no other manual steps. uv and pip both work. Without the accelerator index the installer takes the default index's build (usually just a larger download), which R-FUNC-INF-013 warns about. | MVP | D |
 
 #### 3.5.2 Build and Delivery (R-BUILD)
 
 | ID | Statement | Phase | Verify |
 |----|-----------|-------|--------|
-| R-BUILD-001 | ServeMI releases shall be built and published from CI on tagged commits. | MVP | I |
+| R-BUILD-001 | ServeMI releases shall be built and published from CI on tagged commits. The one exception is 0.1.0, uploaded by hand to create the PyPI projects, which PyPI's pending trusted publishers can't do for several projects from one workflow (D-065). | MVP | I |
 | R-BUILD-002 | Packages shall record the ServeMI version and the hashes of the spec, the package config and the lock file that produced them, and embed all three documents plus both provenance sidecars (R-FUNC-IMP-009, R-FUNC-CFG-006). | MVP | T |
 
 #### 3.5.3 Distribution

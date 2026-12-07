@@ -7,7 +7,7 @@ small Python model, packages it and tests the package.
 ## Install
 
 ```text
-uv tool install servemi
+uv tool install servemi-cli
 ```
 
 installs the command line with the pure-Python importer. The other parts are separate

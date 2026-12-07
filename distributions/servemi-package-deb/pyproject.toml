@@ -10,12 +10,17 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "servemi==0.1.0",
+    "servemi-cli==0.1.0",
     "servemi-spec==0.1.0",
     "servemi-package-python==0.1.0",
     "jinja2>=3.1",
     "packaging>=24.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jasonjooste/servemi"
+Repository = "https://github.com/jasonjooste/servemi"
+Changelog = "https://github.com/jasonjooste/servemi/blob/main/CHANGELOG.md"
 
 [project.scripts]
 servemi-package-deb = "servemi_package_deb.cli:main"
@@ -28,6 +33,6 @@ testpaths = ["tests"]
 addopts = "--import-mode=importlib"
 
 [tool.uv.sources]
-servemi = { workspace = true }
+servemi-cli = { workspace = true }
 servemi-spec = { workspace = true }
 servemi-package-python = { workspace = true }
