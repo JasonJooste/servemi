@@ -1,0 +1,8 @@
+# The checks every generated package's rendered files must pass (MVP-V-009): applied by the tests of
+# the packagers and by CI to every reference package, to the files ServeMI renders (not the copied
+# runtime files, which the repository's own ruff configuration covers, and not the user's code).
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,34 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""The config of this package (generated, do not edit)."""
+
+from typing import Annotated, Any, Literal  # noqa: F401
+
+from pydantic import BaseModel, ConfigDict, Field
+from servemi_inference_runtime import RuntimeConfig
+
+__all__ = ["Config"]
+
+
+class InferenceArgsConfig(BaseModel):
+    """The model's inference arguments (``device`` is a setting of its own)."""
+
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, protected_namespaces=())
+
+{% for line in inference_args %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class Config(RuntimeConfig):
+    """The configuration of this package."""
+
+    package: str = {{ package | tojson }}
+    version: str = {{ version | tojson }}
+    env_prefix: str = {{ env_prefix | tojson }}
+{% if inference_args_required %}
+    inference_args: InferenceArgsConfig
+{% else %}
+    inference_args: InferenceArgsConfig = Field(default_factory=InferenceArgsConfig)
+{% endif %}

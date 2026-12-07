@@ -1,0 +1,19 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""One test per example of the spec; each runs the package's own ``test`` on that example."""
+
+import pytest
+
+from {{ module }} import Model
+
+EXAMPLES = {{ examples | tojson }}
+
+
+@pytest.fixture(scope="module")
+def results():
+    report = Model.from_env().test()
+    return {result.name: result for result in report.results}
+
+
+@pytest.mark.parametrize("name", EXAMPLES)
+def test_example(results, name):
+    assert results[name].passed, results[name].message

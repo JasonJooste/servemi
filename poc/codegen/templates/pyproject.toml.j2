@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ name }}"
+version = "{{ version }}"
+description = "{{ description }}"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "numpydantic>=1.6,<2", "pydantic>=2.9,<3"]
+
+[project.scripts]
+{{ name }} = "{{ module }}._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ module }}"]

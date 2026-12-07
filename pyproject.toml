@@ -1,0 +1,47 @@
+[project]
+name = "servemi-workspace"
+version = "0.1.0"
+description = "The ServeMI monorepo (a uv workspace; nothing here is published)."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["distributions/*"]
+
+[dependency-groups]
+dev = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "jsonschema>=4.26.0",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "numpy>=1.26",
+    "numpydantic>=1.6",
+    "pandas>=2.2.2",
+    "pandera>=0.27.0",
+    "pytest>=9.2.0",
+    "ruff==0.17.6",
+    "sybil>=9",
+    "uvicorn>=0.32",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["docs", "poc", "scripts/git-hooks"]
+
+[tool.ruff.format]
+# rendered into packages and checked there at line length 100 (MVP-V-009): formatted by hand
+exclude = ["distributions/servemi-import-mlflow/src/servemi_import_mlflow/_runtime/steps.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["servemi", "servemi_spec", "servemi_inference_runtime", "servemi_package_python", "servemi_package_deb", "servemi_package_rest", "servemi_import_mlflow", "servemi_archive"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["E501"]

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "servemi-package-python"
+version = "0.1.0"
+description = "ServeMI's Python packager: a spec and a package config become an installable Python package."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "servemi==0.1.0",
+    "servemi-spec==0.1.0",
+    "jinja2>=3.1",
+    "packaging>=24.2",
+]
+
+[project.scripts]
+servemi-package-python = "servemi_package_python.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/servemi_package_python"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.uv.sources]
+servemi = { workspace = true }
+servemi-spec = { workspace = true }

@@ -1,0 +1,36 @@
+# Builds every distribution on a v* tag and publishes it to PyPI with trusted publishing (R-BUILD-001).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: python3 scripts/check_versions.py --tag "$GITHUB_REF_NAME"
+      - name: Build every distribution
+        run: |
+          for d in distributions/*/; do
+            uv build --package "$(basename "$d")" --out-dir dist
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

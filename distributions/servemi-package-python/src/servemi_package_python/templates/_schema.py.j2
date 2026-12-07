@@ -1,0 +1,145 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""The IO models, generated from the spec (do not edit)."""
+
+{% for line in ctx.imports %}
+{{ line }}
+{% endfor %}
+
+__all__ = [
+    "ArtifactPaths",
+    "BatchRequest",
+    "BatchResponse",
+    "InferenceArgs",
+    "Inputs",
+    "InputsBatch",
+    "Outputs",
+    "OutputsBatch",
+    "Params",
+    "Request",
+    "Response",
+]
+
+
+class _Closed(BaseModel):
+    """Every IO model is closed (an unknown key is an error, R-FUNC-SPEC-015) and strict: a value is
+    taken as it is, with no conversion pydantic would otherwise make ("1" for 1); tensors and tables
+    are cast only as ``io.casting`` says (MVP-D-057)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        populate_by_name=True,
+        arbitrary_types_allowed=True,
+        protected_namespaces=(),
+        ser_json_inf_nan="constants",
+    )
+
+
+class _Arguments(BaseModel):
+    """What the model's ``load`` receives, built from the config, which has already checked it."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, protected_namespaces=())
+
+
+{% if ctx.defs %}
+{{ ctx.defs }}
+
+
+{% endif %}
+class Inputs(_Closed):
+    """{{ ctx.docs["Inputs"] | docstring }}
+    """
+
+{% for line in ctx.inputs %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class InputsBatch(_Closed):
+    """{{ ctx.docs["InputsBatch"] | docstring }}
+    """
+
+{% for line in ctx.inputs_batch %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class Params(_Closed):
+    """{{ ctx.docs["Params"] | docstring }}
+    """
+
+{% for line in ctx.parameters %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class Outputs(_Closed):
+    """{{ ctx.docs["Outputs"] | docstring }}
+    """
+
+{% for line in ctx.outputs %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class OutputsBatch(_Closed):
+    """{{ ctx.docs["OutputsBatch"] | docstring }}
+    """
+
+{% for line in ctx.outputs_batch %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class ArtifactPaths(_Arguments):
+    """Where each artifact is on disk: a file, a group's directory or the bundled file."""
+
+{% for line in ctx.paths %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class InferenceArgs(_Arguments):
+    """The inference arguments the model's ``load`` receives."""
+
+{% for line in ctx.inference_args %}
+{{ line }}
+{% else %}
+    pass
+{% endfor %}
+
+
+class Request(_Closed):
+    """A request for one item (wire format 1)."""
+
+    wire_format: Literal["1"] | None = None
+    inputs: Inputs
+    parameters: Params = Field(default_factory=Params)
+
+
+class BatchRequest(_Closed):
+    """A request for a batch of n items."""
+
+    wire_format: Literal["1"] | None = None
+    inputs: InputsBatch
+    parameters: Params = Field(default_factory=Params)
+
+
+class Response(_Closed):
+    outputs: Outputs
+
+
+class BatchResponse(_Closed):
+    outputs: OutputsBatch

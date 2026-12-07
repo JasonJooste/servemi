@@ -1,0 +1,27 @@
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.12.12
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.7.0
+is_signature_from_type_hint: false
+mlflow_version: 3.1.4
+model_id: null
+model_size_bytes: 604
+model_uuid: 53418fbda2d349cb84081fa320b36b89
+prompts: null
+signature:
+  inputs: '[{"type": "double", "name": "area", "required": true}, {"type": "long",
+    "name": "rooms", "required": true}]'
+  outputs: '[{"type": "double", "required": true}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-11-27 05:32:33.520236'

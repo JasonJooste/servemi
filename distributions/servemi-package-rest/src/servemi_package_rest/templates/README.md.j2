@@ -1,0 +1,28 @@
+{# SPDX-License-Identifier: MIT-0 #}
+# {{ package }}
+
+The REST server of `{{ model_package }}` {{ version }}: {{ description }}
+
+**There is no authentication.** The server listens on `{{ host }}:{{ port }}` and anything that can
+reach it can use the model; change `host` only on a network you trust.
+
+## Running it
+
+The service is installed but not enabled:
+
+```
+sudo systemctl enable --now {{ package }}
+```
+
+or run it in the foreground with `{{ package }}`. Config (`host`, `port`, `model_command`, `log`)
+are in `/etc/{{ package }}/config.yaml`, or in `{{ env_prefix }}__HOST`, `{{ env_prefix }}__PORT` and the like.
+
+## Routes
+
+- `POST /predict` and `POST /predict_batch`: the wire format of `{{ model_package }}` (one item, or a batch).
+- `GET /health`: 200 once the model is loaded, 503 while it loads.
+- `GET /metadata`: what `{{ model_package }} --version` prints, as JSON.
+- `GET /openapi.json` and `GET /docs`: the OpenAPI document and its page.
+
+Requests are handled one at a time. An invalid request gets status 422 and an error document that
+names the field; it never reaches the model.

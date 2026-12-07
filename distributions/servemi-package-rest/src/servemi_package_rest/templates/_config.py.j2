@@ -1,0 +1,31 @@
+{# SPDX-License-Identifier: MIT-0 #}
+"""The config of this server (generated, do not edit)."""
+
+from typing import ClassVar
+
+from pydantic import Field
+from servemi_inference_runtime import RuntimeConfig
+
+__all__ = ["ENV_PREFIX", "MODEL_COMMAND", "MODEL_PACKAGE", "PACKAGE", "VERSION", "RestConfig"]
+
+PACKAGE = {{ package | tojson }}
+VERSION = {{ version | tojson }}
+ENV_PREFIX = {{ env_prefix | tojson }}
+MODEL_PACKAGE = {{ model_package | tojson }}
+MODEL_COMMAND = ({{ model_command | map('tojson') | join(', ') }})
+
+
+class RestConfig(RuntimeConfig):
+    """The configuration of this server: where it listens and how it reaches the model."""
+
+    settable: ClassVar[frozenset[str]] = frozenset({"host", "port", "model_command", "log", "env"})
+
+    package: str = PACKAGE
+    version: str = VERSION
+    env_prefix: str = ENV_PREFIX
+    host: str = Field(default="127.0.0.1", description="The address the server listens on.")
+    port: int = Field(default=8000, ge=1, le=65535, description="The port the server listens on.")
+    model_command: list[str] = Field(
+        default_factory=lambda: list(MODEL_COMMAND),
+        description="The command that starts the model's serve session.",
+    )

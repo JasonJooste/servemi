@@ -1,0 +1,121 @@
+{# SPDX-License-Identifier: MIT-0 #}
+{#- One call of the model: the steps module's preprocess, the model, then postprocess. -#}
+{% macro call_model(inputs, outputs_class) %}
+        with runtime.model_errors():
+            args, kwargs = self._steps.preprocess({{ inputs }}, params)
+            raw = self._model(*args, **kwargs)
+            outputs = self._steps.postprocess(raw)
+        return runtime.outputs_from(outputs, {{ outputs_class }})
+{%- endmacro %}
+{{ docstring }}
+
+from pathlib import Path
+from typing import Any, Self
+
+import servemi_inference_runtime as runtime
+
+from ._config import Config
+from ._schema import (
+    ArtifactPaths,
+    BatchRequest,
+    BatchResponse,
+    InferenceArgs,
+    Inputs,
+    InputsBatch,
+    Outputs,
+    OutputsBatch,
+    Params,
+    Request,
+    Response,
+)
+
+__version__ = {{ version | tojson }}
+__all__ = ["Config", "Inputs", "InputsBatch", "Model", "Outputs", "OutputsBatch", "Params"]
+
+PACKAGE = {{ package | tojson }}
+#: The package's own directory: its artifact manifest, examples, model code and sidecars.
+DIRECTORY = Path(__file__).resolve().parent
+
+
+class Model:
+    """{{ docs["Model"] | docstring }}
+    """
+
+    def __init__(self, config: Config | None = None, **fields: Any) -> None:
+        self.config = runtime.config_from(Config, config, fields)
+        paths = runtime.check_artifacts(DIRECTORY, self.config)
+        arguments = self.config.inference_args.model_dump()
+{% if device_argument %}
+        arguments["device"] = self.config.device
+{% endif %}
+        with runtime.loading_model(DIRECTORY, __name__):
+            from {{ steps_package }} import {{ steps_name }} as steps
+
+            self._model = steps.load(ArtifactPaths(**paths), InferenceArgs(**arguments))
+        self._steps = steps
+
+    @classmethod
+    def from_env(cls, **fields: Any) -> Self:
+        """{{ docs["from_env"] | docstring(8) }}
+        """
+        return cls(Config.from_env(**fields))
+
+    @classmethod
+    def fetch(
+        cls,
+        config: Config | None = None,
+        *,
+        replacements: dict[str, Path] | None = None,
+        **fields: Any,
+    ) -> None:
+        """Download every artifact missing from the artifacts directory, and verify all of them."""
+        config = runtime.config_from(Config, config, fields)
+        runtime.fetch_artifacts(DIRECTORY, config, replacements)
+
+    def predict(self, inputs: Inputs, parameters: Params | None = None) -> Outputs:
+        """{{ docs["predict"] | docstring(8) }}
+        """
+        runtime.check_type(inputs, Inputs, "predict")
+        params = runtime.parameters_or_default(parameters, Params)
+{% if batched %}
+        batch = self.predict_batch(runtime.single_as_batch(inputs, InputsBatch), params)
+        return runtime.first_of_batch(batch, Outputs)
+{% else %}
+{{ call_model("inputs", "Outputs") }}
+{% endif %}
+
+    def predict_batch(self, inputs: InputsBatch, parameters: Params | None = None) -> OutputsBatch:
+        """{{ docs["predict_batch"] | docstring(8) }}
+        """
+        runtime.check_type(inputs, InputsBatch, "predict_batch")
+        params = runtime.parameters_or_default(parameters, Params)
+        runtime.require_items(inputs)
+{% if batched %}
+{{ call_model("inputs", "OutputsBatch") }}
+{% else %}
+        items = [self.predict(item, params) for item in runtime.split_batch(inputs, Inputs)]
+        return runtime.join_items(items, OutputsBatch)
+{% endif %}
+
+    def test(self) -> runtime.TestReport:
+        """Run every example of the spec through ``predict`` and compare the outputs."""
+        return runtime.run_examples(self, answer, DIRECTORY)
+
+    @classmethod
+    def metadata(cls) -> dict[str, Any]:
+        """The package's identity: its name and version, the model's, ServeMI's and the hashes of
+        the spec, the package config and the lock it was built from."""
+        return runtime.metadata(PACKAGE, __version__, DIRECTORY)
+
+    @classmethod
+    def version_text(cls) -> str:
+        """What ``--version`` prints."""
+        return runtime.version_text(cls.metadata())
+
+
+def answer(model: Model, body: bytes | str, *, batch: bool) -> bytes:
+    """One request document (JSON) to its response document: ``predict`` for one item,
+    ``predict_batch`` for a batch. The command line, serve sessions and ``test`` use it."""
+    if batch:
+        return runtime.run_json(body, BatchRequest, model.predict_batch, BatchResponse)
+    return runtime.run_json(body, Request, model.predict, Response)
