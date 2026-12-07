@@ -1,12 +1,12 @@
 # Software Requirements Specification
 ## For ServeMI — MVP phase
 
-Version 1.0  
+Version 1.1  
 Prepared by Jason Jooste  
 Personal open-source project  
-2026-12-03
+2026-12-07
 
-> **Status:** merged into `main` (2026-12-03): every feature is merged and the §2.4 success test has been shown. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`), 31 (`mvp-codec`), 32 (`mvp-config-names`), 33 (`mvp-package-prefix`), 34 (`mvp-command-names`), 35 (`mvp-help-config`), 36 (`mvp-venv-detect`), 37 (`mvp-suggested-templates`), 38 (`mvp-accel-index`), 39 (`mvp-mlflow3`), 40 (`mvp-install-python`), 41 (`mvp-table-example-row`). The plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
+> **Status:** merged into `main` (2026-12-07): every feature is merged and the §2.4 success test has been shown; feature 42 prepared the first release. Done: features 1 (`mvp-poc`), 2 (`mvp-spec`), 3 (`mvp-config`), 4 (`mvp-import`), 5 (`mvp-package`), 6 (`mvp-runtime`), 7 (`mvp-test`), 8 (`mvp-archive`), 9 (`mvp-mlflow`), 10 (`mvp-deb`), 11 (`mvp-rest`), 12 (`mvp-release`), 13 (`mvp-mlflow-config`), 14 (`mvp-scalar-tensor`), 15 (`mvp-shape-literals`), 16 (`mvp-init-signature`), 17 (`mvp-artifact-suggestion`), 18 (`mvp-example-suggestion`), 19 (`mvp-authors-suggestion`), 20 (`mvp-venv`), 21 (`mvp-suggested-alignment`), 22 (`mvp-io-descriptions`), 23 (`mvp-lean-dependencies`), 24 (`mvp-open-ranges`), 25 (`mvp-lowest-pythons`), 26 (`mvp-inference-runtime`), 27 (`mvp-example-paths`), 28 (`mvp-example-carry`), 29 (`mvp-local-runtime`), 30 (`mvp-package-clarity`), 31 (`mvp-codec`), 32 (`mvp-config-names`), 33 (`mvp-package-prefix`), 34 (`mvp-command-names`), 35 (`mvp-help-config`), 36 (`mvp-venv-detect`), 37 (`mvp-suggested-templates`), 38 (`mvp-accel-index`), 39 (`mvp-mlflow3`), 40 (`mvp-install-python`), 41 (`mvp-table-example-row`), 42 (`mvp-pypi`). The plan and each feature's progress are in [§2.6](#26-apportioning-of-requirements). How each requirement is built is in [mvp_design.md](mvp_design.md). Open questions for this phase are marked `❓ MVP-OPEN-nnn` and listed in [Appendix A](#appendix-a-open-questions).
 
 ## Table of Contents
 <!-- TOC -->
@@ -40,6 +40,7 @@ Personal open-source project
 |------|------|--------------------|---------|
 | Jason Jooste | 2026-11-26 | First draft. | 0.1 |
 | Jason Jooste | 2026-12-03 | The phase is complete: features 1 to 41 are merged and the success test is shown; merged into `main`. | 1.0 |
+| Jason Jooste | 2026-12-07 | Feature 42: the first release (the CLI distribution is `servemi-cli`, CI's first run fixed; design MVP-D-070). The merge into `main` was on 2026-12-07. | 1.1 |
 
 ## 1. Introduction
 
@@ -190,6 +191,7 @@ Every vision requirement tagged `MVP` is assigned to at least one feature below;
 | 39 | `mvp-mlflow3` | 38 | R-FUNC-IMP-020, R-FUNC-IMP-001 (`runs:/` and `models:/` references for models logged with MLflow 2 and MLflow 3: logged models, and registered versions whose source is a logged model or a run's artifact URI; found by the §2.4 test on DagsHub; design MVP-D-067) | done |
 | 40 | `mvp-install-python` | 39 | R-FUNC-PKG-005, R-INST-002 (the README's uv command names the tested Python, since uv ignores `Requires-Python` upper bounds and the `[pinned]` markers then skip every pin; found by the §2.4 test; design MVP-D-068) | done |
 | 41 | `mvp-table-example-row` | 40 | R-FUNC-SPEC-012 (a table example file is its one row, since an example is one item; found by the §2.4 test; design MVP-D-069), with follow-ups to feature 40 (R-INST-002's command, pipx's `--python`) | done |
+| 42 | `mvp-pypi` | 41 | R-BUILD-001, R-INST-001 (the first release: the CLI distribution is `servemi-cli`, since PyPI refused `servemi`; the first run of CI found abbreviated flags refused on Python 3.11 and 3.12, the offline check's old `servemi package` syntax and command name, and a determinism check that compared locks naming two temporary directories; design MVP-D-070) | done |
 
 Features 8, 9 and 10 can proceed in parallel once feature 7 is merged; feature 11 follows feature 10. The phase is done when every feature is merged into `mvp` and the success test of §2.4 has been demonstrated.
 
@@ -358,7 +360,7 @@ Each table lists the vision requirements of one group that are tagged `MVP`. The
 
 | Vision ID | MVP acceptance criteria | Verify | Feature |
 |-----------|-------------------------|--------|---------|
-| R-INST-001 | `uv tool install servemi` gives the CLI with the pure-Python importer; `servemi-import-mlflow`, `servemi-package-python`, `-deb`, `-rest`, `servemi-inference-runtime` and `servemi-archive` install separately; all share one version number. | D | 12 |
+| R-INST-001 | `uv tool install servemi-cli` gives the `servemi` CLI with the pure-Python importer; `servemi-import-mlflow`, `servemi-package-python`, `-deb`, `-rest`, `servemi-inference-runtime` and `servemi-archive` install separately; all share one version number. | D | 12 |
 | R-INST-002 | Each pure-Python reference package (the MLflow ones have development sources, which the archive refuses, design MVP-D-008) installs with `uv tool install "<pkg>[pinned]" --python <X.Y> --extra-index-url <archive>/simple` (the tested Python, design MVP-D-068) and then `<pkg> fetch`, and with `pip install --extra-index-url <archive>/simple <pkg>` into a project environment. A package with an accelerator index installs with the README's uv command, which adds `--index-strategy unsafe-best-match` (design MVP-D-066). | D | 8, 38, 40, 41 |
 | R-BUILD-001 | A GitHub Actions workflow builds every distribution on a `v*` tag and publishes them to PyPI with trusted publishing. | I | 12 |
 | R-BUILD-002 | `_servemi/` in each package holds `spec.yaml`, `package-config.yaml`, `pylock.toml` and both sidecars; `--version` reports the ServeMI version and the three hashes. | T | 6 |

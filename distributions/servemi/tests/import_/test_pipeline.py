@@ -445,7 +445,7 @@ def test_the_mlflow_importer_needs_its_distribution(knn, capsys, run, monkeypatc
     assert code == 2
     assert "no importer 'mlflow' installed; install servemi-import-mlflow" in err
     assert (
-        "uv tool install servemi --with servemi-import-mlflow" in err
+        "uv tool install servemi-cli --with servemi-import-mlflow" in err
         and "pip install servemi-import-mlflow" in err
     )
 

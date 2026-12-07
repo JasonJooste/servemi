@@ -11,6 +11,7 @@ The MVP: a model goes in, a package comes out.
 
 ### Added
 
+- `servemi-cli`, the distribution of the `servemi` command (`uv tool install servemi-cli`).
 - `servemi import` (a pure-Python importer and `servemi-import-mlflow`), `servemi spec validate`,
   `servemi package` and `servemi package test`, `servemi import-and-package`.
 - Packagers: `python` (a wheel with a generated CLI, Python API, serve sessions and docstrings),

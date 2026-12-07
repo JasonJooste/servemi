@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "servemi==0.1.0",
+    "servemi-cli==0.1.0",
     "servemi-spec==0.1.0",
     "servemi-package-python==0.1.0",
     "servemi-package-deb==0.1.0",
@@ -34,7 +34,7 @@ testpaths = ["tests"]
 addopts = "--import-mode=importlib"
 
 [tool.uv.sources]
-servemi = { workspace = true }
+servemi-cli = { workspace = true }
 servemi-spec = { workspace = true }
 servemi-package-python = { workspace = true }
 servemi-package-deb = { workspace = true }
