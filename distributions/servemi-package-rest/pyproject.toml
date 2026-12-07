@@ -18,6 +18,11 @@ dependencies = [
     "jinja2>=3.1",
 ]
 
+[project.urls]
+Homepage = "https://github.com/jasonjooste/servemi"
+Repository = "https://github.com/jasonjooste/servemi"
+Changelog = "https://github.com/jasonjooste/servemi/blob/main/CHANGELOG.md"
+
 [project.scripts]
 servemi-package-rest = "servemi_package_rest.cli:main"
 

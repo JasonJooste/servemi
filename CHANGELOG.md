@@ -5,7 +5,7 @@ All notable changes to ServeMI are listed here. The format follows
 [Semantic Versioning](https://semver.org/): every distribution has the same version, and the spec
 version is `"0"` while ServeMI is 0.x.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-07
 
 The MVP: a model goes in, a package comes out.
 

@@ -17,6 +17,11 @@ dependencies = [
     "packaging>=24.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/jasonjooste/servemi"
+Repository = "https://github.com/jasonjooste/servemi"
+Changelog = "https://github.com/jasonjooste/servemi/blob/main/CHANGELOG.md"
+
 [project.scripts]
 servemi-package-deb = "servemi_package_deb.cli:main"
 
